@@ -3,9 +3,7 @@
 use std::sync::Arc;
 
 use async_tungstenite::{
-    tokio::{
-        client_async_tls_with_connector_and_config, connect_async_with_tls_connector, ClientStream,
-    },
+    tokio::{connect_async_with_tls_connector, ClientStream},
     tungstenite::client::IntoClientRequest,
     WebSocketStream,
 };
@@ -17,8 +15,6 @@ use tokio_rustls::TlsConnector;
 
 use crate::WebsocketMessage;
 
-pub mod proxy;
-
 pub use async_tungstenite::tungstenite::Message;
 
 pub struct WebSocket(WebSocketStream<ClientStream<TcpStream>>);
@@ -27,32 +23,14 @@ static CLIENT_CONFIG: std::sync::LazyLock<Result<Arc<rustls::ClientConfig>, rust
     std::sync::LazyLock::new(|| Ok(Arc::new(rustls::ClientConfig::with_platform_verifier()?)));
 
 /// Connects to a WebSocket address (optionally secured by TLS).
-///
-/// When `HTTPS_PROXY`, `HTTP_PROXY`, or `ALL_PROXY` environment variables are set,
-/// the connection is tunneled through the specified HTTP proxy using the CONNECT method.
-/// The `NO_PROXY` environment variable is respected to bypass the proxy for specific hosts.
 pub async fn connect(request: impl IntoClientRequest + Unpin) -> anyhow::Result<WebSocket> {
     let request = request.into_client_request()?;
     let tls_connector = Some(TlsConnector::from(CLIENT_CONFIG.clone()?));
 
-    if let Some(proxy_info) = proxy::resolve_proxy(request.uri())? {
-        log::debug!(
-            "Using HTTP proxy {}:{} for WebSocket connection to {}",
-            proxy_info.host,
-            proxy_info.port,
-            request.uri(),
-        );
-        let tcp_stream = proxy::connect_via_proxy(&proxy_info, request.uri()).await?;
-        let (stream, _response) =
-            client_async_tls_with_connector_and_config(request, tcp_stream, tls_connector, None)
-                .await?;
-        Ok(WebSocket(stream))
-    } else {
-        let stream = connect_async_with_tls_connector(request, tls_connector)
-            .await?
-            .0;
-        Ok(WebSocket(stream))
-    }
+    let stream = connect_async_with_tls_connector(request, tls_connector)
+        .await?
+        .0;
+    Ok(WebSocket(stream))
 }
 
 impl WebSocket {

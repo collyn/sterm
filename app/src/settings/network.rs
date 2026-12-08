@@ -20,7 +20,7 @@ use settings::{macros::define_settings_group, SupportedPlatforms, SyncToCloud};
 
 /// 用户可见的代理模式。
 ///
-/// 与 `http_client::ProxyMode` / `websocket::ProxyMode` 一一对应;之所以单独
+/// 与 `http_client::ProxyMode` 一一对应;之所以单独
 /// 定义一份是为了配置层与基础设施层解耦,且本类型需要实现 `JsonSchema` 等
 /// settings 体系要求的 trait。
 #[derive(
@@ -56,15 +56,6 @@ impl ProxyMode {
             ProxyMode::System => http_client::ProxyMode::System,
             ProxyMode::Custom => http_client::ProxyMode::Custom,
             ProxyMode::Off => http_client::ProxyMode::Off,
-        }
-    }
-
-    /// 转换为 `websocket::ProxyMode`(独立镜像,见 websocket/proxy.rs 顶部注释)。
-    pub fn to_websocket_mode(self) -> websocket::ProxyMode {
-        match self {
-            ProxyMode::System => websocket::ProxyMode::System,
-            ProxyMode::Custom => websocket::ProxyMode::Custom,
-            ProxyMode::Off => websocket::ProxyMode::Off,
         }
     }
 }

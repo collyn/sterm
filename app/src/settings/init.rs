@@ -238,9 +238,8 @@ pub fn init(
     user_defaults_on_startup
 }
 
-/// 读取当前 `NetworkSettings` + 外部传入的 `password`,同时更新
-/// `http_client::set_global_proxy_config` 与 `websocket::set_global_proxy_config`,
-/// 使两者保持同一代理语义(见 Issue #72)。
+/// 读取当前 `NetworkSettings` + 外部传入的 `password`,更新
+/// `http_client::set_global_proxy_config`(见 Issue #72)。
 ///
 /// 密码参数是以 `&str` 传入而不是从 `ProxyCredentials` 的 singleton 里读,是为了
 /// 避免该 singleton 在 settings::init 阶段还未注册。调用方责任:启动早期传
@@ -256,13 +255,6 @@ pub(crate) fn apply_network_settings_to_global_slots(ctx: &mut AppContext, passw
 
     http_client::set_global_proxy_config(http_client::ProxyConfig {
         mode: mode.to_http_client_mode(),
-        url: url.clone(),
-        username: username.clone(),
-        password: password.to_string(),
-        no_proxy: no_proxy.clone(),
-    });
-    websocket::set_global_proxy_config(websocket::ProxyConfig {
-        mode: mode.to_websocket_mode(),
         url,
         username,
         password: password.to_string(),
