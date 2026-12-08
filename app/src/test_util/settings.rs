@@ -17,13 +17,14 @@ pub fn initialize_settings_for_tests_with_mode(
         drive::settings::WarpDriveSettings,
         search::command_search::settings::CommandSearchSettings,
         settings::{
-            app_icon::AppIconSettings, init_and_register_user_preferences,
-            manager::SettingsManager, AISettings, AccessibilitySettings, AliasExpansionSettings,
-            AppEditorSettings, BlockVisibilitySettings, CodeSettings, DebugSettings,
-            EmacsBindingsSettings, FontSettings, GPUSettings, InputModeSettings, InputSettings,
-            NativePreferenceSettings, PaneSettings, PreferencesSettings,
-            SameLinePromptBlockSettings, ScrollSettings, SelectionSettings, SshSettings,
-            ThemeSettings, VimBannerSettings,
+            app_icon::AppIconSettings, app_installation_detection::UserAppInstallDetectionSettings,
+            init_and_register_user_preferences, language::LanguageSettings,
+            manager::SettingsManager, network::NetworkSettings, AISettings, AccessibilitySettings,
+            AliasExpansionSettings, AppEditorSettings, AutoupdateSettings, BlockVisibilitySettings,
+            CloudSyncSettings, CodeSettings, DebugSettings, EmacsBindingsSettings, FontSettings,
+            GPUSettings, InputModeSettings, InputSettings, NativePreferenceSettings, PaneSettings,
+            PreferencesSettings, SameLinePromptBlockSettings, ScrollSettings, SelectionSettings,
+            SshSettings, ThemeSettings, VimBannerSettings, WarpDrivePrivacySettings,
         },
         terminal::{
             general_settings::GeneralSettings, keys_settings::KeysSettings,
@@ -56,6 +57,12 @@ pub fn initialize_settings_for_tests_with_mode(
     DebugSettings::register(app);
     AppIconSettings::register(app);
     EmacsBindingsSettings::register(app);
+    LanguageSettings::register(app);
+    NetworkSettings::register(app);
+    AutoupdateSettings::register(app);
+    CloudSyncSettings::register(app);
+    UserAppInstallDetectionSettings::register(app);
+    WarpDrivePrivacySettings::register(app);
 
     #[cfg(feature = "local_fs")]
     {

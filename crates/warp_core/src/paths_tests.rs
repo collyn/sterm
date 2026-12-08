@@ -10,7 +10,7 @@ fn test_data_dir_path() {
         if #[cfg(target_os = "macos")] {
             assert_eq!(data_dir(), home_dir.join(".zap"));
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(data_dir(), home_dir.join(".local/share/zap"));
+            assert_eq!(data_dir(), home_dir.join(".local/share/sterm"));
         } else if #[cfg(windows)] {
             assert_eq!(data_dir(), home_dir.join("AppData\\Roaming\\zap\\Zap\\data"));
         } else {
@@ -27,7 +27,7 @@ fn test_config_local_dir_path() {
         if #[cfg(target_os = "macos")] {
             assert_eq!(config_local_dir(), home_dir.join(".zap"));
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(config_local_dir(), home_dir.join(".config/zap"));
+            assert_eq!(config_local_dir(), home_dir.join(".config/sterm"));
         } else if #[cfg(windows)] {
             assert_eq!(config_local_dir(), home_dir.join("AppData\\Local\\zap\\Zap\\config"));
         } else {
@@ -70,7 +70,7 @@ fn test_cache_dir_path() {
         if #[cfg(target_os = "macos")] {
             assert_eq!(cache_dir(), home_dir.join("Library/Application Support/dev.sterm.STerm"));
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(cache_dir(), home_dir.join(".cache/zap"));
+            assert_eq!(cache_dir(), home_dir.join(".cache/sterm"));
         } else if #[cfg(windows)] {
             assert_eq!(cache_dir(), home_dir.join("AppData\\Local\\zap\\Zap\\cache"));
         } else {
@@ -87,7 +87,7 @@ fn test_state_dir_path() {
         if #[cfg(target_os = "macos")] {
             assert_eq!(state_dir(), home_dir.join("Library/Application Support/dev.sterm.STerm"));
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(state_dir(), home_dir.join(".local/state/zap"));
+            assert_eq!(state_dir(), home_dir.join(".local/state/sterm"));
         } else if #[cfg(windows)] {
             assert_eq!(state_dir(), home_dir.join("AppData\\Local\\zap\\Zap\\data"));
         } else {
