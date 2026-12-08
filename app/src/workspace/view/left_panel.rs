@@ -42,13 +42,11 @@ use crate::workspace::view::conversation_list::view::{
 use crate::workspace::view::global_search::view::{
     Event as GlobalSearchViewEvent, GlobalSearchEntryFocus, GlobalSearchView,
 };
-use crate::workspace::view::pixel_agents_panel::PixelAgentsPanelView;
 use crate::workspace::view::{
     LEFT_PANEL_AGENT_CONVERSATIONS_BINDING_NAME, LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME,
-    LEFT_PANEL_PIXEL_AGENTS_BINDING_NAME, LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
-    LEFT_PANEL_SKILL_MANAGER_BINDING_NAME, LEFT_PANEL_WARP_DRIVE_BINDING_NAME,
-    OPEN_GLOBAL_SEARCH_BINDING_NAME, TOGGLE_CONVERSATION_LIST_VIEW_BINDING_NAME,
-    TOGGLE_PIXEL_AGENTS_PANEL_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
+    LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME, LEFT_PANEL_SKILL_MANAGER_BINDING_NAME,
+    LEFT_PANEL_WARP_DRIVE_BINDING_NAME, OPEN_GLOBAL_SEARCH_BINDING_NAME,
+    TOGGLE_CONVERSATION_LIST_VIEW_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
     TOGGLE_WARP_DRIVE_BINDING_NAME,
 };
 use crate::{
@@ -73,7 +71,6 @@ struct MouseStateHandles {
     global_search_button: MouseStateHandle,
     warp_drive_button: MouseStateHandle,
     conversation_list_view_button: MouseStateHandle,
-    pixel_agents_button: MouseStateHandle,
     skill_manager_button: MouseStateHandle,
 }
 
@@ -83,7 +80,6 @@ pub enum LeftPanelAction {
     GlobalSearch { entry_focus: GlobalSearchEntryFocus },
     ZapDrive,
     ConversationListView,
-    PixelAgents,
     SkillManager,
 }
 
@@ -119,7 +115,6 @@ pub enum ToolPanelView {
     GlobalSearch { entry_focus: GlobalSearchEntryFocus },
     ZapDrive,
     ConversationListView,
-    PixelAgents,
     SkillManager,
 }
 
@@ -187,7 +182,6 @@ pub struct LeftPanelView {
     close_button_mouse_state: MouseStateHandle,
     warp_drive_view: ViewHandle<DrivePanel>,
     conversation_list_view: ViewHandle<ConversationListView>,
-    pixel_agents_panel_view: ViewHandle<PixelAgentsPanelView>,
     skill_manager_view: ViewHandle<SkillManagerPanel>,
     active_view: active_view_state::ActiveViewState,
     toolbelt_buttons: Vec<ToolbeltButtonConfig>,
@@ -233,7 +227,6 @@ impl LeftPanelView {
         };
         let warp_drive_view = ctx.add_typed_action_view(DrivePanel::new);
         let conversation_list_view = ctx.add_typed_action_view(ConversationListView::new);
-        let pixel_agents_panel_view = ctx.add_view(PixelAgentsPanelView::new);
         let skill_manager_view = ctx.add_typed_action_view(SkillManagerPanel::new);
         ctx.subscribe_to_view(&skill_manager_view, |_me, _, event, ctx| match event {
             SkillManagerPanelEvent::OpenSkillFile { path } => {
@@ -344,7 +337,6 @@ impl LeftPanelView {
             close_button_mouse_state: Default::default(),
             warp_drive_view,
             conversation_list_view,
-            pixel_agents_panel_view,
             skill_manager_view,
             active_view: active_view_state::new(active_view),
             toolbelt_buttons,
@@ -385,7 +377,6 @@ impl LeftPanelView {
             // Use discriminant comparison for GlobalSearch since it has inner data
             match (v, &current_view) {
                 (ToolPanelView::GlobalSearch { .. }, ToolPanelView::GlobalSearch { .. }) => true,
-                (ToolPanelView::PixelAgents, ToolPanelView::PixelAgents) => true,
                 (ToolPanelView::SkillManager, ToolPanelView::SkillManager) => true,
                 _ => std::mem::discriminant(v) == std::mem::discriminant(&current_view),
             }
@@ -475,21 +466,6 @@ impl LeftPanelView {
                     active_icon: Some(Icon::Conversation),
                     tooltip_text: crate::t!("workspace-left-panel-agent-conversations"),
                     action: LeftPanelAction::ConversationListView,
-                    render_with_active_state: false,
-                    tooltip_keybinding: toolbelt_tooltip_keybinding(&tooltip_keybinding_names, ctx),
-                    tooltip_keybinding_names,
-                }
-            }
-            ToolPanelView::PixelAgents => {
-                let tooltip_keybinding_names = vec![
-                    LEFT_PANEL_PIXEL_AGENTS_BINDING_NAME,
-                    TOGGLE_PIXEL_AGENTS_PANEL_BINDING_NAME,
-                ];
-                ToolbeltButtonConfig {
-                    icon: Icon::LoadingAgents0,
-                    active_icon: Some(Icon::LoadingAgents3),
-                    tooltip_text: "Pixel Agents".to_owned(),
-                    action: LeftPanelAction::PixelAgents,
                     render_with_active_state: false,
                     tooltip_keybinding: toolbelt_tooltip_keybinding(&tooltip_keybinding_names, ctx),
                     tooltip_keybinding_names,
@@ -672,19 +648,6 @@ impl LeftPanelView {
             .collect();
         let directories = deduplicate_by_directory_name(directories);
         let active_file_model = pane_group.as_ref(ctx).active_file_model().clone();
-        let visible_terminal_ids: Vec<_> = pane_group
-            .as_ref(ctx)
-            .terminal_pane_ids()
-            .filter_map(|pane_id| {
-                pane_group
-                    .as_ref(ctx)
-                    .terminal_view_from_pane_id(pane_id, ctx)
-                    .map(|terminal_view| terminal_view.id())
-            })
-            .collect();
-        self.pixel_agents_panel_view.update(ctx, |view, ctx| {
-            view.set_visible_terminal_ids(visible_terminal_ids, ctx);
-        });
 
         let file_tree_view = self.get_or_create_file_tree_view_for_pane_group(pane_group_id, ctx);
         let left_panel_open = pane_group.as_ref(ctx).left_panel_open;
@@ -761,9 +724,6 @@ impl LeftPanelView {
                 self.conversation_list_view.update(ctx, |view, ctx| {
                     view.on_left_panel_focused(ctx);
                 });
-            }
-            ToolPanelView::PixelAgents => {
-                ctx.focus(&self.pixel_agents_panel_view);
             }
             ToolPanelView::SkillManager => {
                 ctx.focus(&self.skill_manager_view);
@@ -928,9 +888,6 @@ impl LeftPanelView {
                 LeftPanelAction::ConversationListView => {
                     self.active_view.get() == ToolPanelView::ConversationListView
                 }
-                LeftPanelAction::PixelAgents => {
-                    self.active_view.get() == ToolPanelView::PixelAgents
-                }
                 LeftPanelAction::SkillManager => {
                     self.active_view.get() == ToolPanelView::SkillManager
                 }
@@ -1075,9 +1032,6 @@ impl LeftPanelView {
                 active_view_state::set(self, ToolPanelView::ConversationListView, ctx);
                 send_telemetry_from_ctx!(TelemetryEvent::ConversationListViewOpened, ctx);
             }
-            LeftPanelAction::PixelAgents => {
-                active_view_state::set(self, ToolPanelView::PixelAgents, ctx);
-            }
             LeftPanelAction::SkillManager => {
                 active_view_state::set(self, ToolPanelView::SkillManager, ctx);
             }
@@ -1180,7 +1134,6 @@ impl View for LeftPanelView {
                 }
                 ToolPanelView::ZapDrive => ctx.focus(&self.warp_drive_view),
                 ToolPanelView::ConversationListView => ctx.focus(&self.conversation_list_view),
-                ToolPanelView::PixelAgents => ctx.focus(&self.pixel_agents_panel_view),
                 ToolPanelView::SkillManager => ctx.focus(&self.skill_manager_view),
             }
         }
@@ -1196,7 +1149,6 @@ impl View for LeftPanelView {
             self.mouse_state_handles
                 .conversation_list_view_button
                 .clone(),
-            self.mouse_state_handles.pixel_agents_button.clone(),
             self.mouse_state_handles.skill_manager_button.clone(),
         ];
 
@@ -1255,10 +1207,6 @@ impl View for LeftPanelView {
             .finish(),
             ToolPanelView::ConversationListView => {
                 Shrinkable::new(1.0, ChildView::new(&self.conversation_list_view).finish()).finish()
-            }
-            ToolPanelView::PixelAgents => {
-                Shrinkable::new(1.0, ChildView::new(&self.pixel_agents_panel_view).finish())
-                    .finish()
             }
             ToolPanelView::SkillManager => Shrinkable::new(
                 1.0,

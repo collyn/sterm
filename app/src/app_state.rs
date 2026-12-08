@@ -295,7 +295,6 @@ pub enum LeftPanelDisplayedTab {
     GlobalSearch,
     ZapDrive,
     ConversationListView,
-    PixelAgents,
     SkillManager,
 }
 
@@ -306,7 +305,6 @@ impl From<ToolPanelView> for LeftPanelDisplayedTab {
             ToolPanelView::GlobalSearch { .. } => LeftPanelDisplayedTab::GlobalSearch,
             ToolPanelView::ZapDrive => LeftPanelDisplayedTab::ZapDrive,
             ToolPanelView::ConversationListView => LeftPanelDisplayedTab::ConversationListView,
-            ToolPanelView::PixelAgents => LeftPanelDisplayedTab::PixelAgents,
             ToolPanelView::SkillManager => LeftPanelDisplayedTab::SkillManager,
         }
     }

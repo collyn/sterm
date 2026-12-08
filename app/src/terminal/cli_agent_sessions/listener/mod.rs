@@ -102,8 +102,7 @@ struct DefaultSessionListener;
 impl CLIAgentSessionHandler for DefaultSessionListener {
     fn handle_event(&mut self, event: CLIAgentEvent) -> Option<CLIAgentEvent> {
         // Forward SessionStart so the model populates cwd, session_id, and
-        // project from the event — these are needed by the pixel agents panel
-        // to locate the correct transcript file for sub-agent detection.
+        // project from the event.
         // `apply_event` returns None (no status change) for SessionStart, so
         // no spurious StatusChanged events are emitted.
         Some(event)

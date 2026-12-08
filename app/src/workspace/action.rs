@@ -510,7 +510,6 @@ pub enum WorkspaceAction {
     ToggleGlobalSearch,
     OpenGlobalSearch,
     ToggleConversationListView,
-    TogglePixelAgentsPanel,
     /// Reset the AWS Bedrock login banner dismissed state (for debugging).
     #[cfg(debug_assertions)]
     DebugResetAwsBedrockLoginBannerDismissed,
@@ -752,7 +751,6 @@ impl WorkspaceAction {
             | StartTabDrag
             | ToggleLeftPanel
             | ToggleWarpDrive
-            | TogglePixelAgentsPanel
             | ZapDrive
             | ClosePanel
             | ToggleRightPanel

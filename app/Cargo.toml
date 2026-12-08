@@ -405,7 +405,6 @@ ai_resume_button = []
 autoupdate = []
 figma_detection = []
 bundled_skills = []
-pixel_agents_panel = []
 agent_mode = []
 agent_mode_computer_use = []
 agent_mode_debug = []
@@ -672,7 +671,7 @@ recording_mode = []
 # This feature should only be enabled when building a release bundle with
 # the bundle script, and can be used to conditionally enable functionality
 # accordingly.
-release_bundle = ["rust-embed/debug-embed", "warp_core/release_bundle", "pixel_agents_panel"]
+release_bundle = ["rust-embed/debug-embed", "warp_core/release_bundle"]
 render_agent_mode_output_markdown = []
 render_continuous_block_selections_with_single_border = []
 rich_history = []
