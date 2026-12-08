@@ -68,12 +68,6 @@ fn get_binary_confidence_color(is_correct: bool, is_low_confidence: bool) -> Str
 }
 use warp_completer::{ParsedTokensSnapshot, util::parse_current_commands_and_tokens};
 
-#[cfg(feature = "fasttext")]
-use input_classifier::FasttextClassifier;
-
-#[cfg(feature = "onnx")]
-use input_classifier::{OnnxClassifier, OnnxModel};
-
 #[derive(Parser)]
 struct InputSource {
     /// Input string to classify (use --file to read from file instead)
@@ -97,16 +91,6 @@ struct Args {
     /// Use heuristic classifier
     #[arg(long)]
     heuristic: bool,
-
-    /// Use fasttext classifier
-    #[cfg(feature = "fasttext")]
-    #[arg(long)]
-    fasttext: bool,
-
-    /// Use ONNX classifier
-    #[cfg(feature = "onnx")]
-    #[arg(long)]
-    onnx: bool,
 
     #[command(subcommand)]
     command: Command,
@@ -134,57 +118,9 @@ enum Command {
 fn create_classifiers(args: &Args) -> Vec<(&'static str, Box<dyn InputClassifier>)> {
     let mut classifiers: Vec<(&'static str, Box<dyn InputClassifier>)> = Vec::new();
 
-    // Default to all available classifiers if none specified
-    let fasttext_specified = {
-        #[cfg(feature = "fasttext")]
-        {
-            args.fasttext
-        }
-        #[cfg(not(feature = "fasttext"))]
-        {
-            false
-        }
-    };
-
-    let onnx_specified = {
-        #[cfg(feature = "onnx")]
-        {
-            args.onnx
-        }
-        #[cfg(not(feature = "onnx"))]
-        {
-            false
-        }
-    };
-
-    let use_all = !args.heuristic && !fasttext_specified && !onnx_specified;
-
-    if args.heuristic || use_all {
+    // The heuristic classifier is the only implementation, with or without the flag.
+    if args.heuristic || classifiers.is_empty() {
         classifiers.push(("heuristic", Box::new(HeuristicClassifier)));
-    }
-
-    #[cfg(feature = "fasttext")]
-    if args.fasttext || use_all {
-        match FasttextClassifier::new() {
-            Ok(classifier) => {
-                classifiers.push(("fasttext", Box::new(classifier)));
-            }
-            Err(e) => {
-                eprintln!("Warning: Failed to initialize FastText classifier: {e}");
-            }
-        }
-    }
-
-    #[cfg(feature = "onnx")]
-    if args.onnx || use_all {
-        match OnnxClassifier::new(OnnxModel::BertTiny) {
-            Ok(classifier) => {
-                classifiers.push(("onnx", Box::new(classifier)));
-            }
-            Err(e) => {
-                eprintln!("Warning: Failed to initialize ONNX classifier: {e}");
-            }
-        }
     }
 
     classifiers
