@@ -21,8 +21,8 @@ pub fn initialize_settings_for_tests_with_mode(
             init_and_register_user_preferences, language::LanguageSettings,
             manager::SettingsManager, network::NetworkSettings, AISettings, AccessibilitySettings,
             AliasExpansionSettings, AppEditorSettings, AutoupdateSettings, BlockVisibilitySettings,
-            CloudSyncSettings, CodeSettings, DebugSettings, EmacsBindingsSettings, FontSettings,
-            GPUSettings, InputModeSettings, InputSettings, NativePreferenceSettings, PaneSettings,
+            CodeSettings, DebugSettings, EmacsBindingsSettings, FontSettings, GPUSettings,
+            InputModeSettings, InputSettings, NativePreferenceSettings, PaneSettings,
             PreferencesSettings, SameLinePromptBlockSettings, ScrollSettings, SelectionSettings,
             SshSettings, ThemeSettings, VimBannerSettings, WarpDrivePrivacySettings,
         },
@@ -60,7 +60,6 @@ pub fn initialize_settings_for_tests_with_mode(
     LanguageSettings::register(app);
     NetworkSettings::register(app);
     AutoupdateSettings::register(app);
-    CloudSyncSettings::register(app);
     UserAppInstallDetectionSettings::register(app);
     WarpDrivePrivacySettings::register(app);
 

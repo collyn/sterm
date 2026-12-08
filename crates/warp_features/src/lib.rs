@@ -377,9 +377,6 @@ pub enum FeatureFlag {
     /// Enables the file tree (with an entrypoint through code mode).
     FileTree,
 
-    /// Enables the current SSH session server file browser in the left panel.
-    ServerFileBrowser,
-
     /// Enables ignoring input suggestions.
     AllowIgnoringInputSuggestions,
 
@@ -669,9 +666,6 @@ pub enum FeatureFlag {
     /// for command execution.
     SshRemoteServer,
 
-    /// 本地 PTY 输出密码提示时展示已保存的 SSH 凭据候选。
-    OneKeyPrompt,
-
     /// Enables summary mode in vertical tabs, showing condensed tab summaries
     /// instead of individual pane rows.
     VerticalTabsSummaryMode,
@@ -747,7 +741,6 @@ pub const DOGFOOD_FLAGS: &[FeatureFlag] = &[
     FeatureFlag::VerticalTabsSummaryMode,
     FeatureFlag::ConfigurableContextWindow,
     FeatureFlag::DragTabsToWindows,
-    FeatureFlag::ServerFileBrowser,
     FeatureFlag::PixelAgentsPanel,
 ];
 

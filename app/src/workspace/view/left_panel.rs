@@ -1,9 +1,8 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use warp_core::ui::theme::color::internal_colors;
-use warp_core::{send_telemetry_from_ctx, ui::Icon, HostId, SessionId};
+use warp_core::{send_telemetry_from_ctx, ui::Icon};
 use warp_util::path::LineAndColumnArg;
 use warpui::{
     elements::{
@@ -32,8 +31,6 @@ use crate::server::telemetry::CodePanelsFileOpenEntrypoint;
 use crate::server::telemetry::{FileTreeSource, WarpDriveSource};
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
 use crate::skill_manager::{SkillManagerPanel, SkillManagerPanelEvent};
-use crate::ssh_manager::SshManagerPanel;
-use crate::terminal::model::session::Session;
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::EditorSettings;
 #[cfg(feature = "local_fs")]
@@ -46,14 +43,13 @@ use crate::workspace::view::global_search::view::{
     Event as GlobalSearchViewEvent, GlobalSearchEntryFocus, GlobalSearchView,
 };
 use crate::workspace::view::pixel_agents_panel::PixelAgentsPanelView;
-use crate::workspace::view::server_file_browser::{ServerFileBrowserEvent, ServerFileBrowserView};
 use crate::workspace::view::{
     LEFT_PANEL_AGENT_CONVERSATIONS_BINDING_NAME, LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME,
     LEFT_PANEL_PIXEL_AGENTS_BINDING_NAME, LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
-    LEFT_PANEL_SKILL_MANAGER_BINDING_NAME, LEFT_PANEL_SSH_MANAGER_BINDING_NAME,
-    LEFT_PANEL_WARP_DRIVE_BINDING_NAME, OPEN_GLOBAL_SEARCH_BINDING_NAME,
-    TOGGLE_CONVERSATION_LIST_VIEW_BINDING_NAME, TOGGLE_PIXEL_AGENTS_PANEL_BINDING_NAME,
-    TOGGLE_PROJECT_EXPLORER_BINDING_NAME, TOGGLE_WARP_DRIVE_BINDING_NAME,
+    LEFT_PANEL_SKILL_MANAGER_BINDING_NAME, LEFT_PANEL_WARP_DRIVE_BINDING_NAME,
+    OPEN_GLOBAL_SEARCH_BINDING_NAME, TOGGLE_CONVERSATION_LIST_VIEW_BINDING_NAME,
+    TOGGLE_PIXEL_AGENTS_PANEL_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
+    TOGGLE_WARP_DRIVE_BINDING_NAME,
 };
 use crate::{
     appearance::Appearance,
@@ -78,8 +74,6 @@ struct MouseStateHandles {
     warp_drive_button: MouseStateHandle,
     conversation_list_view_button: MouseStateHandle,
     pixel_agents_button: MouseStateHandle,
-    ssh_manager_button: MouseStateHandle,
-    server_file_browser_button: MouseStateHandle,
     skill_manager_button: MouseStateHandle,
 }
 
@@ -90,8 +84,6 @@ pub enum LeftPanelAction {
     ZapDrive,
     ConversationListView,
     PixelAgents,
-    SshManager,
-    ServerFileBrowser,
     SkillManager,
 }
 
@@ -99,7 +91,6 @@ pub enum LeftPanelEvent {
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     FileTree(pane_group::Event),
     ZapDrive(DrivePanelEvent),
-    ServerFileBrowser(ServerFileBrowserEvent),
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     OpenFileWithTarget {
         path: PathBuf,
@@ -120,22 +111,6 @@ pub enum LeftPanelEvent {
         conversation_title: String,
         terminal_view_id: Option<warpui::EntityId>,
     },
-    /// 用户从 SSH 管理器树点击 server / 双击 / 右键 "编辑" → 主窗口应在中央
-    /// 区开/聚焦 `SshServerPane`(具体 `WorkspaceView::open_ssh_server`)。
-    OpenSshServerEditor {
-        node_id: String,
-    },
-    /// 用户从 SSH 管理器右键 "连接" → 主窗口在新 terminal pane 跑 `ssh ...`
-    /// 并启动 SecretInjector(Commit 3 实施;当前为占位事件)。
-    OpenSshTerminal {
-        node_id: String,
-        server: warp_ssh_manager::SshServerInfo,
-    },
-    /// 用户从 SSH 管理器右键 "SFTP 浏览" → 主窗口开 SFTP 文件浏览器 pane。
-    OpenSftpPane {
-        node_id: String,
-        server: warp_ssh_manager::SshServerInfo,
-    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,8 +120,6 @@ pub enum ToolPanelView {
     ZapDrive,
     ConversationListView,
     PixelAgents,
-    SshManager,
-    ServerFileBrowser,
     SkillManager,
 }
 
@@ -215,8 +188,6 @@ pub struct LeftPanelView {
     warp_drive_view: ViewHandle<DrivePanel>,
     conversation_list_view: ViewHandle<ConversationListView>,
     pixel_agents_panel_view: ViewHandle<PixelAgentsPanelView>,
-    ssh_manager_view: ViewHandle<SshManagerPanel>,
-    server_file_browser_view: ViewHandle<ServerFileBrowserView>,
     skill_manager_view: ViewHandle<SkillManagerPanel>,
     active_view: active_view_state::ActiveViewState,
     toolbelt_buttons: Vec<ToolbeltButtonConfig>,
@@ -263,34 +234,7 @@ impl LeftPanelView {
         let warp_drive_view = ctx.add_typed_action_view(DrivePanel::new);
         let conversation_list_view = ctx.add_typed_action_view(ConversationListView::new);
         let pixel_agents_panel_view = ctx.add_view(PixelAgentsPanelView::new);
-        let ssh_manager_view = ctx.add_typed_action_view(SshManagerPanel::new);
-        let server_file_browser_view = ctx.add_typed_action_view(ServerFileBrowserView::new);
         let skill_manager_view = ctx.add_typed_action_view(SkillManagerPanel::new);
-        ctx.subscribe_to_view(&ssh_manager_view, |_me, _, event, ctx| {
-            use crate::ssh_manager::SshManagerPanelEvent;
-            match event {
-                SshManagerPanelEvent::OpenServerEditor { node_id } => {
-                    ctx.emit(LeftPanelEvent::OpenSshServerEditor {
-                        node_id: node_id.clone(),
-                    });
-                }
-                SshManagerPanelEvent::OpenSshTerminal { node_id, server } => {
-                    ctx.emit(LeftPanelEvent::OpenSshTerminal {
-                        node_id: node_id.clone(),
-                        server: server.clone(),
-                    });
-                }
-                SshManagerPanelEvent::OpenSftpPane { node_id, server } => {
-                    ctx.emit(LeftPanelEvent::OpenSftpPane {
-                        node_id: node_id.clone(),
-                        server: server.clone(),
-                    });
-                }
-                SshManagerPanelEvent::PersistenceError(msg) => {
-                    log::error!("ssh_manager persistence error: {msg}");
-                }
-            }
-        });
         ctx.subscribe_to_view(&skill_manager_view, |_me, _, event, ctx| match event {
             SkillManagerPanelEvent::OpenSkillFile { path } => {
                 let reference = SkillManager::as_ref(ctx).reference_for_skill_path(path);
@@ -306,9 +250,6 @@ impl LeftPanelView {
 
         ctx.subscribe_to_view(&warp_drive_view, |_me, _, event, ctx| {
             ctx.emit(LeftPanelEvent::ZapDrive(event.clone()));
-        });
-        ctx.subscribe_to_view(&server_file_browser_view, |_me, _, event, ctx| {
-            ctx.emit(LeftPanelEvent::ServerFileBrowser(event.clone()));
         });
 
         ctx.subscribe_to_view(&conversation_list_view, |_me, _, event, ctx| match event {
@@ -404,8 +345,6 @@ impl LeftPanelView {
             warp_drive_view,
             conversation_list_view,
             pixel_agents_panel_view,
-            ssh_manager_view,
-            server_file_browser_view,
             skill_manager_view,
             active_view: active_view_state::new(active_view),
             toolbelt_buttons,
@@ -447,8 +386,6 @@ impl LeftPanelView {
             match (v, &current_view) {
                 (ToolPanelView::GlobalSearch { .. }, ToolPanelView::GlobalSearch { .. }) => true,
                 (ToolPanelView::PixelAgents, ToolPanelView::PixelAgents) => true,
-                (ToolPanelView::SshManager, ToolPanelView::SshManager) => true,
-                (ToolPanelView::ServerFileBrowser, ToolPanelView::ServerFileBrowser) => true,
                 (ToolPanelView::SkillManager, ToolPanelView::SkillManager) => true,
                 _ => std::mem::discriminant(v) == std::mem::discriminant(&current_view),
             }
@@ -558,30 +495,6 @@ impl LeftPanelView {
                     tooltip_keybinding_names,
                 }
             }
-            ToolPanelView::SshManager => {
-                let tooltip_keybinding_names = vec![LEFT_PANEL_SSH_MANAGER_BINDING_NAME];
-                ToolbeltButtonConfig {
-                    icon: Icon::Server01,
-                    active_icon: None,
-                    tooltip_text: crate::t!("workspace-left-panel-ssh-manager"),
-                    action: LeftPanelAction::SshManager,
-                    render_with_active_state: false,
-                    tooltip_keybinding: toolbelt_tooltip_keybinding(&tooltip_keybinding_names, ctx),
-                    tooltip_keybinding_names,
-                }
-            }
-            ToolPanelView::ServerFileBrowser => {
-                let tooltip_keybinding_names = Vec::new();
-                ToolbeltButtonConfig {
-                    icon: Icon::Folder,
-                    active_icon: None,
-                    tooltip_text: crate::t!("workspace-left-panel-server-file-browser"),
-                    action: LeftPanelAction::ServerFileBrowser,
-                    render_with_active_state: false,
-                    tooltip_keybinding: None,
-                    tooltip_keybinding_names,
-                }
-            }
             ToolPanelView::SkillManager => {
                 let tooltip_keybinding_names = vec![LEFT_PANEL_SKILL_MANAGER_BINDING_NAME];
                 ToolbeltButtonConfig {
@@ -673,30 +586,6 @@ impl LeftPanelView {
         self.working_directories_model
             .as_ref(app)
             .get_file_tree_view(pane_group_id)
-    }
-
-    pub fn set_server_file_browser_root(
-        &mut self,
-        host_id: HostId,
-        path: String,
-        session_id: Option<SessionId>,
-        session: Option<Arc<Session>>,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.server_file_browser_view.update(ctx, |view, ctx| {
-            view.set_remote_root(host_id, path, session_id, session, ctx);
-        });
-    }
-
-    pub fn navigate_server_file_browser(
-        &mut self,
-        host_id: HostId,
-        path: String,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.server_file_browser_view.update(ctx, |view, ctx| {
-            view.navigate_to_remote_path(host_id, path, ctx);
-        });
     }
 
     pub fn active_view(&self) -> ToolPanelView {
@@ -876,15 +765,6 @@ impl LeftPanelView {
             ToolPanelView::PixelAgents => {
                 ctx.focus(&self.pixel_agents_panel_view);
             }
-            ToolPanelView::SshManager => {
-                ctx.focus(&self.ssh_manager_view);
-            }
-            ToolPanelView::ServerFileBrowser => {
-                ctx.focus(&self.server_file_browser_view);
-                self.server_file_browser_view.update(ctx, |view, ctx| {
-                    view.on_left_panel_focused(ctx);
-                });
-            }
             ToolPanelView::SkillManager => {
                 ctx.focus(&self.skill_manager_view);
             }
@@ -1051,10 +931,6 @@ impl LeftPanelView {
                 LeftPanelAction::PixelAgents => {
                     self.active_view.get() == ToolPanelView::PixelAgents
                 }
-                LeftPanelAction::SshManager => self.active_view.get() == ToolPanelView::SshManager,
-                LeftPanelAction::ServerFileBrowser => {
-                    self.active_view.get() == ToolPanelView::ServerFileBrowser
-                }
                 LeftPanelAction::SkillManager => {
                     self.active_view.get() == ToolPanelView::SkillManager
                 }
@@ -1202,12 +1078,6 @@ impl LeftPanelView {
             LeftPanelAction::PixelAgents => {
                 active_view_state::set(self, ToolPanelView::PixelAgents, ctx);
             }
-            LeftPanelAction::SshManager => {
-                active_view_state::set(self, ToolPanelView::SshManager, ctx);
-            }
-            LeftPanelAction::ServerFileBrowser => {
-                active_view_state::set(self, ToolPanelView::ServerFileBrowser, ctx);
-            }
             LeftPanelAction::SkillManager => {
                 active_view_state::set(self, ToolPanelView::SkillManager, ctx);
             }
@@ -1311,8 +1181,6 @@ impl View for LeftPanelView {
                 ToolPanelView::ZapDrive => ctx.focus(&self.warp_drive_view),
                 ToolPanelView::ConversationListView => ctx.focus(&self.conversation_list_view),
                 ToolPanelView::PixelAgents => ctx.focus(&self.pixel_agents_panel_view),
-                ToolPanelView::SshManager => ctx.focus(&self.ssh_manager_view),
-                ToolPanelView::ServerFileBrowser => ctx.focus(&self.server_file_browser_view),
                 ToolPanelView::SkillManager => ctx.focus(&self.skill_manager_view),
             }
         }
@@ -1329,8 +1197,6 @@ impl View for LeftPanelView {
                 .conversation_list_view_button
                 .clone(),
             self.mouse_state_handles.pixel_agents_button.clone(),
-            self.mouse_state_handles.ssh_manager_button.clone(),
-            self.mouse_state_handles.server_file_browser_button.clone(),
             self.mouse_state_handles.skill_manager_button.clone(),
         ];
 
@@ -1394,22 +1260,6 @@ impl View for LeftPanelView {
                 Shrinkable::new(1.0, ChildView::new(&self.pixel_agents_panel_view).finish())
                     .finish()
             }
-            ToolPanelView::SshManager => Shrinkable::new(
-                1.0,
-                Container::new(ChildView::new(&self.ssh_manager_view).finish())
-                    .with_padding_left(2.)
-                    .with_padding_right(2.)
-                    .finish(),
-            )
-            .finish(),
-            ToolPanelView::ServerFileBrowser => Shrinkable::new(
-                1.0,
-                Container::new(ChildView::new(&self.server_file_browser_view).finish())
-                    .with_padding_left(2.)
-                    .with_padding_right(2.)
-                    .finish(),
-            )
-            .finish(),
             ToolPanelView::SkillManager => Shrinkable::new(
                 1.0,
                 Container::new(ChildView::new(&self.skill_manager_view).finish())

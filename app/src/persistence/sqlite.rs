@@ -1266,27 +1266,6 @@ fn save_pane_state(
         LeafContents::GetStarted => GET_STARTED_PANE_KIND,
         LeafContents::Welcome { .. } => WELCOME_PANE_KIND,
         LeafContents::AIDocument(_) => AI_DOCUMENT_PANE_KIND,
-        // Zap Wave 7-3:`EnvironmentManagement` arm 随 variant 一同物理删。
-        LeafContents::SshServer { .. } => {
-            // These pane types are filtered out before this function is
-            // called; see `LeafContents::is_persisted` and the skip in
-            // `save_app_state`. Reaching this arm would mean a `pane_nodes`
-            // row had already been inserted with no corresponding
-            // `pane_leaves` row, which would break restoration.
-            debug_assert!(
-                false,
-                "save_pane_state called for non-persisted LeafContents variant"
-            );
-            return Ok(());
-        }
-        LeafContents::Sftp { .. } => {
-            // SFTP 浏览器 pane 不持久化,逻辑同 SshServer。
-            debug_assert!(
-                false,
-                "save_pane_state called for non-persisted LeafContents variant"
-            );
-            return Ok(());
-        }
     };
 
     let leaf = model::NewPane {
@@ -1511,12 +1490,6 @@ fn save_pane_state(
             diesel::insert_into(schema::ambient_agent_panes::dsl::ambient_agent_panes)
                 .values(ambient_agent_pane)
                 .execute(conn)?;
-        }
-        LeafContents::SshServer { .. } => {
-            // Unreachable: filtered by `is_persisted` in `save_app_state`.
-        }
-        LeafContents::Sftp { .. } => {
-            // Unreachable: filtered by `is_persisted` in `save_app_state`.
         }
     }
 

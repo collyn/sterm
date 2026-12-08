@@ -78,17 +78,12 @@ fn initialize_app(app: &mut App) {
     // Menu labels are asserted in English.
     crate::i18n::init(Some("en"));
     initialize_settings_for_tests(app);
-    // Temporary: the workspace view still builds the SSH manager panel. Remove with it.
-    let _ = warp_ssh_manager::set_database_path(
-        std::env::temp_dir().join(format!("sterm-test-ssh-{}.sqlite", std::process::id())),
-    );
 
     // Add the necessary singleton models to the App
     app.add_singleton_model(|_| AuthStateProvider::new_for_test());
     app.add_singleton_model(AuthManager::new_for_test);
     app.add_singleton_model(crate::ai::agent_providers::AgentProviderSecrets::new);
     app.add_singleton_model(crate::settings::network_secrets::ProxyCredentials::new);
-    app.add_singleton_model(crate::settings::CloudSyncTokenStore::new);
     app.add_singleton_model(|_ctx| PtySpawner::new_for_test());
     app.add_singleton_model(|_| Prompt::mock());
     app.add_singleton_model(|_| AutoupdateState::new(Arc::new(http_client::Client::new())));
@@ -108,7 +103,6 @@ fn initialize_app(app: &mut App) {
     app.add_singleton_model(|_ctx| RelaunchModel::new());
     app.add_singleton_model(|_| ChangelogModel::new(Arc::new(http_client::Client::new())));
     app.add_singleton_model(|_| GitHubAuthNotifier::new());
-    app.add_singleton_model(|_| crate::ssh_manager::SshTreeChangedNotifier::new());
     app.add_singleton_model(|_ctx| SyncedInputState::mock());
     app.add_singleton_model(|_| ResizableData::default());
     app.add_singleton_model(LocalWorkflows::new);

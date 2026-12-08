@@ -73,10 +73,8 @@ mod search_bar;
 mod server;
 mod server_time;
 mod session_management;
-mod sftp_manager;
 mod shell_indicator;
 mod skill_manager;
-mod ssh_manager;
 mod suggestions;
 mod system;
 mod tab;
@@ -1076,11 +1074,6 @@ fn initialize_app(
     let (sqlite_data, writer_handles) = persistence::initialize(ctx);
     timer.mark_interval_end("SQLITE_INITIALIZED");
 
-    // SSH 管理器在主写线程外开自己的写连接(WAL + busy_timeout 保证安全)。
-    // 必须在 persistence::initialize 跑完 migration 之后才设路径,否则首个
-    // SshManager 操作可能撞 missing-table。
-    warp_ssh_manager::set_database_path(persistence::database_file_path());
-
     let persistence_writer = PersistenceWriter::new(writer_handles);
 
     let model_event_sender = persistence_writer.sender();
@@ -1204,9 +1197,6 @@ fn initialize_app(
     );
 
     ctx.add_singleton_model(AntivirusInfo::new);
-
-    // 云同步 Token 走 OS 密钥库，不落 TOML。
-    ctx.add_singleton_model(crate::settings::CloudSyncTokenStore::new);
 
     cfg_if::cfg_if! {
         if #[cfg(feature = "crash_reporting")] {
@@ -1506,7 +1496,6 @@ fn initialize_app(
     ctx.add_singleton_model(|_| NetworkStatus::new());
     ctx.add_singleton_model(|_| SystemStats::new());
     ctx.add_singleton_model(|_| KeybindingChangedNotifier::new());
-    ctx.add_singleton_model(|_| crate::ssh_manager::SshTreeChangedNotifier::new());
     ctx.add_singleton_model(|_| search::command_palette::SelectedItems::new());
     ctx.add_singleton_model(search::files::model::FileSearchModel::new);
     ctx.add_singleton_model(|_| VimRegisters::new());
@@ -2273,8 +2262,6 @@ pub fn enabled_features() -> HashSet<FeatureFlag> {
     // remote-server 二进制,与 RELEASE_FLAGS 的 cfg 保持一致排除掉。
     #[cfg(all(debug_assertions, not(windows)))]
     flags.insert(FeatureFlag::SshRemoteServer);
-    #[cfg(all(debug_assertions, not(windows)))]
-    flags.insert(FeatureFlag::ServerFileBrowser);
 
     // Issue #72: HTTP 代理设置页面。不走 channel 判断,所有 channel 含 sterm
     // 默认启用,作为企业 VPN / 公司代理场景的基本能力。
@@ -2327,8 +2314,6 @@ pub fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::AIRules,
         #[cfg(feature = "ssh_tmux_wrapper")]
         FeatureFlag::SSHTmuxWrapper,
-        #[cfg(feature = "onekey_prompt")]
-        FeatureFlag::OneKeyPrompt,
         #[cfg(feature = "less_horizontal_terminal_padding")]
         FeatureFlag::LessHorizontalTerminalPadding,
         #[cfg(feature = "shell_selector")]
@@ -2501,8 +2486,6 @@ pub fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::CodeReviewSaveChanges,
         #[cfg(feature = "file_tree")]
         FeatureFlag::FileTree,
-        #[cfg(feature = "server_file_browser")]
-        FeatureFlag::ServerFileBrowser,
         #[cfg(feature = "allow_ignoring_input_suggestions")]
         FeatureFlag::AllowIgnoringInputSuggestions,
         // Zap(本地化):ambient agent / agent management view 的云端入口已物理下线。
@@ -2685,5 +2668,4 @@ pub fn enabled_features() -> HashSet<FeatureFlag> {
 /// `ZAP_UNSTABLE_FEATURES` 接受的不稳定功能名 -> FeatureFlag 映射。
 /// 这里登记的功能在 release 构建下默认隐藏,设置对应 token 后才会出现;
 /// dev 构建走 debug_assertions 分支默认启用,无需该变量。
-const UNSTABLE_FEATURES: &[(&str, FeatureFlag)] =
-    &[("server_file_browser", FeatureFlag::ServerFileBrowser)];
+const UNSTABLE_FEATURES: &[(&str, FeatureFlag)] = &[];

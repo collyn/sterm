@@ -203,8 +203,6 @@ warp_completer.workspace = true
 warp_core.workspace = true
 warp_editor.workspace = true
 warp_js = { workspace = true, optional = true }
-warp_ssh_manager.workspace = true
-zap_sftp = { path = "../crates/zap_sftp" }
 warp_util.workspace = true
 warpui = { workspace = true, features = ["schema_gen", "settings_value"] }
 voice_input = { workspace = true, optional = true }
@@ -233,7 +231,6 @@ rmcp = { workspace = true, features = ["client"] }
 warp_isolation_platform.workspace = true
 warp_ripgrep.workspace = true
 warp_managed_secrets.workspace = true
-zap_sync = { path = "../crates/zap_sync" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block.workspace = true
@@ -573,7 +570,6 @@ default = [
     "open_warp_new_settings_modes",
     "settings_file",
     "ssh_tmux_wrapper",
-    "onekey_prompt",
 ]
 # Enable this feature to automatically perform heap profiling.  NOTE: This will
 # substantially slow down program execution.
@@ -600,7 +596,6 @@ grep_tool = []
 # for things that pull in external dependencies.
 gui = ["voice_input"]
 msys2_shells = []
-onekey_prompt = []
 file_retrieval_tools = []
 welcome_tab = []
 get_started_tab = []
@@ -771,7 +766,6 @@ undo_closed_panes = []
 revert_diff_hunk = []
 code_review_save_changes = []
 file_tree = []
-server_file_browser = []
 code_launch_modal = []
 api_key_authentication = []
 api_key_management = []

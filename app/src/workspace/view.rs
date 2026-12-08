@@ -8,7 +8,6 @@ pub(crate) mod left_panel;
 pub(crate) mod onboarding;
 pub(crate) mod pixel_agents_panel;
 pub(crate) mod right_panel;
-pub(crate) mod server_file_browser;
 mod startup_directory;
 #[cfg(test)]
 #[path = "view_test.rs"]
@@ -351,7 +350,6 @@ use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 use warp_core::context_flag::ContextFlag;
 use warp_core::semantic_selection::SemanticSelection;
-use warp_core::HostId;
 use warp_util::path::{user_friendly_path, LineAndColumnArg};
 use warpui::fonts::Weight;
 use warpui::modals::{AlertDialogWithCallbacks, AppModalCallback};
@@ -581,7 +579,6 @@ pub(crate) const LEFT_PANEL_AGENT_CONVERSATIONS_BINDING_NAME: &str =
 pub(crate) const LEFT_PANEL_PIXEL_AGENTS_BINDING_NAME: &str = "workspace:left_panel_pixel_agents";
 pub(crate) const TOGGLE_PIXEL_AGENTS_PANEL_BINDING_NAME: &str =
     "workspace:toggle_pixel_agents_panel";
-pub(crate) const LEFT_PANEL_SSH_MANAGER_BINDING_NAME: &str = "workspace:left_panel_ssh_manager";
 pub(crate) const LEFT_PANEL_SKILL_MANAGER_BINDING_NAME: &str = "workspace:left_panel_skill_manager";
 
 const KEYBINDINGS_TO_CACHE: [&str; 4] = [
@@ -3517,8 +3514,6 @@ impl Workspace {
                 LeftPanelDisplayedTab::ZapDrive => ToolPanelView::ZapDrive,
                 LeftPanelDisplayedTab::ConversationListView => ToolPanelView::ConversationListView,
                 LeftPanelDisplayedTab::PixelAgents => ToolPanelView::PixelAgents,
-                LeftPanelDisplayedTab::SshManager => ToolPanelView::SshManager,
-                LeftPanelDisplayedTab::ServerFileBrowser => ToolPanelView::ServerFileBrowser,
                 LeftPanelDisplayedTab::SkillManager => ToolPanelView::SkillManager,
             };
             lp.restore_active_view_from_snapshot(active_view, ctx);
@@ -5216,21 +5211,6 @@ impl Workspace {
             LeftPanelEvent::ZapDrive(drive_event) => {
                 self.handle_warp_drive_event(drive_event, ctx);
             }
-            LeftPanelEvent::ServerFileBrowser(event) => match event {
-                crate::workspace::view::server_file_browser::ServerFileBrowserEvent::OpenRemoteFile {
-                    remote_path,
-                } => {
-                    #[cfg(feature = "local_tty")]
-                    self.open_remote_file(remote_path.clone(), ctx);
-                    #[cfg(not(feature = "local_tty"))]
-                    let _ = remote_path;
-                }
-                crate::workspace::view::server_file_browser::ServerFileBrowserEvent::CdToDirectory {
-                    path,
-                } => {
-                    self.cd_to_remote_directory(path, ctx);
-                }
-            },
             LeftPanelEvent::OpenFileWithTarget {
                 path,
                 target,
@@ -5288,50 +5268,7 @@ impl Workspace {
                     ctx,
                 );
             }
-            LeftPanelEvent::OpenSshServerEditor { node_id } => {
-                self.open_ssh_server(node_id.clone(), ctx);
-            }
-            LeftPanelEvent::OpenSshTerminal { node_id, server } => {
-                self.open_ssh_terminal(node_id.clone(), server.clone(), ctx);
-            }
-            LeftPanelEvent::OpenSftpPane { node_id, server: _ } => {
-                self.open_sftp_pane(node_id.clone(), ctx);
-            }
         }
-    }
-
-    /// 在中央区域打开给定 SSH 节点的编辑 pane。MVP 实现:**每次都开新
-    /// pane**(暂未做去重 / find_pane);Phase 2 起加 manager singleton 做
-    /// dedupe + 切窗口聚焦。
-    pub fn open_ssh_server(&mut self, node_id: String, ctx: &mut ViewContext<Self>) {
-        use crate::pane_group::pane::ssh_server_pane::SshServerPane;
-        self.active_tab_pane_group().update(ctx, |pane_group, ctx| {
-            let pane = SshServerPane::new(node_id, ctx);
-            let smart_split_direction =
-                pane_group.smart_split_direction(ctx, WORKFLOW_AND_ENV_VAR_SPLIT_RATIO);
-            pane_group.add_pane_with_direction(
-                smart_split_direction,
-                pane,
-                true, /* focus_new_pane */
-                ctx,
-            );
-        });
-    }
-
-    /// 在中央区域打开给定 SSH 节点的 SFTP 文件浏览器 pane。
-    pub fn open_sftp_pane(&mut self, node_id: String, ctx: &mut ViewContext<Self>) {
-        use crate::pane_group::pane::sftp_pane::SftpPane;
-        self.active_tab_pane_group().update(ctx, |pane_group, ctx| {
-            let pane = SftpPane::new(node_id, ctx);
-            let smart_split_direction =
-                pane_group.smart_split_direction(ctx, WORKFLOW_AND_ENV_VAR_SPLIT_RATIO);
-            pane_group.add_pane_with_direction(
-                smart_split_direction,
-                pane,
-                true, /* focus_new_pane */
-                ctx,
-            );
-        });
     }
 
     /// 在远端文件树里点击一个文件后,以 buffer-sync 协议打开它。
@@ -5377,116 +5314,6 @@ impl Workspace {
             &[],   /* additional_paths */
             ctx,
         );
-    }
-
-    /// 在当前 tab 开新 terminal pane,自动跑 `ssh ...` 命令,并 spawn 一个
-    /// SecretInjector 监听 PTY 输出,在出现 `password:` / `passphrase:` 提示时
-    /// 自动注入 keychain 里的 secret。
-    ///
-    /// **配公钥免登录的边界**:用户在 server 端配了 authorized_keys,客户端
-    /// 默认私钥握手成功 → 不会出现 prompt → injector 静默超时(15s)退出,
-    /// **不会乱注入到登录后的 shell**。这是 SecretInjector 的天然特性:行尾
-    /// 严格匹配 + 一次性触发 + deadline。
-    ///
-    /// **shell bootstrap 时序**:`execute_command_or_set_pending` 把 ssh 命令
-    /// 丢进 pending 队列,等 `BootstrapPrecmdDone` 事件再 flush —— 不会跟
-    /// bootstrap 脚本拼到一起把 shell 整挂(2026-05-04 实测过)。
-    pub fn open_ssh_terminal(
-        &mut self,
-        node_id: String,
-        server: warp_ssh_manager::SshServerInfo,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        use warp_ssh_manager::{KeychainSecretStore, SecretKind, SshSecretStore};
-
-        let cmd = warp_ssh_manager::build_ssh_command_line(&server);
-        let window_id = ctx.window_id();
-
-        // 开新 tab(不分屏 — 之前用 add_terminal_pane(Direction::Right) 会切左/右
-        // 分屏,用户反馈不喜欢)。新 tab 添加后会自动成为 active tab。
-        self.add_new_session_tab_internal_with_default_session_mode_behavior(
-            NewSessionSource::Tab,
-            Some(window_id),
-            None, /* chosen_shell */
-            None, /* conversation_restoration */
-            true, /* hide_homepage */
-            DefaultSessionModeBehavior::Ignore,
-            ctx,
-        );
-
-        // 拿新 tab 的 focused terminal view。
-        let pane_group = self.active_tab_pane_group();
-        let focused_pane_id = pane_group.as_ref(ctx).focused_pane_id(ctx);
-        let Some(terminal_view) = pane_group
-            .as_ref(ctx)
-            .terminal_view_from_pane_id(focused_pane_id, ctx)
-        else {
-            log::warn!("open_ssh_terminal: no terminal in newly added tab");
-            return;
-        };
-
-        if AISettings::as_ref(ctx).default_session_mode(ctx) == DefaultSessionMode::Agent {
-            terminal_view.update(ctx, |view, _| {
-                view.set_enter_agent_view_after_ssh_bootstrap();
-            });
-        }
-
-        // 1. 同步读 keychain(主线程 OK)。auth_type 决定查 password 还是 passphrase。
-        let secret_kind = match server.auth_type {
-            warp_ssh_manager::AuthType::Password => SecretKind::Password,
-            warp_ssh_manager::AuthType::Key => SecretKind::Passphrase,
-        };
-        let secret = match KeychainSecretStore.get(&node_id, secret_kind) {
-            Ok(opt) => opt.unwrap_or_else(|| zeroize::Zeroizing::new(String::new())),
-            Err(e) => {
-                log::warn!("ssh keychain read failed (will continue without injection): {e}");
-                zeroize::Zeroizing::new(String::new())
-            }
-        };
-
-        // 2. 注入器 spawn 必须在 execute_command 之前启动 — 否则 password prompt
-        //    在 spawn 之前已经飞过 broadcast,injector 拿不到。
-        let pty_reads_rx = terminal_view.read(ctx, |v, c| v.inactive_pty_reads_rx(c));
-        crate::ssh_manager::secret_injector::spawn_password_injector(
-            pty_reads_rx,
-            terminal_view.downgrade(),
-            secret,
-            ctx,
-        );
-
-        // 启动命令注入器 — 等待 shell ready 后自动执行 startup_command
-        if let Some(ref startup_cmd) = server.startup_command {
-            if !startup_cmd.is_empty() {
-                crate::ssh_manager::startup_command_injector::spawn_startup_command_injector(
-                    terminal_view.read(ctx, |v, c| v.inactive_pty_reads_rx(c)),
-                    terminal_view.downgrade(),
-                    startup_cmd.clone(),
-                    ctx,
-                );
-            }
-        }
-
-        // su 密码注入器 — 监听 su 密码提示,自动输入 root 密码
-        let root_secret = match KeychainSecretStore.get(&node_id, SecretKind::RootPassword) {
-            Ok(opt) => opt,
-            Err(e) => {
-                log::debug!("ssh root password keychain read failed: {e}");
-                None
-            }
-        };
-        if let Some(root_pw) = root_secret {
-            crate::ssh_manager::su_password_injector::spawn_su_password_injector(
-                terminal_view.read(ctx, |v, c| v.inactive_pty_reads_rx(c)),
-                terminal_view.downgrade(),
-                root_pw,
-                ctx,
-            );
-        }
-
-        // 3. 排队 ssh 命令,等 bootstrap 完成自动 flush。
-        terminal_view.update(ctx, |view, ctx| {
-            view.execute_command_or_set_pending(&cmd, ctx);
-        });
     }
 
     fn handle_right_panel_event(&mut self, event: RightPanelEvent, ctx: &mut ViewContext<Self>) {
@@ -6966,21 +6793,6 @@ impl Workspace {
         let cd_command = format!("cd {}", shell_words::quote(path_str));
         input_handle.update(ctx, |input_view, ctx| {
             input_view.replace_buffer_content(&cd_command, ctx);
-        });
-    }
-
-    // 远端文件浏览器的 cd:与本地 cd_to_directory 不同,这里直接执行命令而不是
-    // 填入输入框。原因是远端会话切换工作目录后需要立即反馈到会话状态,且面板
-    // 是右键菜单触发的明确意图,不需要再让用户二次确认。
-    fn cd_to_remote_directory(&mut self, path: &str, ctx: &mut ViewContext<Self>) {
-        let Some(input_handle) = self.get_active_input_view_handle(ctx) else {
-            log::warn!("No active input view when trying to cd to remote directory");
-            return;
-        };
-
-        let cd_command = format!("cd -- {}", shell_words::quote(path));
-        input_handle.update(ctx, |input_view, ctx| {
-            input_view.try_execute_command(&cd_command, ctx);
         });
     }
 
@@ -12711,13 +12523,6 @@ impl Workspace {
                 if let Ok(std_path) = StandardizedPath::try_new(indexed_path) {
                     let remote_id = RemoteRepositoryIdentifier::new(host_id.clone(), std_path);
                     let pane_group_id = pane_group.id();
-                    self.left_panel_view.update(ctx, |left_panel, ctx| {
-                        left_panel.navigate_server_file_browser(
-                            host_id.clone(),
-                            indexed_path.to_string(),
-                            ctx,
-                        );
-                    });
                     if let Some(file_tree_view) = self
                         .working_directories_model
                         .as_ref(ctx)
@@ -13574,7 +13379,6 @@ impl Workspace {
 
             let window_id = ctx.window_id();
             let path_if_local_clone = path_if_local.clone();
-            let server_file_browser_session = session.clone();
             ActiveSession::handle(ctx).update(ctx, |active_session, ctx| {
                 active_session.set_session_state(
                     window_id,
@@ -13605,36 +13409,6 @@ impl Workspace {
                 if let (Some(sid), Some(cwd)) = (session_id, pwd.clone()) {
                     RemoteServerManager::handle(ctx).update(ctx, |mgr, ctx| {
                         mgr.navigate_to_directory(sid, cwd.clone(), ctx);
-                    });
-                }
-            }
-
-            // Bind the server file browser to the active remote session.
-            // When the remote server is connected, the client path is fast
-            // and feature-complete. Otherwise fall back to
-            // `Session::execute_command` for basic directory browsing.
-            #[cfg(feature = "local_fs")]
-            if let (Some(sid), Some(cwd), Some(s)) =
-                (session_id, pwd.clone(), server_file_browser_session)
-            {
-                // 加上 `ServerFileBrowser` 守卫,确保该功能被 `ZAP_UNSTABLE_FEATURES`
-                // 关闭时不要在 SSH 会话激活后偷偷拉取远程目录,避免任何相关后台活动。
-                if is_remote
-                    && FeatureFlag::ServerFileBrowser.is_enabled()
-                    && FeatureFlag::SshRemoteServer.is_enabled()
-                {
-                    let host_id = RemoteServerManager::as_ref(ctx)
-                        .host_id_for_session(sid)
-                        .cloned()
-                        .unwrap_or_else(|| HostId::new(format!("ssh-{sid:?}")));
-                    self.left_panel_view.update(ctx, |left_panel, ctx| {
-                        left_panel.set_server_file_browser_root(
-                            host_id,
-                            cwd,
-                            Some(sid),
-                            Some(s),
-                            ctx,
-                        );
                     });
                 }
             }
@@ -15658,12 +15432,6 @@ impl Workspace {
                             crate::t!("workspace-left-panel-agent-conversations")
                         }
                         ToolPanelView::PixelAgents => "Pixel Agents".to_owned(),
-                        ToolPanelView::SshManager => {
-                            crate::t!("workspace-left-panel-ssh-manager")
-                        }
-                        ToolPanelView::ServerFileBrowser => {
-                            crate::t!("workspace-left-panel-server-file-browser")
-                        }
                         ToolPanelView::SkillManager => {
                             crate::t!("workspace-left-panel-skill-manager")
                         }
@@ -15728,12 +15496,6 @@ impl Workspace {
                     crate::t!("workspace-left-panel-agent-conversations")
                 }
                 ToolPanelView::PixelAgents => "Pixel Agents".to_owned(),
-                ToolPanelView::SshManager => {
-                    crate::t!("workspace-left-panel-ssh-manager")
-                }
-                ToolPanelView::ServerFileBrowser => {
-                    crate::t!("workspace-left-panel-server-file-browser")
-                }
                 ToolPanelView::SkillManager => {
                     crate::t!("workspace-left-panel-skill-manager")
                 }
@@ -18412,12 +18174,6 @@ impl Workspace {
         if FeatureFlag::PixelAgentsPanel.is_enabled() {
             views.push(ToolPanelView::PixelAgents);
         }
-        // openWarp 独有:SSH 管理器,无 feature flag,默认始终显示。
-        views.push(ToolPanelView::SshManager);
-        if FeatureFlag::ServerFileBrowser.is_enabled() && FeatureFlag::SshRemoteServer.is_enabled()
-        {
-            views.push(ToolPanelView::ServerFileBrowser);
-        }
         // openWarp 独有:Skill 管理器,无 feature flag,local_fs 构建下默认显示。
         if cfg!(feature = "local_fs") {
             views.push(ToolPanelView::SkillManager);
@@ -18597,9 +18353,6 @@ impl TypedActionView for Workspace {
                     ctx,
                 );
                 ctx.notify();
-            }
-            OpenSshTerminal { node_id, server } => {
-                self.open_ssh_terminal(node_id.clone(), server.clone(), ctx);
             }
             AddTabWithShell { shell, source } => {
                 self.add_tab_with_shell(shell.clone(), *source, ctx)
@@ -20030,11 +19783,6 @@ impl TypedActionView for Workspace {
                         == ToolPanelView::PixelAgents;
                     self.toggle_left_panel_view(&LeftPanelAction::PixelAgents, is_showing, ctx);
                 }
-            }
-            ToggleSshManager => {
-                let is_showing =
-                    self.left_panel_view.as_ref(ctx).active_view() == ToolPanelView::SshManager;
-                self.toggle_left_panel_view(&LeftPanelAction::SshManager, is_showing, ctx);
             }
             ToggleSkillManager => {
                 let is_showing =
