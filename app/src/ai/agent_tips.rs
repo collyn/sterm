@@ -11,7 +11,6 @@ use crate::workspace::view::{
     TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME, TOGGLE_RIGHT_PANEL_BINDING_NAME,
 };
 use crate::workspace::WorkspaceAction;
-use crate::workspaces::user_workspaces::UserWorkspaces;
 
 use markdown_parser::FormattedTextFragment;
 
@@ -400,24 +399,9 @@ impl WorkspaceAction {
     }
 }
 
-/// Helper function to build the list of agent tips, including the voice tip if enabled.
-pub fn get_agent_tips(ctx: &AppContext) -> Vec<AgentTip> {
-    let mut tips = DEFAULT_TIPS.clone();
-
-    if cfg!(feature = "voice_input")
-        && UserWorkspaces::as_ref(ctx).is_voice_enabled()
-        && AISettings::as_ref(ctx).is_voice_input_enabled(ctx)
-    {
-        tips.push(AgentTip {
-            description: crate::t!("agent-tip-voice-input"),
-            link: Some("".to_string()),
-            binding_name: Some("FN"),
-            action: None,
-            kind: AgentTipKind::General,
-        });
-    }
-
-    tips
+/// Helper function to build the list of agent tips.
+pub fn get_agent_tips(_ctx: &AppContext) -> Vec<AgentTip> {
+    DEFAULT_TIPS.clone()
 }
 
 /// A model for managing tips with cooldown logic.

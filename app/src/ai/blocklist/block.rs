@@ -4384,11 +4384,6 @@ impl AIBlock {
 
                 // Avoid auto-expanding while voice input is active.
                 let voice_active = {
-                    #[cfg(feature = "voice_input")]
-                    {
-                        voice_input::VoiceInput::as_ref(ctx).is_active()
-                    }
-                    #[cfg(not(feature = "voice_input"))]
                     {
                         false
                     }
