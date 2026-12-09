@@ -505,8 +505,6 @@ pub enum FeatureFlag {
     ConfigurableToolbar,
 
     // Enables a side panel conversation list view for AgentView mode.
-    AgentViewConversationListView,
-
     /// When enabled, the server will use message replacement + retroactive subtasks for
     /// summarization.
     SummarizationViaMessageReplacement,

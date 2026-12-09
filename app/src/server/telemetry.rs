@@ -1712,20 +1712,6 @@ pub enum TelemetryEvent {
     },
     /// User created a new file from the file tree
     FileTreeItemCreated,
-    /// Conversation list view was opened
-    ConversationListViewOpened,
-    /// User opened a conversation from the conversation list
-    ConversationListItemOpened {
-        /// Whether the conversation is an ambient agent task (vs a local conversation)
-        is_ambient_agent: bool,
-    },
-    /// User deleted a conversation from the conversation list
-    ConversationListItemDeleted,
-    /// User copied a conversation link from the conversation list
-    ConversationListLinkCopied {
-        /// Whether the conversation is an ambient agent task (vs a local conversation)
-        is_ambient_agent: bool,
-    },
     /// Created a blocklist AI block.
     AgentModeCreatedAIBlock {
         /// The client-generated exchange ID for the AI exchange (input + output turn) rendered in this AI block.
@@ -3700,8 +3686,6 @@ impl TelemetryEvent {
             | TelemetryEvent::AIExecutionProfileCreated
             | TelemetryEvent::AIExecutionProfileDeleted
             | TelemetryEvent::FileTreeItemCreated
-            | TelemetryEvent::ConversationListItemDeleted
-            | TelemetryEvent::ConversationListViewOpened
             | TelemetryEvent::GlobalSearchOpened
             | TelemetryEvent::GlobalSearchQueryStarted
             | TelemetryEvent::GetStartedSkipToTerminal => None,
@@ -3784,12 +3768,6 @@ impl TelemetryEvent {
                 "remote_arch": remote_arch,
                 "detected_libc": detected_libc,
                 "required_glibc": required_glibc,
-            })),
-            TelemetryEvent::ConversationListItemOpened { is_ambient_agent } => Some(json!({
-                "is_ambient_agent": is_ambient_agent,
-            })),
-            TelemetryEvent::ConversationListLinkCopied { is_ambient_agent } => Some(json!({
-                "is_ambient_agent": is_ambient_agent,
             })),
             TelemetryEvent::AIExecutionProfileSettingUpdated {
                 setting_type,
@@ -4446,10 +4424,6 @@ impl TelemetryEvent {
             | TelemetryEvent::FileTreeItemAttachedAsContext { .. }
             | TelemetryEvent::CodeSelectionAddedAsContext { .. }
             | TelemetryEvent::FileTreeItemCreated
-            | TelemetryEvent::ConversationListViewOpened
-            | TelemetryEvent::ConversationListItemOpened { .. }
-            | TelemetryEvent::ConversationListItemDeleted
-            | TelemetryEvent::ConversationListLinkCopied { .. }
             | TelemetryEvent::AgentViewEntered { .. }
             | TelemetryEvent::AgentViewExited { .. }
             | TelemetryEvent::InlineConversationMenuOpened { .. }

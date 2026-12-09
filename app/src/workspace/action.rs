@@ -509,7 +509,6 @@ pub enum WorkspaceAction {
     ToggleProjectExplorer,
     ToggleGlobalSearch,
     OpenGlobalSearch,
-    ToggleConversationListView,
     /// Reset the AWS Bedrock login banner dismissed state (for debugging).
     #[cfg(debug_assertions)]
     DebugResetAwsBedrockLoginBannerDismissed,
@@ -542,11 +541,6 @@ pub enum WorkspaceAction {
         ai_block_view_id: EntityId,
         exchange_id: AIAgentExchangeId,
         conversation_id: AIConversationId,
-    },
-    /// Execute the actual deletion of a conversation after confirmation
-    ExecuteDeleteConversation {
-        conversation_id: AIConversationId,
-        terminal_view_id: Option<EntityId>,
     },
     /// Open an ambient agent session by joining its shared session.
     /// Used when the sandbox is running or when we need to view a live session.
@@ -822,14 +816,12 @@ impl WorkspaceAction {
             | ToggleProjectExplorer
             | ToggleGlobalSearch
             | OpenGlobalSearch
-            | ToggleConversationListView
             | ToggleNotificationMailbox { .. }
             | ToggleAIDocumentPane { .. }
             | HideAIDocumentPanes
             | OpenAIDocumentPane { .. }
             | ShowRewindConfirmationDialog { .. }
             | ExecuteRewindAIConversation { .. }
-            | ExecuteDeleteConversation { .. }
             | OpenAmbientAgentSession { .. }
             | OpenConversationTranscriptViewer { .. }
             | OpenLightbox { .. }

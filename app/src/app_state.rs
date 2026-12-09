@@ -294,7 +294,6 @@ pub enum LeftPanelDisplayedTab {
     FileTree,
     GlobalSearch,
     ZapDrive,
-    ConversationListView,
     SkillManager,
 }
 
@@ -304,7 +303,6 @@ impl From<ToolPanelView> for LeftPanelDisplayedTab {
             ToolPanelView::ProjectExplorer => LeftPanelDisplayedTab::FileTree,
             ToolPanelView::GlobalSearch { .. } => LeftPanelDisplayedTab::GlobalSearch,
             ToolPanelView::ZapDrive => LeftPanelDisplayedTab::ZapDrive,
-            ToolPanelView::ConversationListView => LeftPanelDisplayedTab::ConversationListView,
             ToolPanelView::SkillManager => LeftPanelDisplayedTab::SkillManager,
         }
     }

@@ -400,7 +400,6 @@ fn create_test_model() -> AgentConversationsModel {
     AgentConversationsModel {
         tasks: HashMap::new(),
         conversations: HashMap::new(),
-        active_data_consumers_per_window: HashMap::new(),
         has_finished_initial_load: false,
         manually_opened_task_ids: Default::default(),
     }

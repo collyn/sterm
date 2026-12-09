@@ -27,7 +27,7 @@ use crate::settings::{
     IncludeAgentCommandsInHistory, IntelligentAutosuggestionsEnabled, MemoryEnabled,
     NLDInTerminalEnabled, NaturalLanguageAutosuggestionsEnabled, RuleSuggestionsEnabled,
     ShouldRenderCLIAgentToolbar, ShouldRenderUseAgentToolbarForUserCommands, ShowAgentTips,
-    ShowAgentZeroStateHints, ShowConversationHistory, ShowHintText, ThinkingDisplayMode,
+    ShowAgentZeroStateHints, ShowHintText, ThinkingDisplayMode,
 };
 use crate::terminal::session_settings::{SessionSettings, SessionSettingsChangedEvent};
 use crate::terminal::CLIAgent;
@@ -2139,7 +2139,6 @@ pub enum AISettingsPageAction {
     ToggleIncludeAgentCommandsInHistory,
     #[cfg(feature = "local_fs")]
     SetConversationLayout(crate::util::file::external_editor::settings::OpenConversationPreference),
-    ToggleShowConversationHistory,
     ToggleAutoToggleRichInput,
     ToggleAutoOpenRichInputOnCLIAgentStart,
     ToggleAutoDismissRichInputAfterSubmit,
@@ -2899,14 +2898,6 @@ impl TypedActionView for AISettingsPageView {
                     },
                     ctx
                 );
-                ctx.notify();
-            }
-            AISettingsPageAction::ToggleShowConversationHistory => {
-                AISettings::handle(ctx).update(ctx, |settings, ctx| {
-                    report_if_error!(settings
-                        .show_conversation_history
-                        .toggle_and_save_value(ctx));
-                });
                 ctx.notify();
             }
             AISettingsPageAction::AddAgentProvider => {
@@ -5612,7 +5603,6 @@ impl SettingsWidget for AIFactWidget {
 #[derive(Default)]
 struct OtherAIWidget {
     use_agent_footer_toggle: SwitchStateHandle,
-    show_conversation_history_toggle: SwitchStateHandle,
 }
 
 impl OtherAIWidget {
@@ -5696,16 +5686,6 @@ impl SettingsWidget for OtherAIWidget {
 
             column.add_child(agent_view_column.finish());
         }
-
-        column.add_child(render_ai_setting_toggle::<ShowConversationHistory>(
-            crate::t!("settings-ai-show-conversation-history"),
-            AISettingsPageAction::ToggleShowConversationHistory,
-            *ai_settings.show_conversation_history,
-            is_toggleable,
-            self.show_conversation_history_toggle.clone(),
-            &view.local_only_icon_tooltip_states,
-            app,
-        ));
 
         column.add_child(render_dropdown_item(
             appearance,
