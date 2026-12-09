@@ -35,6 +35,13 @@ Phạm vi giữ và cắt: xem `docs/superpowers/specs/`. Mốc: `docs/superpowe
 
 Viết test: dùng skill `rust-unit-tests` và `warp-integration-test`.
 
+## Commit
+
+- Commit liên tục: so mốc xong, không có test mới fail thì commit ngay, rồi mới sang món sau.
+- Mỗi commit một việc, tách hợp lý để dễ theo dõi và revert riêng. Mỗi commit phải compile được.
+- Món lớn (ví dụ AI core): chia nhiều commit nhỏ theo từng phần tự đứng được.
+- Việc không liên quan nhau (docs, rules, sửa test) đi commit riêng.
+
 ## Điều kiện build
 
 - `Cargo.lock` bị gitignore. Tạo mới:

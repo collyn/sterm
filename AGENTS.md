@@ -313,6 +313,11 @@ app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图
 - 大任务拆分为**写入域不重叠**的子任务并行下发;信息收集类任务可以并行。
 - 简单任务直接做,不要过度拆分。
 
+### 5.9 Commit
+- Commit liên tục trong lúc sửa, không dồn nhiều việc vào cuối.
+- Mỗi commit một việc, tách hợp lý để dễ theo dõi và revert riêng từng phần. Mỗi commit phải compile được.
+- Message nói rõ đã làm gì (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`...).
+
 ---
 
 ## 6. 常用入口速查
