@@ -264,7 +264,7 @@ app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图
 ### 5.1 必读约定
 - **注释/回复一律使用 tiếng Việt**(用户规则)。
 - Đọc và tìm code: dùng CodeGraph trước (`codegraph explore "<SymbolA SymbolB>"`, `codegraph impact <symbol>`) khi repo có `.codegraph/`. Chỉ grep thêm cho thứ CodeGraph không index: macro, feature flag, `Cargo.toml`, `.ftl`, docs.
-- Trước khi sửa hoặc xoá code: theo skill `sterm-safe-change`.
+- **Bắt buộc**: trước khi sửa hoặc xoá bất kỳ symbol/file/module nào, chạy `codegraph sync` rồi `codegraph impact <symbol>` (và `codegraph callers <symbol>`) cho từng symbol bị đụng tới. Ghi lại tính năng giữ nào nằm trong vùng ảnh hưởng. Không chạy impact thì không sửa. Chi tiết: skill `sterm-safe-change`.
 - Trước khi commit: compile được (`cargo check --all-targets` cho package đã sửa) và không có test mới fail so với mốc. Commit chỉ sửa docs thì không cần chạy.
 - Trước khi mở hoặc cập nhật PR: chạy `./script/presubmit`.
 - 改动需精准:**每一行修改都能溯源到用户请求**,不要顺手"改进"无关代码、注释、格式。
