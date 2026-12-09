@@ -74,7 +74,6 @@ mod server;
 mod server_time;
 mod session_management;
 mod shell_indicator;
-mod skill_manager;
 mod suggestions;
 mod system;
 mod tab;

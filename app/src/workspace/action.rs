@@ -142,7 +142,6 @@ pub enum WorkspaceAction {
         hide_homepage: bool,
     },
     /// 打开/关闭左侧 panel 的 Skill 管理器视图(openWarp 独有)。
-    ToggleSkillManager,
     AddTabWithShell {
         shell: AvailableShell,
         source: AddTabWithShellSource,
@@ -660,7 +659,6 @@ impl WorkspaceAction {
             | ToggleTabColor { .. }
             | AddDefaultTab
             | AddTerminalTab { .. }
-            | ToggleSkillManager
             | AddTabWithShell { .. }
             | AddGetStartedTab
             | AddAgentTab

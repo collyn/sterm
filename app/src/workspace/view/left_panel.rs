@@ -16,8 +16,6 @@ use warpui::{
     ViewContext, ViewHandle, WeakViewHandle,
 };
 
-use crate::ai::skills::{SkillManager, SkillOpenOrigin};
-use crate::code::editor_management::CodeSource;
 #[cfg(feature = "local_fs")]
 use crate::code::file_tree::FileTreeEvent;
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
@@ -28,7 +26,6 @@ use crate::pane_group::{PaneGroup, WorkingDirectoriesEvent, WorkingDirectoriesMo
 use crate::server::telemetry::CodePanelsFileOpenEntrypoint;
 use crate::server::telemetry::{FileTreeSource, WarpDriveSource};
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
-use crate::skill_manager::{SkillManagerPanel, SkillManagerPanelEvent};
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::EditorSettings;
 #[cfg(feature = "local_fs")]
@@ -39,9 +36,8 @@ use crate::workspace::view::global_search::view::{
 };
 use crate::workspace::view::{
     LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME, LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
-    LEFT_PANEL_SKILL_MANAGER_BINDING_NAME, LEFT_PANEL_WARP_DRIVE_BINDING_NAME,
-    OPEN_GLOBAL_SEARCH_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
-    TOGGLE_WARP_DRIVE_BINDING_NAME,
+    LEFT_PANEL_WARP_DRIVE_BINDING_NAME, OPEN_GLOBAL_SEARCH_BINDING_NAME,
+    TOGGLE_PROJECT_EXPLORER_BINDING_NAME, TOGGLE_WARP_DRIVE_BINDING_NAME,
 };
 use crate::{
     appearance::Appearance,
@@ -64,7 +60,6 @@ struct MouseStateHandles {
     project_explorer_button: MouseStateHandle,
     global_search_button: MouseStateHandle,
     warp_drive_button: MouseStateHandle,
-    skill_manager_button: MouseStateHandle,
 }
 
 #[derive(Clone, Debug)]
@@ -72,7 +67,6 @@ pub enum LeftPanelAction {
     ProjectExplorer,
     GlobalSearch { entry_focus: GlobalSearchEntryFocus },
     ZapDrive,
-    SkillManager,
 }
 
 pub enum LeftPanelEvent {
@@ -84,9 +78,6 @@ pub enum LeftPanelEvent {
         path: PathBuf,
         target: FileTarget,
         line_col: Option<LineAndColumnArg>,
-    },
-    OpenSkillFile {
-        source: CodeSource,
     },
     /// 用户在远端文件树里点击一个文件 → 主窗口应以远端 buffer 方式打开它。
     #[cfg_attr(not(feature = "local_tty"), allow(dead_code))]
@@ -100,7 +91,6 @@ pub enum ToolPanelView {
     ProjectExplorer,
     GlobalSearch { entry_focus: GlobalSearchEntryFocus },
     ZapDrive,
-    SkillManager,
 }
 
 /// Encapsulates the active view state to enforce that all mutations go through
@@ -157,7 +147,6 @@ pub struct LeftPanelView {
     mouse_state_handles: MouseStateHandles,
     close_button_mouse_state: MouseStateHandle,
     warp_drive_view: ViewHandle<DrivePanel>,
-    skill_manager_view: ViewHandle<SkillManagerPanel>,
     active_view: active_view_state::ActiveViewState,
     toolbelt_buttons: Vec<ToolbeltButtonConfig>,
     active_pane_group: Option<WeakViewHandle<PaneGroup>>,
@@ -201,19 +190,6 @@ impl LeftPanelView {
             }
         };
         let warp_drive_view = ctx.add_typed_action_view(DrivePanel::new);
-        let skill_manager_view = ctx.add_typed_action_view(SkillManagerPanel::new);
-        ctx.subscribe_to_view(&skill_manager_view, |_me, _, event, ctx| match event {
-            SkillManagerPanelEvent::OpenSkillFile { path } => {
-                let reference = SkillManager::as_ref(ctx).reference_for_skill_path(path);
-                ctx.emit(LeftPanelEvent::OpenSkillFile {
-                    source: CodeSource::Skill {
-                        reference,
-                        path: path.clone(),
-                        origin: SkillOpenOrigin::SkillManager,
-                    },
-                });
-            }
-        });
 
         ctx.subscribe_to_view(&warp_drive_view, |_me, _, event, ctx| {
             ctx.emit(LeftPanelEvent::ZapDrive(event.clone()));
@@ -293,7 +269,6 @@ impl LeftPanelView {
             mouse_state_handles: Default::default(),
             close_button_mouse_state: Default::default(),
             warp_drive_view,
-            skill_manager_view,
             active_view: active_view_state::new(active_view),
             toolbelt_buttons,
             active_pane_group: None,
@@ -333,7 +308,6 @@ impl LeftPanelView {
             // Use discriminant comparison for GlobalSearch since it has inner data
             match (v, &current_view) {
                 (ToolPanelView::GlobalSearch { .. }, ToolPanelView::GlobalSearch { .. }) => true,
-                (ToolPanelView::SkillManager, ToolPanelView::SkillManager) => true,
                 _ => std::mem::discriminant(v) == std::mem::discriminant(&current_view),
             }
         });
@@ -406,18 +380,6 @@ impl LeftPanelView {
                     active_icon: None,
                     tooltip_text: crate::t!("workspace-left-panel-warp-drive"),
                     action: LeftPanelAction::ZapDrive,
-                    render_with_active_state: false,
-                    tooltip_keybinding: toolbelt_tooltip_keybinding(&tooltip_keybinding_names, ctx),
-                    tooltip_keybinding_names,
-                }
-            }
-            ToolPanelView::SkillManager => {
-                let tooltip_keybinding_names = vec![LEFT_PANEL_SKILL_MANAGER_BINDING_NAME];
-                ToolbeltButtonConfig {
-                    icon: Icon::BookOpen,
-                    active_icon: None,
-                    tooltip_text: crate::t!("workspace-left-panel-skill-manager"),
-                    action: LeftPanelAction::SkillManager,
                     render_with_active_state: false,
                     tooltip_keybinding: toolbelt_tooltip_keybinding(&tooltip_keybinding_names, ctx),
                     tooltip_keybinding_names,
@@ -660,9 +622,6 @@ impl LeftPanelView {
                     view.reset_focused_index_in_warp_drive(true, ctx);
                 });
             }
-            ToolPanelView::SkillManager => {
-                ctx.focus(&self.skill_manager_view);
-            }
         }
     }
 
@@ -820,9 +779,6 @@ impl LeftPanelView {
                     matches!(self.active_view.get(), ToolPanelView::GlobalSearch { .. })
                 }
                 LeftPanelAction::ZapDrive => self.active_view.get() == ToolPanelView::ZapDrive,
-                LeftPanelAction::SkillManager => {
-                    self.active_view.get() == ToolPanelView::SkillManager
-                }
             };
         }
     }
@@ -960,9 +916,6 @@ impl LeftPanelView {
                     );
                 }
             }
-            LeftPanelAction::SkillManager => {
-                active_view_state::set(self, ToolPanelView::SkillManager, ctx);
-            }
         }
     }
 
@@ -1038,7 +991,6 @@ impl View for LeftPanelView {
                     }
                 }
                 ToolPanelView::ZapDrive => ctx.focus(&self.warp_drive_view),
-                ToolPanelView::SkillManager => ctx.focus(&self.skill_manager_view),
             }
         }
     }
@@ -1050,7 +1002,6 @@ impl View for LeftPanelView {
             self.mouse_state_handles.project_explorer_button.clone(),
             self.mouse_state_handles.global_search_button.clone(),
             self.mouse_state_handles.warp_drive_button.clone(),
-            self.mouse_state_handles.skill_manager_button.clone(),
         ];
 
         // If there is only one button in the toolbelt row,
@@ -1101,14 +1052,6 @@ impl View for LeftPanelView {
             ToolPanelView::ZapDrive => Shrinkable::new(
                 1.0,
                 Container::new(ChildView::new(&self.warp_drive_view).finish())
-                    .with_padding_left(2.)
-                    .with_padding_right(2.)
-                    .finish(),
-            )
-            .finish(),
-            ToolPanelView::SkillManager => Shrinkable::new(
-                1.0,
-                Container::new(ChildView::new(&self.skill_manager_view).finish())
                     .with_padding_left(2.)
                     .with_padding_right(2.)
                     .finish(),
