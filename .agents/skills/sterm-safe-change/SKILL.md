@@ -41,6 +41,7 @@ Viết test: dùng skill `rust-unit-tests` và `warp-integration-test`.
 - Mỗi commit một việc, tách hợp lý để dễ theo dõi và revert riêng. Mỗi commit phải compile được.
 - Món lớn (ví dụ AI core): chia nhiều commit nhỏ theo từng phần tự đứng được.
 - Việc không liên quan nhau (docs, rules, sửa test) đi commit riêng.
+- Luật chung (attribution, push, kiểm trước PR): `AGENTS.md` mục 5.
 
 ## Điều kiện build
 
