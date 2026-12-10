@@ -16,27 +16,7 @@ use warpui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
 };
 
-use crate::{
-    ai::blocklist::agent_view::{
-        AgentViewController, AgentViewControllerEvent, ENTER_AGENT_VIEW_NEW_CONVERSATION_KEYSTROKE,
-    },
-    appearance::Appearance,
-    settings::{AISettings, AISettingsChangedEvent, InputModeSettings},
-    terminal::{
-        self,
-        event::BlockType,
-        input::message_bar::{common::render_standard_message, Message, MessageItem},
-        model_events::{ModelEvent, ModelEventDispatcher},
-        settings::{TerminalSettings, TerminalSettingsChangedEvent},
-        view::TerminalAction,
-    },
-    ui_components::blended_colors,
-    util::bindings::keybinding_name_to_keystroke,
-    workspace::tab_settings::TabSettings,
-    workspace::tab_settings::TabSettingsChangedEvent,
-    workspace::view::TOGGLE_RIGHT_PANEL_BINDING_NAME,
-    WorkspaceAction,
-};
+use crate::{appearance::Appearance, settings::{AISettings, AISettingsChangedEvent, InputModeSettings}, terminal::{self, event::BlockType, input::message_bar::{common::render_standard_message, Message, MessageItem}, model_events::{ModelEvent, ModelEventDispatcher}, settings::{TerminalSettings, TerminalSettingsChangedEvent}, view::TerminalAction}, ui_components::blended_colors, util::bindings::keybinding_name_to_keystroke, workspace::tab_settings::TabSettings, workspace::tab_settings::TabSettingsChangedEvent, workspace::view::TOGGLE_RIGHT_PANEL_BINDING_NAME, WorkspaceAction};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TerminalViewZeroStateAction {
@@ -60,76 +40,6 @@ pub struct TerminalViewZeroStateBlock {
 }
 
 impl TerminalViewZeroStateBlock {
-    pub fn new(
-        agent_view_controller: &ModelHandle<AgentViewController>,
-        model_events_dispatcher: &ModelHandle<ModelEventDispatcher>,
-        ctx: &mut ViewContext<Self>,
-    ) -> Self {
-        let controller_clone = agent_view_controller.clone();
-        ctx.subscribe_to_model(
-            model_events_dispatcher,
-            move |me, model_events_dispatcher, event, ctx| {
-                if let ModelEvent::BlockCompleted(block_completed) = event {
-                    if matches!(block_completed.block_type, BlockType::User(..)) {
-                        me.should_hide = true;
-                        ctx.unsubscribe_to_model(&model_events_dispatcher);
-                        ctx.unsubscribe_to_model(&controller_clone);
-                        ctx.notify();
-                    }
-                }
-            },
-        );
-
-        let model_events_clone = model_events_dispatcher.clone();
-        ctx.subscribe_to_model(agent_view_controller, move |me, controller, event, ctx| {
-            if let AgentViewControllerEvent::ExitedAgentView {
-                original_exchange_count,
-                final_exchange_count,
-                ..
-            } = event
-            {
-                if original_exchange_count != final_exchange_count {
-                    me.should_hide = true;
-                    ctx.unsubscribe_to_model(&model_events_clone);
-                    ctx.unsubscribe_to_model(&controller);
-                    ctx.notify()
-                }
-            }
-        });
-
-        ctx.subscribe_to_model(&AISettings::handle(ctx), |me, _, event, ctx| {
-            if matches!(event, AISettingsChangedEvent::IsAnyAIEnabled { .. })
-                && !TerminalSettings::as_ref(ctx).should_show_zero_state_block(ctx)
-            {
-                me.should_hide = true;
-                ctx.notify();
-            }
-        });
-
-        ctx.subscribe_to_model(&TerminalSettings::handle(ctx), |me, _, event, ctx| {
-            if matches!(
-                event,
-                TerminalSettingsChangedEvent::ShowTerminalZeroStateBlock { .. }
-            ) && !TerminalSettings::as_ref(ctx).should_show_zero_state_block(ctx)
-            {
-                me.should_hide = true;
-                ctx.notify();
-            }
-        });
-
-        ctx.subscribe_to_model(&TabSettings::handle(ctx), |_, _, event, ctx| {
-            if matches!(event, TabSettingsChangedEvent::ShowCodeReviewButton { .. }) {
-                ctx.notify();
-            }
-        });
-
-        let ai_settings = AISettings::as_ref(ctx);
-        Self {
-            should_hide: false,
-            should_render_nld_checkbox: ai_settings.is_any_ai_enabled(ctx),
-            state_handles: Default::default(),
-        }
-    }
 }
 
 impl View for TerminalViewZeroStateBlock {
@@ -184,19 +94,6 @@ impl View for TerminalViewZeroStateBlock {
             );
 
         let mut items = vec![
-            render_standard_message(
-                Message::new(vec![MessageItem::clickable(
-                    vec![
-                        MessageItem::keystroke(ENTER_AGENT_VIEW_NEW_CONVERSATION_KEYSTROKE.clone()),
-                        MessageItem::text(crate::t!("terminal-zero-state-start-agent")),
-                    ],
-                    |ctx| {
-                        ctx.dispatch_typed_action(TerminalAction::StartNewAgentConversation);
-                    },
-                    self.state_handles.start_new_conversation.clone(),
-                )]),
-                app,
-            ),
             render_standard_message(
                 Message::new(vec![MessageItem::clickable(
                     vec![

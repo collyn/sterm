@@ -1,4 +1,3 @@
-use crate::ai::execution_profiles::AIExecutionProfileObject;
 use crate::auth::AuthStateProvider;
 use crate::cloud_object::{
     GenericStoredObject, GenericStringObjectFormat, JsonObjectType, ObjectIdType, ObjectType,
@@ -815,15 +814,6 @@ impl ObjectStoreModel {
     pub fn get_workflow_enum(&self, enum_id: &SyncId) -> Option<&WorkflowEnumObject> {
         self.objects_by_id
             .get(&enum_id.uid())
-            .and_then(|object| object.into())
-    }
-
-    pub fn get_ai_execution_profile(
-        &self,
-        profile_id: &SyncId,
-    ) -> Option<&AIExecutionProfileObject> {
-        self.objects_by_id
-            .get(&profile_id.uid())
             .and_then(|object| object.into())
     }
 

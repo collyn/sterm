@@ -53,10 +53,6 @@ lazy_static! {
         primary_text: "sessions:",
         aliases: vec![]
     };
-    static ref CONVERSATIONS_FILTER_ATOM: FilterAtom = FilterAtom {
-        primary_text: "conversations:",
-        aliases: vec![]
-    };
     static ref LAUNCH_CONFIG_FILTER_ATOM: FilterAtom = FilterAtom {
         primary_text: "launch_configs:",
         aliases: vec![]
@@ -167,12 +163,6 @@ pub enum QueryFilter {
     /// Filter results for open sessions.
     Sessions,
 
-    /// Filter results for all conversations.
-    Conversations,
-
-    /// Filter results for only historical conversations. Used in the "View All" palette on new tabs
-    HistoricalConversations,
-
     /// Filter results for launch configurations.
     LaunchConfigurations,
 
@@ -216,9 +206,6 @@ pub enum QueryFilter {
 
     /// Filter results for full terminal use (CLI) models in the inline model selector.
     FullTerminalUseModels,
-
-    /// Include only conversations whose most recent directory matches the session's current working directory.
-    CurrentDirectoryConversations,
 }
 
 impl QueryFilter {
@@ -241,10 +228,6 @@ impl QueryFilter {
             QueryFilter::NaturalLanguage => crate::t!("search-filter-placeholder-natural-language"),
             QueryFilter::Actions => crate::t!("search-filter-placeholder-actions"),
             QueryFilter::Sessions => crate::t!("search-filter-placeholder-sessions"),
-            QueryFilter::Conversations => crate::t!("search-filter-placeholder-conversations"),
-            QueryFilter::HistoricalConversations => {
-                crate::t!("search-filter-placeholder-historical-conversations")
-            }
             QueryFilter::LaunchConfigurations => {
                 crate::t!("search-filter-placeholder-launch-configurations")
             }
@@ -268,9 +251,6 @@ impl QueryFilter {
             QueryFilter::FullTerminalUseModels => {
                 crate::t!("search-filter-placeholder-full-terminal-use-models")
             }
-            QueryFilter::CurrentDirectoryConversations => {
-                crate::t!("search-filter-placeholder-current-directory-conversations")
-            }
         }
     }
 
@@ -285,7 +265,6 @@ impl QueryFilter {
             QueryFilter::NaturalLanguage => &NATURAL_LANGUAGE_FILTER_ATOM,
             QueryFilter::Actions => &ACTIONS_FILTER_ATOM,
             QueryFilter::Sessions => &SESSIONS_FILTER_ATOM,
-            QueryFilter::Conversations => &CONVERSATIONS_FILTER_ATOM,
             QueryFilter::LaunchConfigurations => &LAUNCH_CONFIG_FILTER_ATOM,
             QueryFilter::Drive => &DRIVE_FILTER_ATOM,
             QueryFilter::EnvironmentVariables => &ENV_VARS_FILTER_ATOM,
@@ -298,11 +277,9 @@ impl QueryFilter {
             QueryFilter::Repos => &REPOS_FILTER_ATOM,
             QueryFilter::DiffSets => &DIFFSETS_FILTER_ATOM,
             QueryFilter::StaticSlashCommands => &STATIC_SLASH_COMMANDS_FILTER_ATOM,
-            QueryFilter::HistoricalConversations => &NO_FILTER_ATOM,
             QueryFilter::Skills => &NO_FILTER_ATOM,
             QueryFilter::BaseModels => &NO_FILTER_ATOM,
             QueryFilter::FullTerminalUseModels => &NO_FILTER_ATOM,
-            QueryFilter::CurrentDirectoryConversations => &NO_FILTER_ATOM,
         }
     }
 
@@ -319,7 +296,6 @@ impl QueryFilter {
             QueryFilter::NaturalLanguage => crate::t!("search-filter-display-natural-language"),
             QueryFilter::Actions => crate::t!("search-filter-display-actions"),
             QueryFilter::Sessions => crate::t!("search-filter-display-sessions"),
-            QueryFilter::Conversations => crate::t!("search-filter-display-conversations"),
             QueryFilter::LaunchConfigurations => {
                 crate::t!("search-filter-display-launch-configurations")
             }
@@ -338,16 +314,10 @@ impl QueryFilter {
             QueryFilter::StaticSlashCommands => {
                 crate::t!("search-filter-display-static-slash-commands")
             }
-            QueryFilter::HistoricalConversations => {
-                crate::t!("search-filter-display-historical-conversations")
-            }
             QueryFilter::Skills => crate::t!("search-filter-display-skills"),
             QueryFilter::BaseModels => crate::t!("search-filter-display-base-models"),
             QueryFilter::FullTerminalUseModels => {
                 crate::t!("search-filter-display-full-terminal-use-models")
-            }
-            QueryFilter::CurrentDirectoryConversations => {
-                crate::t!("search-filter-display-current-directory-conversations")
             }
         }
     }
@@ -368,9 +338,6 @@ impl QueryFilter {
             }
             QueryFilter::Actions => None,
             QueryFilter::Sessions => Some("bundled/svg/terminal-input.svg"),
-            QueryFilter::Conversations | QueryFilter::HistoricalConversations => {
-                Some("bundled/svg/conversation.svg")
-            }
             QueryFilter::LaunchConfigurations => Some("bundled/svg/navigation.svg"),
             QueryFilter::Drive => Some("bundled/svg/warp.svg"),
             QueryFilter::EnvironmentVariables => Some("bundled/svg/env-var-collection.svg"),
@@ -388,7 +355,6 @@ impl QueryFilter {
             QueryFilter::Skills => None,
             QueryFilter::BaseModels => None,
             QueryFilter::FullTerminalUseModels => None,
-            QueryFilter::CurrentDirectoryConversations => None,
         }
     }
 }

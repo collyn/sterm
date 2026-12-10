@@ -1,41 +1,4 @@
-#[cfg(not(target_family = "wasm"))]
-use crate::ai::mcp::templatable::{TemplatableMCPServer, TemplatableMCPServerObjectModel};
-use crate::{
-    ai::{
-        execution_profiles::{AIExecutionProfile, AIExecutionProfileObjectModel},
-        facts::{AIFact, AIFactObjectModel},
-    },
-    auth::TEST_USER_UID,
-    cloud_object::{
-        model::{
-            actions::{ObjectAction, ObjectActionHistory, ObjectActionType, ObjectActions},
-            generic_string_model::{
-                GenericStringModel, GenericStringObjectId, Serializer, StringModel,
-            },
-            persistence::{ObjectStoreEvent, ObjectStoreModel, UpdateSource},
-            view::{Editor, EditorState, ObjectStoreViewModel},
-        },
-        GenericStoredObject, GenericStringObjectFormat, JsonObjectType, ObjectIdType, ObjectType,
-        Owner, Revision, Space, StoredObject, StoredObjectEventEntrypoint, StoredObjectLocation,
-        StoredObjectModel,
-    },
-    drive::{
-        folders::{FolderId, FolderObjectModel},
-        ObjectTypeAndId,
-    },
-    env_vars::{EnvVarCollection, EnvVarCollectionObjectModel},
-    notebooks::{NotebookId, NotebookObjectModel},
-    persistence::ModelEvent,
-    server::ids::{ClientId, HashableId, ObjectUid, ServerId, SyncId, ToServerId},
-    server_time::ServerTimestamp,
-    settings::cloud_preferences::Preference,
-    workflows::{
-        workflow::Workflow,
-        workflow_enum::{WorkflowEnum, WorkflowEnumObject, WorkflowEnumObjectModel},
-        WorkflowId, WorkflowObjectModel,
-    },
-    workspaces::user_workspaces::UserWorkspaces,
-};
+use crate::{auth::TEST_USER_UID, cloud_object::{model::{actions::{ObjectAction, ObjectActionHistory, ObjectActionType, ObjectActions}, generic_string_model::{GenericStringModel, GenericStringObjectId, Serializer, StringModel}, persistence::{ObjectStoreEvent, ObjectStoreModel, UpdateSource}, view::{Editor, EditorState, ObjectStoreViewModel}}, GenericStoredObject, GenericStringObjectFormat, JsonObjectType, ObjectIdType, ObjectType, Owner, Revision, Space, StoredObject, StoredObjectEventEntrypoint, StoredObjectLocation, StoredObjectModel}, drive::{folders::{FolderId, FolderObjectModel}, ObjectTypeAndId}, env_vars::{EnvVarCollection, EnvVarCollectionObjectModel}, notebooks::{NotebookId, NotebookObjectModel}, persistence::ModelEvent, server::ids::{ClientId, HashableId, ObjectUid, ServerId, SyncId, ToServerId}, server_time::ServerTimestamp, settings::cloud_preferences::Preference, workflows::{workflow::Workflow, workflow_enum::{WorkflowEnum, WorkflowEnumObject, WorkflowEnumObjectModel}, WorkflowId, WorkflowObjectModel}, workspaces::user_workspaces::UserWorkspaces};
 use chrono::{DateTime, Utc};
 use futures::channel::oneshot::{self, Receiver};
 use itertools::Itertools;
@@ -292,37 +255,6 @@ impl UpdateManager {
         }
     }
 
-    pub fn update_ai_fact(
-        &mut self,
-        ai_fact: AIFact,
-        ai_fact_id: SyncId,
-        revision_ts: Option<Revision>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.update_object(
-            AIFactObjectModel::new(ai_fact),
-            ai_fact_id,
-            revision_ts,
-            ctx,
-        );
-    }
-
-    #[cfg(not(target_family = "wasm"))]
-    pub fn update_templatable_mcp_server(
-        &mut self,
-        templatable_mcp_server: TemplatableMCPServer,
-        templatable_mcp_server_id: SyncId,
-        revision_ts: Option<Revision>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.update_object(
-            TemplatableMCPServerObjectModel::new(templatable_mcp_server),
-            templatable_mcp_server_id,
-            revision_ts,
-            ctx,
-        );
-    }
-
     pub fn update_workflow(
         &mut self,
         workflow: Workflow,
@@ -380,7 +312,6 @@ impl UpdateManager {
             let new_notebook = NotebookObjectModel {
                 title: notebook.model().title.to_owned(),
                 data: data.to_string(),
-                ai_document_id: notebook.model().ai_document_id,
                 conversation_id: notebook.model().conversation_id.clone(),
             };
             self.update_object(new_notebook, notebook_id, revision, ctx);
@@ -401,7 +332,6 @@ impl UpdateManager {
             let new_notebook = NotebookObjectModel {
                 title: title.to_string(),
                 data: notebook.model().data.to_owned(),
-                ai_document_id: notebook.model().ai_document_id,
                 conversation_id: notebook.model().conversation_id.clone(),
             };
             self.update_object(new_notebook, notebook_id, revision, ctx);
@@ -771,100 +701,6 @@ impl UpdateManager {
             // When adding the initiated_by parameter to this function call, InitiatedBy::User was set as a default value.
             // This can be changed to InitiatedBy::System if this action was automatically kicked off by the system and we do not want a user facing toast.
             InitiatedBy::User,
-            ctx,
-        );
-    }
-
-    pub fn create_ai_fact(
-        &mut self,
-        ai_fact: AIFact,
-        client_id: ClientId,
-        owner: Owner,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.create_object(
-            AIFactObjectModel::new(ai_fact),
-            owner,
-            client_id,
-            Default::default(),
-            false,
-            None,
-            // When adding the initiated_by parameter to this function call, InitiatedBy::User was set as a default value.
-            // This can be changed to InitiatedBy::System if this action was automatically kicked off by the system and we do not want a user facing toast.
-            InitiatedBy::User,
-            ctx,
-        );
-    }
-
-    #[cfg(not(target_family = "wasm"))]
-    pub fn create_templatable_mcp_server(
-        &mut self,
-        templatable_mcp_server: TemplatableMCPServer,
-        client_id: ClientId,
-        owner: Owner,
-        initiated_by: InitiatedBy,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.create_object(
-            TemplatableMCPServerObjectModel::new(templatable_mcp_server),
-            owner,
-            client_id,
-            Default::default(),
-            false,
-            None,
-            initiated_by,
-            ctx,
-        );
-    }
-
-    #[allow(dead_code)]
-    pub fn create_ai_execution_profile(
-        &mut self,
-        ai_execution_profile: AIExecutionProfile,
-        client_id: ClientId,
-        owner: Owner,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.create_object(
-            AIExecutionProfileObjectModel::new(ai_execution_profile),
-            owner,
-            client_id,
-            Default::default(),
-            false,
-            None,
-            // When adding the initiated_by parameter to this function call, InitiatedBy::User was set as a default value.
-            // This can be changed to InitiatedBy::System if this action was automatically kicked off by the system and we do not want a user facing toast.
-            InitiatedBy::User,
-            ctx,
-        );
-    }
-
-    #[allow(dead_code)]
-    pub fn update_ai_execution_profile(
-        &mut self,
-        ai_execution_profile: AIExecutionProfile,
-        ai_execution_profile_id: SyncId,
-        revision_ts: Option<Revision>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.update_object(
-            AIExecutionProfileObjectModel::new(ai_execution_profile),
-            ai_execution_profile_id,
-            revision_ts,
-            ctx,
-        );
-    }
-
-    pub fn delete_ai_execution_profile(
-        &mut self,
-        ai_execution_profile_id: SyncId,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.delete_object_by_user(
-            ObjectTypeAndId::GenericStringObject {
-                object_type: GenericStringObjectFormat::Json(JsonObjectType::AIExecutionProfile),
-                id: ai_execution_profile_id,
-            },
             ctx,
         );
     }

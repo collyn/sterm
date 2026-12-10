@@ -1,18 +1,4 @@
-use crate::{
-    ai::agent::conversation::AIConversationId,
-    terminal::{
-        model::{
-            block::{AgentInteractionMetadata, SerializedAIMetadata, SerializedBlock},
-            bootstrap::BootstrapStage,
-            session::command_executor::testing::TestCommandExecutor,
-            session::{BootstrapSessionType, Session, SessionId, SessionInfo},
-            test_utils::TestBlockBuilder,
-        },
-        shell::ShellType,
-        History,
-    },
-    test_util::{Stub, VirtualFS},
-};
+use crate::{terminal::{model::{block::SerializedBlock, bootstrap::BootstrapStage, session::command_executor::testing::TestCommandExecutor, session::{BootstrapSessionType, Session, SessionId, SessionInfo}, test_utils::TestBlockBuilder}, shell::ShellType, History}, test_util::{Stub, VirtualFS}};
 use chrono::Local;
 use futures::future::join_all;
 use futures::Future;
@@ -102,76 +88,6 @@ impl HistoryEntry {
             is_for_restored_block: false,
         }
     }
-}
-
-#[test]
-fn history_entry_for_restored_block_preserves_agent_execution() {
-    let mut block = TestBlockBuilder::new()
-        .with_bootstrap_stage(BootstrapStage::RestoreBlocks)
-        .build();
-    block.set_agent_interaction_mode_for_requested_command(
-        String::from("action-id").into(),
-        None,
-        AIConversationId::new(),
-    );
-
-    let entry = HistoryEntry::for_restored_block("ls".to_string(), &block);
-
-    assert!(entry.is_agent_executed);
-}
-
-#[test]
-fn history_entry_for_restored_block_does_not_treat_all_agent_interactions_as_agent_execution() {
-    let mut block = TestBlockBuilder::new()
-        .with_bootstrap_stage(BootstrapStage::RestoreBlocks)
-        .build();
-    block.set_agent_interaction_mode(AgentInteractionMetadata::new(
-        None,
-        AIConversationId::new(),
-        None,
-        None,
-        false,
-        false,
-    ));
-
-    let entry = HistoryEntry::for_restored_block("ls".to_string(), &block);
-
-    assert!(!entry.is_agent_executed);
-}
-
-#[test]
-fn history_entry_for_completed_block_preserves_agent_execution() {
-    let ai_metadata = serde_json::to_string(&SerializedAIMetadata::from(
-        AgentInteractionMetadata::new_hidden(
-            String::from("action-id").into(),
-            AIConversationId::new(),
-        ),
-    ))
-    .unwrap();
-    let block = SerializedBlock {
-        ai_metadata: Some(ai_metadata),
-        ..SerializedBlock::new_for_test("ls".as_bytes().to_vec(), vec![])
-    };
-
-    let entry = HistoryEntry::for_completed_block("ls".to_string(), &block);
-
-    assert!(entry.is_agent_executed);
-}
-
-#[test]
-fn history_entry_for_completed_block_does_not_treat_all_agent_interactions_as_agent_execution() {
-    let ai_metadata = serde_json::to_string(&SerializedAIMetadata::from(
-        AgentInteractionMetadata::new(None, AIConversationId::new(), None, None, false, false),
-    ))
-    .unwrap();
-    let block = SerializedBlock {
-        ai_metadata: Some(ai_metadata),
-        ..SerializedBlock::new_for_test("ls".as_bytes().to_vec(), vec![])
-    };
-
-    let entry = HistoryEntry::for_completed_block("ls".to_string(), &block);
-
-    assert!(!entry.is_agent_executed);
 }
 
 /// Initializes history for testing

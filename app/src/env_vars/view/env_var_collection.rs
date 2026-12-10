@@ -1,5 +1,6 @@
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 
+use crate::terminal::model::secrets::find_secrets_in_text_with_levels;
 use warp_core::features::FeatureFlag;
 use warpui::{
     clipboard::ClipboardContent,
@@ -19,47 +20,7 @@ use warpui::{
     SingletonEntity, TypedActionView, View, ViewContext, ViewHandle, WindowId,
 };
 
-use crate::{
-    ai::blocklist::block::secret_redaction::find_secrets_in_text_with_levels,
-    cloud_object::{
-        breadcrumbs::ContainingObject,
-        model::persistence::{ObjectStoreEvent, ObjectStoreModel},
-        update_manager::{FetchSingleObjectOption, UpdateManager},
-        Owner, StoredObjectEventEntrypoint,
-    },
-    drive::{items::WarpDriveItemId, sharing::ContentEditability},
-    editor::EditorView,
-    env_vars::{
-        active_env_var_collection_data::{
-            ActiveEnvVarCollection, ActiveEnvVarCollectionData, ActiveEnvVarCollectionDataEvent,
-            SavingStatus, TrashStatus,
-        },
-        EnvVar, EnvVarCollection, EnvVarCollectionObject, EnvVarCollectionObjectModel,
-        EnvVarCollectionType, EnvVarValue,
-    },
-    external_secrets::SecretManager,
-    menu::MenuItem,
-    network::{NetworkStatus, NetworkStatusEvent},
-    pane_group::{
-        focus_state::PaneFocusHandle, pane::view, BackingView, PaneConfiguration, PaneEvent,
-    },
-    search::external_secrets::view::ExternalSecretsMenu,
-    send_telemetry_from_ctx,
-    server::ids::{ServerId, SyncId},
-    terminal::{model::secrets::SecretLevel, safe_mode_settings::get_secret_obfuscation_mode},
-    ui_components::{
-        breadcrumb::{render_breadcrumbs, BreadcrumbState},
-        buttons::icon_button,
-        icons::Icon,
-        menu_button::{
-            highlight_icon_button_with_context_menu, icon_button_with_context_menu, MenuDirection,
-        },
-    },
-    util::bindings::CustomAction,
-    view_components::{alert::AlertConfig, Alert, DismissibleToast, ToastType},
-    workspace::ToastStack,
-    Appearance, ObjectTypeAndId, TelemetryEvent,
-};
+use crate::{cloud_object::{breadcrumbs::ContainingObject, model::persistence::{ObjectStoreEvent, ObjectStoreModel}, update_manager::{FetchSingleObjectOption, UpdateManager}, Owner, StoredObjectEventEntrypoint}, drive::{items::WarpDriveItemId, sharing::ContentEditability}, editor::EditorView, env_vars::{active_env_var_collection_data::{ActiveEnvVarCollection, ActiveEnvVarCollectionData, ActiveEnvVarCollectionDataEvent, SavingStatus, TrashStatus}, EnvVar, EnvVarCollection, EnvVarCollectionObject, EnvVarCollectionObjectModel, EnvVarCollectionType, EnvVarValue}, external_secrets::SecretManager, menu::MenuItem, network::{NetworkStatus, NetworkStatusEvent}, pane_group::{focus_state::PaneFocusHandle, pane::view, BackingView, PaneConfiguration, PaneEvent}, search::external_secrets::view::ExternalSecretsMenu, send_telemetry_from_ctx, server::ids::{ServerId, SyncId}, terminal::{model::secrets::SecretLevel, safe_mode_settings::get_secret_obfuscation_mode}, ui_components::{breadcrumb::{render_breadcrumbs, BreadcrumbState}, buttons::icon_button, icons::Icon, menu_button::{highlight_icon_button_with_context_menu, icon_button_with_context_menu, MenuDirection}}, util::bindings::CustomAction, view_components::{alert::AlertConfig, Alert, DismissibleToast, ToastType}, workspace::ToastStack, Appearance, ObjectTypeAndId, TelemetryEvent};
 
 use super::{command_dialog::EnvVarCommandDialog, menus::Menus};
 

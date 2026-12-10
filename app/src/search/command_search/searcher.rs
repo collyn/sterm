@@ -1,4 +1,3 @@
-use crate::env_vars::EnvVarCollectionObject;
 use crate::search::mixer::SearchMixer;
 use crate::server::ids::SyncId;
 use crate::terminal::history::LinkedWorkflowData;
@@ -50,21 +49,6 @@ pub enum CommandSearchItemAction {
 
     /// The user accepted the notebook search item.
     AcceptNotebook(SyncId),
-
-    /// The user accepted an EVC search item.
-    AcceptEnvVarCollection(Box<EnvVarCollectionObject>),
-
-    /// The user accepted the AI query search item with this query text.
-    AcceptAIQuery(String),
-
-    /// The user requested to run the AI query search item with this query text.
-    RunAIQuery(String),
-
-    /// The user accepted the search item to open Zap AI.
-    ZapAI,
-
-    /// The user accepted the search item to translate the query to a command using Zap AI.
-    TranslateUsingWarpAI,
 }
 
 #[cfg(test)]

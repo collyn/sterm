@@ -211,7 +211,6 @@ impl ImportQueue {
                             NotebookObjectModel {
                                 title,
                                 data,
-                                ai_document_id: None,
                                 conversation_id: None,
                             },
                             StoredObjectEventEntrypoint::ImportModal,

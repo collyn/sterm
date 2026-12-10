@@ -1,16 +1,14 @@
+use crate::terminal::model::block::SerializedBlockListItem;
 use std::any::Any;
 use std::cell::RefCell;
 use std::pin::pin;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::ai::agent::conversation::ConversationStatus;
 use parking_lot::FairMutex;
 use warp_terminal::model::escape_sequences::{BRACKETED_PASTE_END, BRACKETED_PASTE_START};
 use warpui::{notification::UserNotification, Presenter, WindowInvalidation};
 
-use crate::ai::agent::task::TaskId;
-use crate::ai::blocklist::block::cli_controller::UserTakeOverReason;
 use warpui::App;
 
 use crate::pane_group::focus_state::PaneGroupFocusState;
@@ -26,10 +24,6 @@ use crate::editor::{AutosuggestionLocation, AutosuggestionType};
 
 use crate::settings::{AISettings, AppEditorSettings, WarpPromptSeparator};
 
-use crate::ai::blocklist::agent_view::toolbar_item::AgentToolbarItemKind;
-use crate::ai::blocklist::{
-    agent_view::AgentViewEntryOrigin, BlocklistAIHistoryModel, InputConfig, InputType,
-};
 use crate::features::FeatureFlag;
 use crate::terminal::cli_agent_sessions::event::{
     CLIAgentEvent, CLIAgentEventPayload, CLIAgentEventType,
@@ -462,7 +456,6 @@ fn set_input_mode_agent_does_not_enter_local_agent_from_root_ambient_agent_pane(
 fn test_clear_session_flag_state() {
     use warp_terminal::shell::ShellType;
 
-    use crate::ai::blocklist::SerializedBlockListItem;
     use crate::terminal::model::block::SerializedBlock;
     use crate::terminal::ShellHost;
 

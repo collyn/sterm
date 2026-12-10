@@ -22,11 +22,7 @@ use string_offset::CharOffset;
 
 use crate::util::color::coloru_with_opacity;
 use crate::workflows::WorkflowType;
-use crate::{
-    ai::blocklist::ai_brand_color, server::ids::SyncId, settings::InputModeSettings,
-    terminal::block_list_viewport::InputMode, ui_components::icons,
-    view_components::FilterableDropdownOrientation, workspace::WorkspaceAction,
-};
+use crate::{server::ids::SyncId, settings::InputModeSettings, terminal::block_list_viewport::InputMode, ui_components::icons, view_components::FilterableDropdownOrientation, workspace::WorkspaceAction};
 use crate::{
     appearance::Appearance,
     cloud_object::{model::actions::ObjectActions, StoredObjectMetadataExt},
@@ -912,27 +908,9 @@ impl WorkflowsMoreInfoView {
                 workflow,
                 origin: source,
             } => {
-                let icon = if FeatureFlag::AgentMode.is_enabled() {
-                    match source {
-                        AIWorkflowOrigin::AgentMode => {
-                            Icon::new(icons::Icon::Prompt.into(), appearance.theme().accent())
-                                .finish()
-                        }
-                        _ => Icon::new(
-                            icons::Icon::Prompt.into(),
-                            ai_brand_color(appearance.theme()),
-                        )
-                        .finish(),
-                    }
-                } else {
-                    Icon::new(
-                        icons::Icon::AiAssistant.into(),
-                        appearance
-                            .theme()
-                            .main_text_color(appearance.theme().background()),
-                    )
-                    .finish()
-                };
+                let _ = source;
+                let icon =
+                    Icon::new(icons::Icon::Prompt.into(), appearance.theme().accent()).finish();
 
                 let ai_icon = Container::new(
                     ConstrainedBox::new(icon)

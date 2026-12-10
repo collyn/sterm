@@ -12,17 +12,7 @@ use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 use warpui::AppContext;
 
-use crate::{
-    ai::document::ai_document_model::AIDocumentId,
-    appearance::Appearance,
-    cloud_object::{GenericStoredObject, ObjectType, Owner, StoredObjectModel},
-    drive::{
-        items::{notebook::WarpDriveNotebook, WarpDriveItem},
-        ObjectTypeAndId,
-    },
-    persistence::ModelEvent,
-    server::ids::{ServerId, SyncId},
-};
+use crate::{appearance::Appearance, cloud_object::{GenericStoredObject, ObjectType, Owner, StoredObjectModel}, drive::{items::{notebook::WarpDriveNotebook, WarpDriveItem}, ObjectTypeAndId}, persistence::ModelEvent, server::ids::{ServerId, SyncId}};
 
 use crate::cloud_object::SerializedModel;
 
@@ -40,7 +30,6 @@ pub(crate) struct SerializedNotebook {
 pub struct NotebookObjectModel {
     pub title: String,
     pub data: String,
-    pub ai_document_id: Option<AIDocumentId>,
     /// This is the server-generated conversation token, not the client-side AIConversationId.
     pub conversation_id: Option<String>,
 }
@@ -52,11 +41,7 @@ impl StoredObjectModel for NotebookObjectModel {
     type IdType = NotebookId;
 
     fn model_type_name(&self) -> &'static str {
-        if self.ai_document_id.is_some() {
-            "Plan"
-        } else {
-            "Notebook"
-        }
+        "Notebook"
     }
 
     fn object_type(&self) -> ObjectType {
@@ -92,7 +77,7 @@ impl StoredObjectModel for NotebookObjectModel {
     fn serialized(&self) -> SerializedModel {
         let serialized = SerializedNotebook {
             data: self.data.clone(),
-            ai_document_id: self.ai_document_id.as_ref().map(|id| id.to_string()),
+            ai_document_id: None,
             conversation_id: self.conversation_id.clone(),
         };
         let json = serde_json::to_string(&serialized).expect("Failed to serialize notebook");
@@ -116,7 +101,7 @@ impl StoredObjectModel for NotebookObjectModel {
         Some(Box::new(WarpDriveNotebook::new(
             self.object_type_and_id(id),
             notebook.clone(),
-            notebook.model().ai_document_id.is_some(),
+            false,
         )))
     }
 }

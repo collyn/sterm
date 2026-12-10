@@ -8,7 +8,6 @@ use warp_core::report_if_error;
 use warp_core::user_preferences::GetUserPreferences as _;
 use warpui::{AppContext, Entity, ModelContext, SingletonEntity, UpdateModel};
 
-use crate::ai::blocklist::telemetry_banner::should_collect_ai_ugc_telemetry;
 use crate::auth::AuthState;
 use crate::auth::AuthStateProvider;
 use crate::auth::SyncedUserSettings;
@@ -170,7 +169,6 @@ pub struct PrivacySettingsSnapshot {
     is_telemetry_enabled: bool,
     is_crash_reporting_enabled: bool,
     is_telemetry_force_enabled: bool,
-    should_collect_ai_ugc_telemetry: bool,
 }
 
 impl PrivacySettingsSnapshot {
@@ -193,17 +191,12 @@ impl PrivacySettingsSnapshot {
             && !FeatureFlag::AgentModeAnalytics.is_enabled()
     }
 
-    pub fn should_collect_ai_ugc_telemetry(&self) -> bool {
-        self.should_collect_ai_ugc_telemetry
-    }
-
     #[cfg(test)]
     pub fn mock() -> Self {
         Self {
             is_telemetry_enabled: true,
             is_crash_reporting_enabled: true,
             is_telemetry_force_enabled: true,
-            should_collect_ai_ugc_telemetry: true,
         }
     }
 }
@@ -449,10 +442,6 @@ impl PrivacySettings {
             is_telemetry_enabled: self.is_telemetry_enabled,
             is_crash_reporting_enabled: self.is_crash_reporting_enabled,
             is_telemetry_force_enabled: self.is_telemetry_force_enabled,
-            should_collect_ai_ugc_telemetry: should_collect_ai_ugc_telemetry(
-                app,
-                self.is_telemetry_enabled,
-            ),
         }
     }
 

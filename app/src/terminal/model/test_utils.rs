@@ -6,12 +6,12 @@
 //! is marked as no_run only  because it's currently not possible
 //! to reference `#[cfg(test)]` symbols from doctests.
 
+use crate::terminal::model::block::SerializedBlockListItem;
 use std::{io::sink, sync::Arc};
 
 use warp_core::command::ExitCode;
 use warpui::r#async::executor::Background;
 
-use crate::ai::blocklist::SerializedBlockListItem;
 use crate::terminal::{
     color::{self, Colors},
     event_listener::ChannelEventListener,
@@ -221,7 +221,6 @@ impl TestBlockBuilder {
             self.honor_ps1,
             ObfuscateSecrets::No,
             false, /* is_telemetry_enabled */
-            None,
         )
     }
 }

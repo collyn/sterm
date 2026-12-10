@@ -1,4 +1,5 @@
 use anyhow::Context;
+use crate::terminal::model::secrets::find_secrets_in_text;
 use async_channel::Sender;
 use futures_util::stream::AbortHandle;
 use lazy_static::lazy_static;
@@ -34,64 +35,7 @@ use warpui::{
     SingletonEntity, TypedActionView, View, ViewContext, ViewHandle, WindowId,
 };
 
-use crate::{
-    ai::{
-        blocklist::secret_redaction::find_secrets_in_text,
-        document::ai_document_model::AIDocumentId,
-    },
-    appearance::Appearance,
-    cloud_object::{
-        grab_edit_access_modal::{GrabEditAccessModal, GrabEditAccessModalEvent},
-        model::{
-            persistence::{ObjectStoreEvent, ObjectStoreModel, UpdateSource},
-            view::{Editor, EditorState},
-        },
-        update_manager::{FetchSingleObjectOption, UpdateManager},
-        ObjectType, Owner, Space, StoredObject, StoredObjectEventEntrypoint,
-    },
-    cmd_or_ctrl_shift,
-    drive::{
-        drive_helpers::has_feature_gated_anonymous_user_reached_notebook_limit,
-        export::ExportManager, items::WarpDriveItemId, ObjectTypeAndId, ZapDriveObjectSettings,
-    },
-    editor::{
-        EditOrigin, EditorView, Event as EditorEvent, InteractionState,
-        PropagateAndNoOpNavigationKeys, SingleLineEditorOptions, TextColors, TextOptions,
-    },
-    features::FeatureFlag,
-    menu::{MenuItem, MenuItemFields},
-    network::{NetworkStatus, NetworkStatusEvent},
-    notebooks::{
-        editor::{model::NotebooksEditorModel, rich_text_styles},
-        NotebookObject,
-    },
-    pane_group::{
-        focus_state::{PaneFocusHandle, PaneGroupFocusEvent},
-        pane::view,
-        BackingView, PaneConfiguration, PaneEvent,
-    },
-    report_if_error, safe_info, send_telemetry_from_ctx,
-    server::{
-        ids::{ClientId, ServerId, SyncId},
-        telemetry::{
-            NotebookActionEvent, NotebookTelemetryMetadata, ObjectTelemetryMetadata,
-            TelemetryEvent, TelemetryObjectType,
-        },
-    },
-    settings::{
-        app_installation_detection::{UserAppInstallDetectionSettings, UserAppInstallStatus},
-        decrease_notebook_font_size, increase_notebook_font_size, FontSettings,
-        FontSettingsChangedEvent, NotebookFontSize,
-    },
-    terminal::safe_mode_settings::get_secret_obfuscation_mode,
-    throttle::throttle,
-    ui_components::icons::{self, Icon},
-    util::bindings::{self, CustomAction},
-    view_components::{DismissibleToast, ToastType},
-    workflows::{WorkflowSource, WorkflowType},
-    workspace::ToastStack,
-    workspaces::user_workspaces::UserWorkspaces,
-};
+use crate::{appearance::Appearance, cloud_object::{grab_edit_access_modal::{GrabEditAccessModal, GrabEditAccessModalEvent}, model::{persistence::{ObjectStoreEvent, ObjectStoreModel, UpdateSource}, view::{Editor, EditorState}}, update_manager::{FetchSingleObjectOption, UpdateManager}, ObjectType, Owner, Space, StoredObject, StoredObjectEventEntrypoint}, cmd_or_ctrl_shift, drive::{drive_helpers::has_feature_gated_anonymous_user_reached_notebook_limit, export::ExportManager, items::WarpDriveItemId, ObjectTypeAndId, ZapDriveObjectSettings}, editor::{EditOrigin, EditorView, Event as EditorEvent, InteractionState, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions, TextColors, TextOptions}, features::FeatureFlag, menu::{MenuItem, MenuItemFields}, network::{NetworkStatus, NetworkStatusEvent}, notebooks::{editor::{model::NotebooksEditorModel, rich_text_styles}, NotebookObject}, pane_group::{focus_state::{PaneFocusHandle, PaneGroupFocusEvent}, pane::view, BackingView, PaneConfiguration, PaneEvent}, report_if_error, safe_info, send_telemetry_from_ctx, server::{ids::{ClientId, ServerId, SyncId}, telemetry::{NotebookActionEvent, NotebookTelemetryMetadata, ObjectTelemetryMetadata, TelemetryEvent, TelemetryObjectType}}, settings::{app_installation_detection::{UserAppInstallDetectionSettings, UserAppInstallStatus}, decrease_notebook_font_size, increase_notebook_font_size, FontSettings, FontSettingsChangedEvent, NotebookFontSize}, terminal::safe_mode_settings::get_secret_obfuscation_mode, throttle::throttle, ui_components::icons::{self, Icon}, util::bindings::{self, CustomAction}, view_components::{DismissibleToast, ToastType}, workflows::{WorkflowSource, WorkflowType}, workspace::ToastStack, workspaces::user_workspaces::UserWorkspaces};
 
 use self::details_bar::DetailsBar;
 
@@ -271,7 +215,6 @@ pub enum NotebookEvent {
         object_type_and_id: ObjectTypeAndId,
         new_space: Space,
     },
-    AttachPlanAsContext(AIDocumentId),
 }
 
 impl From<PaneEvent> for NotebookEvent {
@@ -304,7 +247,6 @@ pub enum NotebookAction {
     CopyLink(String),
     OpenLinkOnDesktop(Url),
     Export,
-    AttachPlanAsContext(AIDocumentId),
 }
 
 impl From<ContextMenuAction> for NotebookAction {
@@ -843,7 +785,6 @@ impl NotebookView {
                             NotebookObjectModel {
                                 title: notebook.model().title.clone(),
                                 data: content.to_string(),
-                                ai_document_id: notebook.model().ai_document_id,
                                 conversation_id: notebook.model().conversation_id.clone(),
                             },
                             StoredObjectEventEntrypoint::Unknown,
@@ -1026,11 +967,8 @@ impl NotebookView {
         ctx.notify();
     }
 
-    pub fn is_plan(&self, ctx: &AppContext) -> bool {
-        self.active_notebook_data
-            .as_ref(ctx)
-            .ai_document_id(ctx)
-            .is_some()
+    pub fn is_plan(&self, _ctx: &AppContext) -> bool {
+        false
     }
 
     fn mode<C: ModelAsRef>(&self, ctx: &C) -> Mode {
@@ -1288,15 +1226,6 @@ impl NotebookView {
         // local edits.
         let content = self.content(ctx);
         let title = self.title.as_ref(ctx).buffer_text(ctx);
-        let active_notebook = self.active_notebook_data.as_ref(ctx).active_notebook();
-
-        let ai_document_id = match active_notebook {
-            ActiveNotebook::CommittedNotebook(id) => ObjectStoreModel::as_ref(ctx)
-                .get_notebook(&id)
-                .and_then(|n| n.model().ai_document_id),
-            ActiveNotebook::NewNotebook(notebook) => notebook.model().ai_document_id,
-            ActiveNotebook::None => None,
-        };
 
         let copy_client_id = ClientId::new();
         let copy_sync_id = SyncId::ClientId(copy_client_id);
@@ -1314,7 +1243,6 @@ impl NotebookView {
                 NotebookObjectModel {
                     title: title.clone(),
                     data: content,
-                    ai_document_id,
                     conversation_id: None,
                 },
                 StoredObjectEventEntrypoint::Unknown,
@@ -1414,15 +1342,6 @@ impl NotebookView {
                     Space::Team { .. } => {} // TODO: When we do team -> personal sharing
                 }
             }
-        }
-
-        if let Some(ai_document_id) = self.active_notebook_data.as_ref(ctx).ai_document_id(ctx) {
-            menu_items.push(
-                MenuItemFields::new(crate::t!("notebook-menu-attach-active-session"))
-                    .with_on_select_action(NotebookAction::AttachPlanAsContext(ai_document_id))
-                    .with_icon(icons::Icon::Paperclip)
-                    .into_item(),
-            );
         }
 
         // Add "Copy Link" to menu
@@ -1768,7 +1687,6 @@ impl NotebookView {
                             NotebookObjectModel {
                                 title: title.to_string(),
                                 data: notebook.model().data.to_owned(),
-                                ai_document_id: notebook.model().ai_document_id,
                                 conversation_id: notebook.model().conversation_id.clone(),
                             },
                             StoredObjectEventEntrypoint::Unknown,
@@ -2341,9 +2259,6 @@ impl TypedActionView for NotebookView {
                 // No-op when not on wasm
             }
             NotebookAction::Export => self.export(ctx),
-            NotebookAction::AttachPlanAsContext(id) => {
-                ctx.emit(NotebookEvent::AttachPlanAsContext(*id))
-            }
         };
     }
 }

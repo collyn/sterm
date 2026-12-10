@@ -53,7 +53,6 @@ fn create_docker_sandbox_view(
                 initial_size,
                 model_event_sender,
                 ctx.window_id(),
-                None, /* initial_input_config */
                 ctx,
             );
         } else if #[cfg(feature = "local_tty")] {
@@ -70,13 +69,11 @@ fn create_docker_sandbox_view(
                 std::collections::HashMap::new(),
                 resources,
                 None, /* restored_blocks */
-                None, /* conversation_restoration */
                 user_default_shell_unsupported_banner_model_handle,
                 initial_size,
                 model_event_sender,
                 ctx.window_id(),
                 chosen_shell,
-                None, /* initial_input_config */
                 ctx,
             );
         } else {
@@ -92,7 +89,6 @@ fn create_docker_sandbox_view(
                 },
                 resources,
                 None, /* restored_blocks */
-                None, /* conversation_restoration */
                 initial_size,
                 ctx.window_id(),
                 ctx,

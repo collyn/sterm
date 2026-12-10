@@ -4,16 +4,7 @@ use warpui::{
     View, ViewContext,
 };
 
-use crate::{
-    ai::blocklist::BlocklistAIHistoryModel,
-    auth::AuthStateProvider,
-    cloud_object::model::persistence::ObjectStoreModel,
-    menu::MenuItemFields,
-    pane_group::{focus_state::PaneFocusHandle, BackingView, PaneConfiguration, PaneId, PaneView},
-    settings_view::keybindings::KeybindingChangedNotifier,
-    test_util::settings::initialize_settings_for_tests,
-    NetworkStatus, UpdateManager, UserProfiles, UserWorkspaces,
-};
+use crate::{auth::AuthStateProvider, cloud_object::model::persistence::ObjectStoreModel, menu::MenuItemFields, pane_group::{focus_state::PaneFocusHandle, BackingView, PaneConfiguration, PaneId, PaneView}, settings_view::keybindings::KeybindingChangedNotifier, test_util::settings::initialize_settings_for_tests, NetworkStatus, UpdateManager, UserProfiles, UserWorkspaces};
 
 use super::{Event, OpenOverlay};
 
@@ -110,7 +101,6 @@ fn initialize_app(app: &mut App) {
     app.add_singleton_model(ObjectStoreModel::mock);
     app.add_singleton_model(|ctx| UpdateManager::new(None, ctx));
     app.add_singleton_model(|_| KeybindingChangedNotifier::mock());
-    app.add_singleton_model(|_| BlocklistAIHistoryModel::new_for_test());
     app.add_singleton_model(|_| AuthStateProvider::new_for_test());
 }
 

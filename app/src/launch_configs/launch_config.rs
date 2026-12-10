@@ -150,16 +150,8 @@ impl TryFrom<PaneNodeSnapshot> for PaneTemplateType {
                 | LeafContents::Code(_)
                 | LeafContents::Workflow(_)
                 | LeafContents::Settings(_)
-                | LeafContents::AIFact(_)
                 | LeafContents::CodeReview(_)
-                | LeafContents::ExecutionProfileEditor
-                | LeafContents::GetStarted
-                | LeafContents::Welcome { .. }
-                | LeafContents::AIDocument(_)
-                // Zap Wave 7-3:`EnvironmentManagement` arm 随 ambient-agent UI
-                // 子系统物理删。
-                | LeafContents::AmbientAgent(_) => {
-                    // TODO: Handle AIDocument in launch config
+                | LeafContents::Welcome { .. } => {
                     Err(())
                 }
             },

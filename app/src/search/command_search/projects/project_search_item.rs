@@ -133,7 +133,7 @@ impl SearchItem for ProjectSearchItem {
     }
 
     fn accept_result(&self) -> CommandPaletteItemAction {
-        CommandPaletteItemAction::NewConversationInProject {
+        CommandPaletteItemAction::OpenProjectInNewTab {
             path: self.path.clone(),
             project_name: self.name.clone(),
         }

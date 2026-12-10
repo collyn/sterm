@@ -129,8 +129,8 @@ fn render_current_session_pill(
     Shrinkable::new(
         // We need different flex values when different hint texts are present, otherwise the actual command won't take up enough room.
         match command_context {
-            CommandContext::LastRunCommand { .. } | CommandContext::LastRunAIBlock { .. } => 0.5,
-            CommandContext::RunningCommand { .. } | CommandContext::RunningAIBlock { .. } => 0.35,
+            CommandContext::LastRunCommand { .. } => 0.5,
+            CommandContext::RunningCommand { .. } => 0.35,
             CommandContext::None => 1.,
         },
         Align::new(
@@ -367,18 +367,6 @@ impl CommandRenderInfo {
                     ),
                     None => crate::t!("command-palette-navigation-no-timestamp"),
                 },
-            },
-            CommandContext::RunningAIBlock { prompt } => CommandRenderInfo {
-                command_text: Some(prompt),
-                hint_text: crate::t!("command-palette-navigation-running"),
-                row_spacing: styles::NAVIGATION_PALETTE_COMMAND_ROW_SPACING,
-                hint_margin: styles::NAVIGATION_PALETTE_COMMAND_HINT_MARGIN,
-            },
-            CommandContext::LastRunAIBlock { prompt } => CommandRenderInfo {
-                command_text: Some(prompt),
-                hint_text: crate::t!("command-palette-navigation-completed"),
-                row_spacing: styles::NAVIGATION_PALETTE_COMMAND_ROW_SPACING,
-                hint_margin: styles::NAVIGATION_PALETTE_COMMAND_HINT_MARGIN,
             },
             CommandContext::None => CommandRenderInfo {
                 command_text: Some(String::new()),

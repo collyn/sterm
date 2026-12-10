@@ -3,18 +3,12 @@ use std::{
     path::PathBuf,
 };
 
-use crate::ai::skills::SkillOpenOrigin;
 use ai::skills::SkillReference;
 use serde::{Deserialize, Serialize};
 use warp_util::path::LineAndColumnArg;
 use warpui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity, ViewHandle, WindowId};
 
-use crate::{
-    ai::agent::AIAgentActionId,
-    code_review::code_review_view::CodeReviewView,
-    pane_group::{PaneGroup, PaneId},
-    workspace::PaneViewLocator,
-};
+use crate::{code_review::code_review_view::CodeReviewView, pane_group::{PaneGroup, PaneId}, workspace::PaneViewLocator};
 
 use super::buffer_location::BufferLocation;
 use super::view::CodeView;
@@ -115,10 +109,6 @@ pub enum CodeSource {
         range_start: Option<LineAndColumnArg>,
         range_end: Option<LineAndColumnArg>,
     },
-    /// Opened from an active AI agent conversation.
-    AIAction { id: AIAgentActionId },
-    /// Opened from project rules (WARP.md) file.
-    ProjectRules { path: PathBuf },
     /// Opened from file tree.
     FileTree { path: PathBuf },
     /// 从远端文件树点击打开的远端文件(openWarp 独有)。通过 buffer-sync 协议
@@ -133,7 +123,6 @@ pub enum CodeSource {
     Skill {
         reference: SkillReference,
         path: PathBuf,
-        origin: SkillOpenOrigin,
     },
 }
 
@@ -144,8 +133,6 @@ impl CodeSource {
                 default_directory, ..
             } => default_directory.as_ref(),
             Self::Link { .. }
-            | Self::AIAction { .. }
-            | Self::ProjectRules { .. }
             | Self::FileTree { .. }
             | Self::RemoteFileTree { .. }
             | Self::Finder { .. }
@@ -157,9 +144,8 @@ impl CodeSource {
     /// [`Self::location`] 取统一身份。
     pub fn path(&self) -> Option<PathBuf> {
         match self {
-            Self::New { .. } | Self::AIAction { .. } | Self::RemoteFileTree { .. } => None,
+            Self::New { .. } | Self::RemoteFileTree { .. } => None,
             Self::Link { path, .. }
-            | Self::ProjectRules { path }
             | Self::FileTree { path }
             | Self::Finder { path }
             | Self::Skill { path, .. } => Some(path.clone()),
@@ -172,12 +158,11 @@ impl CodeSource {
     /// 都用 [`BufferLocation`] 作为 key。
     pub fn location(&self) -> Option<BufferLocation> {
         match self {
-            Self::New { .. } | Self::AIAction { .. } => None,
+            Self::New { .. } => None,
             Self::RemoteFileTree { remote_path } => {
                 Some(BufferLocation::Remote(remote_path.clone()))
             }
             Self::Link { path, .. }
-            | Self::ProjectRules { path }
             | Self::FileTree { path }
             | Self::Finder { path }
             | Self::Skill { path, .. } => Some(BufferLocation::Local(path.clone())),
@@ -212,8 +197,6 @@ impl CodeSource {
         match self {
             Self::New { .. } => "new",
             Self::Link { .. } => "link",
-            Self::AIAction { .. } => "ai_action",
-            Self::ProjectRules { .. } => "project_rules",
             Self::FileTree { .. } => "file_tree",
             Self::RemoteFileTree { .. } => "remote_file_tree",
             Self::Finder { .. } => "finder",
@@ -223,10 +206,9 @@ impl CodeSource {
 
     /// Returns `true` if this source should be restored across app restarts.
     ///
-    /// `AIAction` is ephemeral (tied to a live conversation) and should not
-    /// be restored. `RemoteFileTree` 依赖活跃 SSH 连接,同样不恢复。
+    /// `RemoteFileTree` 依赖活跃 SSH 连接,不恢复。
     pub fn is_restorable(&self) -> bool {
-        !matches!(self, Self::AIAction { .. } | Self::RemoteFileTree { .. })
+        !matches!(self, Self::RemoteFileTree { .. })
     }
 }
 
@@ -235,12 +217,6 @@ struct CodePaneData {
     window_id: WindowId,
     #[allow(unused)]
     locator: PaneViewLocator,
-}
-
-// Allow dead_code here for wasm compilation
-#[allow(dead_code)]
-pub enum CodeManagerEvent {
-    EditCompleted { action_id: AIAgentActionId },
 }
 
 /// Singleton model for managing the state of open code panes. It is responsible for
@@ -293,24 +269,10 @@ impl CodeManager {
             })
             .map(|(_, data)| data.locator)
     }
-
-    // Allow dead_code here for wasm compilation
-    #[allow(dead_code)]
-    pub fn complete_pending_diffs(&mut self, source: CodeSource, ctx: &mut ModelContext<Self>) {
-        if !self.source_to_pane_data.contains_key(&source) {
-            log::warn!("Trying to complete an edit on a source that doesn't exist");
-        }
-
-        let CodeSource::AIAction { id } = source else {
-            return;
-        };
-
-        ctx.emit(CodeManagerEvent::EditCompleted { action_id: id })
-    }
 }
 
 impl Entity for CodeManager {
-    type Event = CodeManagerEvent;
+    type Event = ();
 }
 
 impl SingletonEntity for CodeManager {}

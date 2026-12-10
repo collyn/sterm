@@ -7,19 +7,7 @@ use warpui::{
     ViewHandle,
 };
 
-use crate::{
-    ai::{document::ai_document_model::AIDocumentId, facts::AIFactObjectModel},
-    cloud_object::{
-        model::{persistence::ObjectStoreModel, view::ObjectStoreViewModel},
-        update_manager::{InitiatedBy, UpdateManager},
-        GenericStringObjectFormat, JsonObjectType, Owner, Space, StoredObjectEventEntrypoint,
-    },
-    env_vars::{manager::EnvVarCollectionSource, EnvVarCollectionObject},
-    notebooks::{manager::NotebookSource, NotebookObject},
-    server::ids::{ClientId, ServerId, SyncId},
-    workflows::{manager::WorkflowOpenSource, WorkflowObject, WorkflowViewMode},
-    workspaces::user_workspaces::UserWorkspaces,
-};
+use crate::{cloud_object::{model::{persistence::ObjectStoreModel, view::ObjectStoreViewModel}, update_manager::{InitiatedBy, UpdateManager}, GenericStringObjectFormat, JsonObjectType, Owner, Space, StoredObjectEventEntrypoint}, env_vars::{manager::EnvVarCollectionSource, EnvVarCollectionObject}, notebooks::{manager::NotebookSource, NotebookObject}, server::ids::{ClientId, ServerId, SyncId}, workflows::{manager::WorkflowOpenSource, WorkflowObject, WorkflowViewMode}, workspaces::user_workspaces::UserWorkspaces};
 
 use super::{
     drive_helpers::{
@@ -68,8 +56,6 @@ pub enum DrivePanelEvent {
     },
     OpenSearch,
     OpenSharedObjectsCreationDeniedModal(DriveObjectType, ServerId),
-    OpenAIFactCollection,
-    OpenMCPServerCollection,
     OpenImportModal {
         owner: Owner,
         initial_folder_id: Option<SyncId>,
@@ -83,7 +69,6 @@ pub enum DrivePanelEvent {
     OpenEnvVarCollection(EnvVarCollectionSource),
     OpenWorkflowInPane(WorkflowOpenSource, WorkflowViewMode),
     FocusWarpDrive,
-    AttachPlanAsContext(AIDocumentId),
 }
 
 impl DrivePanel {
@@ -221,12 +206,6 @@ impl DrivePanel {
                     log::error!("Cannot identify a workflow owner from {space:?}");
                 }
             },
-            DriveIndexEvent::OpenAIFactCollection => {
-                self.open_ai_fact_collection_pane(ctx);
-            }
-            DriveIndexEvent::OpenMCPServerCollection => {
-                self.open_mcp_server_collection_pane(ctx);
-            }
             DriveIndexEvent::OpenWorkflowInPane {
                 object_type_and_id,
                 open_mode,
@@ -312,35 +291,6 @@ impl DrivePanel {
                         self.invoke_environment_variables(env_var_collection.clone(), true, ctx);
                     }
                 }
-            }
-            DriveIndexEvent::CreateAIFact {
-                space,
-                fact,
-                initial_folder_id,
-            } => match Self::new_object_owner(*space, initial_folder_id.as_ref(), ctx) {
-                Some(owner) => {
-                    let client_id = ClientId::default();
-                    UpdateManager::handle(ctx).update(ctx, |update_manager, ctx| {
-                        update_manager.create_object(
-                            AIFactObjectModel::new(fact.clone()),
-                            owner,
-                            client_id,
-                            StoredObjectEventEntrypoint::Blocklist,
-                            true,
-                            *initial_folder_id,
-                            // When adding the initiated_by parameter to this function call, InitiatedBy::User was set as a default value.
-                            // It can be changed to InitiatedBy::System if this action was automatically kicked off and does not require toasts to notify the user of completion.
-                            InitiatedBy::User,
-                            ctx,
-                        );
-                    });
-                }
-                None => {
-                    log::error!("Cannot identify an AI rule owner from {space:?}");
-                }
-            },
-            DriveIndexEvent::AttachPlanAsContext(id) => {
-                ctx.emit(DrivePanelEvent::AttachPlanAsContext(*id))
             }
         }
     }
@@ -566,14 +516,6 @@ impl DrivePanel {
             )
         });
         ctx.notify();
-    }
-
-    pub fn open_ai_fact_collection_pane(&mut self, ctx: &mut ViewContext<Self>) {
-        ctx.emit(DrivePanelEvent::OpenAIFactCollection);
-    }
-
-    pub fn open_mcp_server_collection_pane(&mut self, ctx: &mut ViewContext<Self>) {
-        ctx.emit(DrivePanelEvent::OpenMCPServerCollection);
     }
 
     /// Recomputes and initializes the section states for the WD Index. This is needed after

@@ -20,8 +20,10 @@ pub use {history::History, history::HistoryEntry, history::HistoryEvent, history
 mod block_list_settings;
 
 mod alias;
+pub(crate) mod inline_action;
 mod alt_screen;
 pub mod alt_screen_reporting;
+pub mod autosuggestion;
 mod audible_bell;
 pub use audible_bell::AudibleBell;
 pub mod available_shells;
@@ -57,10 +59,8 @@ pub mod mock_terminal_manager;
 pub mod model;
 pub mod model_events;
 pub mod platform;
-pub mod profile_model_selector;
 pub mod prompt;
 pub mod prompt_render_helper;
-pub mod recorder;
 pub mod remote_tty;
 pub mod resizable_data;
 pub mod rich_history;
@@ -71,7 +71,6 @@ pub mod settings;
 // Zap:删除 share_block_modal(云端 block 永久链分享)
 pub mod shared_session;
 mod shell_launch_state;
-pub mod universal_developer_input;
 
 pub mod ssh;
 pub mod terminal_manager;
@@ -94,10 +93,7 @@ pub use terminal_manager::TerminalManager;
 
 pub use block_list_settings::*;
 pub use secret_regex_updater::CustomSecretRegexUpdater;
-pub use view::{
-    CANCEL_COMMAND_KEYBINDING, TOGGLE_AUTOEXECUTE_MODE_KEYBINDING,
-    TOGGLE_HIDE_CLI_RESPONSES_KEYBINDING, TOGGLE_QUEUE_NEXT_PROMPT_KEYBINDING,
-};
+pub use view::CANCEL_COMMAND_KEYBINDING;
 
 pub use shell_launch_state::ShellLaunchState;
 

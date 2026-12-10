@@ -195,9 +195,7 @@ impl SharedSessionScrollbackType {
             .blocks()
             .iter()
             .skip(first_block_index.into())
-            .filter(|block| {
-                block.is_scrollback_block_for_shared_session(model.block_list().agent_view_state())
-            })
+            .filter(|block| block.is_scrollback_block_for_shared_session())
             .filter_map(|block| {
                 let serialized_block: SerializedBlock = block.into();
                 let bytes = serde_json::to_vec(&serialized_block);
@@ -222,11 +220,7 @@ impl SharedSessionScrollbackType {
                 .blocks()
                 .iter()
                 .skip(block_index.into())
-                .find(|block| {
-                    block.is_scrollback_block_for_shared_session(
-                        model.block_list().agent_view_state(),
-                    )
-                })
+                .find(|block| block.is_scrollback_block_for_shared_session())
                 .map_or(model.block_list().active_block_index(), |block| {
                     block.index()
                 }),

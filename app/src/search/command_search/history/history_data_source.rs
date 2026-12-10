@@ -44,14 +44,11 @@ fn history_data_source_from_shared(
 pub(crate) fn history_data_source_for_session(
     session_id: SessionId,
     history_model: &terminal::History,
-    app: &AppContext,
 ) -> AsyncSnapshotDataSource<HistorySnapshot, CommandSearchItemAction> {
-    let include_agent_commands = *AISettings::as_ref(app).include_agent_commands_in_history;
     let commands: Arc<[Arc<HistoryEntry>]> = history_model
         .commands_shared(session_id)
         .unwrap_or_default()
         .into_iter()
-        .filter(|entry| include_agent_commands || !entry.is_agent_executed)
         .collect();
     history_data_source_from_shared(commands)
 }

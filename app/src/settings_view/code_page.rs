@@ -19,7 +19,6 @@ use crate::{
     terminal::general_settings::GeneralSettings, workspace::tab_settings::TabSettings,
     TelemetryEvent,
 };
-use ai::project_context::model::{ProjectContextModel, ProjectContextModelEvent};
 
 use std::path::PathBuf;
 use warp_core::{features::FeatureFlag, report_if_error, settings::ToggleableSetting as _};
@@ -38,14 +37,6 @@ pub struct CodeSettingsPageView {
 
 impl CodeSettingsPageView {
     pub fn new(ctx: &mut ViewContext<CodeSettingsPageView>) -> Self {
-        // 订阅 ProjectContextModel:project rules 变动时重渲染,
-        // 让任何依赖 rule 集合的子组件保持最新。
-        ctx.subscribe_to_model(&ProjectContextModel::handle(ctx), |_me, _, event, ctx| {
-            if matches!(event, ProjectContextModelEvent::KnownRulesChanged(_)) {
-                ctx.notify();
-            }
-        });
-
         let (page, external_editor_view) = Self::build_page(ctx);
 
         Self {
@@ -107,7 +98,7 @@ impl CodeSettingsPageView {
 }
 
 impl Entity for CodeSettingsPageView {
-    type Event = CodeSettingsPageEvent;
+    type Event = ();
 }
 
 impl View for CodeSettingsPageView {
@@ -121,13 +112,7 @@ impl View for CodeSettingsPageView {
 }
 
 #[derive(Debug, Clone)]
-pub enum CodeSettingsPageEvent {
-    OpenProjectRules { rule_paths: Vec<PathBuf> },
-}
-
-#[derive(Debug, Clone)]
 pub enum CodeSettingsPageAction {
-    OpenProjectRules { rule_paths: Vec<PathBuf> },
     ToggleCodeReviewPanel,
     ToggleShowCodeReviewDiffStats,
     ToggleAutoOpenCodeReviewPane,
@@ -141,11 +126,6 @@ impl TypedActionView for CodeSettingsPageView {
 
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
-            CodeSettingsPageAction::OpenProjectRules { rule_paths } => {
-                ctx.emit(CodeSettingsPageEvent::OpenProjectRules {
-                    rule_paths: rule_paths.clone(),
-                });
-            }
             CodeSettingsPageAction::ToggleCodeReviewPanel => {
                 TabSettings::handle(ctx).update(ctx, |settings, ctx| {
                     report_if_error!(settings.show_code_review_button.toggle_and_save_value(ctx));

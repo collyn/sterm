@@ -184,8 +184,6 @@ integration_tests! {
     // For some reason, disabling the `AgentMode` flag does not actually disable Agent Mode in the test
     // run. Ignore for now.
     #[ignore]
-    test_ask_warp_ai_keybinding_for_selected_block,
-
     test_create_folder_from_command_palette,
 
     test_tab_behavior_setting,
@@ -260,55 +258,28 @@ integration_tests! {
     test_settings_error_banner_on_reload_with_invalid_value,
 
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_last_through_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_copy_on_select_first_to_last_through_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_last_through_ai_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_last_through_ai_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_first_through_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_first_through_ai_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_first_through_ai_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_ai_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_ai_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_first_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_first_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_first_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_last_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_last_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_last_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_copy_on_select_within_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_ai_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_ai_lines,
-    test_restored_ai_block_renders_mermaid_and_local_images,
-
     // Middle-click-paste is only implemented for Linux right now.
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     test_middle_click_paste,
-    test_agent_mode_pane_minimum_size,
-
-    test_rule_creation,
-    test_rule_update,
-    test_rule_pane_opening,
     test_undo_close_stack_timeout_cleanup,
 
     test_file_tree_opens_files_in_warp,

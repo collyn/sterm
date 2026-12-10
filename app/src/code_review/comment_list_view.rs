@@ -1,6 +1,5 @@
 use std::borrow::Cow;
 
-use crate::ai::AIRequestUsageModel;
 use crate::code::editor::comment_editor::DEFAULT_COMMENT_MAX_WIDTH;
 use crate::code::editor::view::{CodeEditorEvent, CodeEditorView};
 use crate::code_review::comment_rendering::CommentViewCard;
@@ -18,7 +17,7 @@ use crate::view_components::action_button::{
 };
 use crate::{
     appearance::Appearance, code_review::code_review_view::CodeReviewView,
-    ui_components::icons::Icon, workspace::view::right_panel::ReviewDestination,
+    ui_components::icons::Icon, 
 };
 use indexmap::IndexMap;
 use pathfinder_color::ColorU;
@@ -98,7 +97,6 @@ pub enum CommentListAction {
     EditComment,
     JumpToCommentLocation(CommentId),
     Cancel,
-    Submit,
     ShowOverflow { comment_id: CommentId },
     DeleteComment,
     DismissOverflowMenu,
@@ -107,23 +105,10 @@ pub enum CommentListAction {
 
 #[derive(Clone, Debug)]
 pub enum CommentListEvent {
-    Submitted,
     Cancelled,
     DeleteComment { comment_id: CommentId },
     EditComment(CommentId),
     JumpToCommentLocation(CommentId),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct CommentListDebugState {
-    pub review_destination: ReviewDestination,
-    pub total_comments: usize,
-    pub sendable_comments: usize,
-    pub is_collapsed: bool,
-    pub is_outdated_section_collapsed: Option<bool>,
-    pub ai_available: bool,
-    pub ai_enabled: bool,
-    pub send_button_tooltip_text: String,
 }
 
 struct ViewState {
@@ -131,7 +116,6 @@ struct ViewState {
     chevron_mouse_state: MouseStateHandle,
     outdated_chevron_mouse_state: MouseStateHandle,
     cancel_button_mouse_state: MouseStateHandle,
-    submit_button_mouse_state: MouseStateHandle,
     resizable_state: ResizableStateHandle,
 }
 
@@ -142,7 +126,6 @@ impl Default for ViewState {
             chevron_mouse_state: Default::default(),
             outdated_chevron_mouse_state: Default::default(),
             cancel_button_mouse_state: Default::default(),
-            submit_button_mouse_state: Default::default(),
             resizable_state: resizable_state_handle(300.0),
         }
     }
@@ -185,9 +168,6 @@ pub struct CommentListView {
     is_outdated_section_collapsed: Option<bool>,
     repo_path: PathBuf,
     view_state: ViewState,
-    /// The best available destination for sending review comments.
-    /// Pushed down from RightPanelView.
-    review_destination: ReviewDestination,
     overflow_menu: ViewHandle<Menu<CommentListAction>>,
     active_overflow_comment_id: Option<CommentId>,
     pending_scroll_to_comment: Option<CommentId>,
@@ -230,7 +210,6 @@ impl CommentListView {
             repo_path: initial_repo_path.unwrap_or_default(),
             view_state: ViewState::default(),
             overflow_menu: menu,
-            review_destination: ReviewDestination::None,
             active_overflow_comment_id: None,
             pending_scroll_to_comment: None,
             comments_button,
@@ -270,45 +249,6 @@ impl CommentListView {
 
         self.comments_button
             .update(ctx, |view, ctx| view.set_label(label_text, ctx));
-    }
-
-    pub fn set_review_destination(
-        &mut self,
-        destination: ReviewDestination,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if self.review_destination != destination {
-            self.review_destination = destination;
-            ctx.notify();
-        }
-    }
-
-    pub fn debug_state(&self, ctx: &AppContext) -> CommentListDebugState {
-        let ai_available = AIRequestUsageModel::as_ref(ctx).has_any_ai_remaining(ctx);
-        let ai_enabled = AISettings::as_ref(ctx).is_any_ai_enabled(ctx);
-        let sendable_comments = self
-            .comments_by_id
-            .values()
-            .filter(|state| !state.card.source().outdated)
-            .count();
-        let send_button_tooltip_text = Self::send_button_tooltip_text(
-            &self.review_destination,
-            sendable_comments > 0,
-            ai_available,
-            ai_enabled,
-        )
-        .into_owned();
-
-        CommentListDebugState {
-            review_destination: self.review_destination.clone(),
-            total_comments: self.comments_by_id.len(),
-            sendable_comments,
-            is_collapsed: self.is_collapsed,
-            is_outdated_section_collapsed: self.is_outdated_section_collapsed,
-            ai_available,
-            ai_enabled,
-            send_button_tooltip_text,
-        }
     }
 
     pub fn set_comment_model(
@@ -874,7 +814,6 @@ impl CommentListView {
             .with_main_axis_alignment(MainAxisAlignment::End)
             .with_cross_axis_alignment(CrossAxisAlignment::Center);
         right_section.add_child(self.render_cancel_button(appearance));
-        right_section.add_child(self.render_send_button(appearance, ctx));
         right_section.finish()
     }
 
@@ -896,107 +835,6 @@ impl CommentListView {
         })
         .finish();
         Container::new(cancel_button).with_margin_right(8.).finish()
-    }
-
-    fn has_non_outdated_comments(&self) -> bool {
-        self.comments_by_id
-            .values()
-            .any(|state| !state.card.source().outdated)
-    }
-
-    /// Computes the tooltip text for the send button based on current state.
-    fn send_button_tooltip_text(
-        destination: &ReviewDestination,
-        has_sendable_comments: bool,
-        ai_available: bool,
-        ai_enabled: bool,
-    ) -> Cow<'static, str> {
-        if let ReviewDestination::Cli(agent) = destination {
-            if !has_sendable_comments {
-                Cow::Owned(crate::t!("code-review-no-non-outdated-comments-to-send"))
-            } else {
-                let cmd = agent.command_prefix();
-                let label = if cmd.is_empty() { "CLI agent" } else { cmd };
-                Cow::Owned(crate::t!(
-                    "code-review-send-diff-comments-to",
-                    label = label
-                ))
-            }
-        } else if !ai_enabled {
-            Cow::Owned(crate::t!("code-review-ai-must-be-enabled-to-send-comments"))
-        } else if !ai_available {
-            Cow::Owned(crate::t!(
-                "code-review-agent-code-review-requires-ai-credits"
-            ))
-        } else if matches!(destination, ReviewDestination::None) {
-            Cow::Owned(crate::t!("code-review-all-terminals-are-busy"))
-        } else if !has_sendable_comments {
-            Cow::Owned(crate::t!("code-review-no-non-outdated-comments-to-send"))
-        } else {
-            Cow::Owned(crate::t!("code-review-send-diff-comments-to-agent"))
-        }
-    }
-
-    fn render_send_button(&self, appearance: &Appearance, ctx: &AppContext) -> Box<dyn Element> {
-        let ai_available = AIRequestUsageModel::as_ref(ctx).has_any_ai_remaining(ctx);
-        let ai_enabled = AISettings::as_ref(ctx).is_any_ai_enabled(ctx);
-        let has_sendable_comments = self.has_non_outdated_comments();
-
-        // CLI agents don't consume AI credits, so bypass the ai_available check.
-        let enable_send = match &self.review_destination {
-            ReviewDestination::None => false,
-            ReviewDestination::Cli(_) => has_sendable_comments,
-            ReviewDestination::Zap => ai_available && has_sendable_comments,
-        };
-
-        let tooltip_text = Self::send_button_tooltip_text(
-            &self.review_destination,
-            has_sendable_comments,
-            ai_available,
-            ai_enabled,
-        );
-
-        let tooltip = appearance
-            .ui_builder()
-            .tool_tip(tooltip_text.into_owned())
-            .build()
-            .finish();
-
-        let button = appearance
-            .ui_builder()
-            .button(
-                ButtonVariant::Accent,
-                self.view_state.submit_button_mouse_state.clone(),
-            )
-            .with_text_label(crate::t!("code-review-send-to-agent"))
-            .with_tooltip(|| tooltip)
-            .with_tooltip_position(ButtonTooltipPosition::AboveLeft);
-
-        if enable_send {
-            EventHandler::new(button.build().finish())
-                .on_left_mouse_down(move |ctx, _, _| {
-                    ctx.dispatch_typed_action(CommentListAction::Submit);
-                    DispatchEventResult::StopPropagation
-                })
-                .finish()
-        } else {
-            // Custom disabled button appearance because setting the `disabled` property
-            // on the button itself prevents all hoverable interaction (including tooltips).
-            let background_fill = appearance.theme().surface_3();
-            let foreground_color = appearance
-                .theme()
-                .disabled_text_color(background_fill)
-                .into_solid();
-            button
-                .with_style(UiComponentStyles {
-                    background: Some(background_fill.into_solid().into()),
-                    border_color: Some(foreground_color.into()),
-                    font_color: Some(foreground_color),
-                    ..Default::default()
-                })
-                .build()
-                .finish()
-        }
     }
 
     fn render_comment(
@@ -1209,9 +1047,6 @@ impl TypedActionView for CommentListView {
             }
             CommentListAction::Cancel => {
                 ctx.emit(CommentListEvent::Cancelled);
-            }
-            CommentListAction::Submit => {
-                ctx.emit(CommentListEvent::Submitted);
             }
             CommentListAction::ShowOverflow { comment_id } => {
                 let current_overflow = self.active_overflow_comment_id.take();

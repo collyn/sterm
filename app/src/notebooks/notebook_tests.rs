@@ -141,7 +141,6 @@ fn local_notebook_with_id(
         NotebookObjectModel {
             title: title.into(),
             data: data.into(),
-            ai_document_id: None,
             conversation_id: None,
         },
         StoredObjectMetadata::mock(),

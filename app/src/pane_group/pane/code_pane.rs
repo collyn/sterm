@@ -131,6 +131,7 @@ impl PaneContent for CodePane {
                         });
                     }
                 }
+                CodeViewEvent::RunTabConfigSkill { .. } => {}
                 CodeViewEvent::FileOpened { file_path, .. } => {
                     pane_group.active_file_model().update(ctx, |model, ctx| {
                         model.active_file_changed(file_path.clone(), ctx);
@@ -150,9 +151,6 @@ impl PaneContent for CodePane {
                             });
                         }
                     }
-                }
-                CodeViewEvent::RunTabConfigSkill { path } => {
-                    ctx.emit(crate::pane_group::Event::RunTabConfigSkill { path: path.clone() });
                 }
             },
         );

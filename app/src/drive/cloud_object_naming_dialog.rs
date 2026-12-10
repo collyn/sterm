@@ -139,11 +139,7 @@ impl ObjectNamingDialog {
             DriveObjectType::EnvVarCollection => crate::t!("drive-naming-collection-name"),
             // workflows and ai facts aren't a part of this dialog
             DriveObjectType::Workflow
-            | DriveObjectType::AgentModeWorkflow
-            | DriveObjectType::AIFact
-            | DriveObjectType::AIFactCollection
-            | DriveObjectType::MCPServer
-            | DriveObjectType::MCPServerCollection => String::new(),
+            | DriveObjectType::AgentModeWorkflow => String::new(),
         };
 
         Text::new_inline(

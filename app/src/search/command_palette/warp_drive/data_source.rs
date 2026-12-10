@@ -451,7 +451,7 @@ impl WarpDriveSearcher for FuzzyWarpDriveSearcher {
     ) -> anyhow::Result<Vec<NotebookSearchItem>> {
         let cloud_notebooks = ObjectStoreModel::as_ref(app)
             .get_all_active_notebooks()
-            .filter(|notebook| notebook.model().ai_document_id.is_some());
+            .filter(|_| false);
         Ok(cloud_notebooks
             .filter_map(|notebook| {
                 FuzzyMatchNotebookResult::try_match(query, notebook, app).map(|match_result| {
@@ -625,7 +625,7 @@ mod full_text_searcher {
                             .get_by_uid(&search_match.uid)?
                             .into();
                         let notebook = notebook?;
-                        if filter_by_plan && notebook.model().ai_document_id.is_none() {
+                        if filter_by_plan {
                             return None;
                         }
 
@@ -647,7 +647,7 @@ mod full_text_searcher {
                         .into();
                     let notebook = notebook?;
 
-                    if filter_by_plan && notebook.model().ai_document_id.is_none() {
+                    if filter_by_plan {
                         return None;
                     }
 

@@ -1,4 +1,3 @@
-use crate::ai::byop_readiness::BlockedByopReadinessError;
 use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
 use warp_core::errors::{AnyhowErrorExt, ErrorExt};
@@ -162,41 +161,8 @@ impl AIApiError {
             | AIApiError::ServerOverloaded
             | AIApiError::Deserialization(_)
             | AIApiError::NoContextFound
-            | AIApiError::Stream { .. } => true,
-            AIApiError::Other(error) => error.downcast_ref::<BlockedByopReadinessError>().is_none(),
+            | AIApiError::Stream { .. }
+            | AIApiError::Other(_) => true,
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ai::byop_readiness::{BlockedByopReadinessError, ReadinessCategory};
-
-    #[test]
-    fn byop_blocked_readiness_error_is_not_retryable() {
-        let error = AIApiError::Other(
-            BlockedByopReadinessError::new(ReadinessCategory::MissingResultWithoutRepairSource)
-                .into(),
-        );
-
-        assert!(!error.is_retryable());
-    }
-}
-
-impl ErrorExt for AIApiError {
-    fn is_actionable(&self) -> bool {
-        match self {
-            AIApiError::Deserialization(_) => true,
-            AIApiError::Transport(error) => error.is_actionable(),
-            AIApiError::Other(error) => error.is_actionable(),
-            AIApiError::Stream { source, .. } => source.is_actionable(),
-            AIApiError::ErrorStatus(_, _) => self.is_retryable(),
-            AIApiError::QuotaLimit | AIApiError::ServerOverloaded | AIApiError::NoContextFound => {
-                false
-            }
-        }
-    }
-}
-
-register_error!(AIApiError);

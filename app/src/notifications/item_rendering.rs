@@ -16,11 +16,8 @@ use warpui::{SingletonEntity, View, ViewContext, ViewHandle};
 use warp_core::ui::appearance::Appearance as CoreAppearance;
 use warp_core::ui::theme::color::internal_colors;
 
-use crate::ai::agent::conversation::ConversationStatus;
-use crate::ai::artifacts::{Artifact, ArtifactButtonsRow, ArtifactButtonsRowEvent};
 use crate::appearance::Appearance;
 use crate::notifications::item::NotificationSourceAgent;
-use crate::notifications::telemetry::{ArtifactType, NotificationsTelemetryEvent};
 use crate::notifications::{NotificationCategory, NotificationItem};
 use crate::send_telemetry_from_ctx;
 use crate::ui_components::icon_with_status::{
@@ -55,33 +52,6 @@ pub(crate) enum NotificationRenderContext {
     Mailbox,
 }
 
-/// 通知里 artifact chip 的按钮主题。
-/// 使用 `outline` 边框,以便在 `surface_2` 背景上仍可见。
-pub(crate) struct NotificationArtifactButtonTheme;
-
-impl ActionButtonTheme for NotificationArtifactButtonTheme {
-    fn background(&self, hovered: bool, appearance: &CoreAppearance) -> Option<Fill> {
-        if hovered {
-            Some(internal_colors::fg_overlay_2(appearance.theme()))
-        } else {
-            None
-        }
-    }
-
-    fn text_color(
-        &self,
-        _hovered: bool,
-        _background: Option<Fill>,
-        appearance: &CoreAppearance,
-    ) -> ColorU {
-        appearance.theme().foreground().into_solid()
-    }
-
-    fn border(&self, appearance: &CoreAppearance) -> Option<ColorU> {
-        Some(appearance.theme().outline().into_solid())
-    }
-}
-
 /// 用户在被截断的消息上点击展开/折叠时回调。
 pub(crate) type OnExpandClick = Box<dyn Fn(&mut warpui::EventContext)>;
 
@@ -89,7 +59,6 @@ pub(crate) type OnExpandClick = Box<dyn Fn(&mut warpui::EventContext)>;
 /// 根据 `item.branch` 是否存在分发到 rich(带 branch 行) 或 simple 布局。
 pub(crate) fn render_notification_item_content(
     item: &NotificationItem,
-    artifact_buttons: Option<&ViewHandle<ArtifactButtonsRow>>,
     context: NotificationRenderContext,
     message_expanded: bool,
     on_expand_click: OnExpandClick,
@@ -101,7 +70,6 @@ pub(crate) fn render_notification_item_content(
     let text_column = if item.branch.is_some() {
         render_rich_text_column(
             item,
-            artifact_buttons,
             context,
             message_expanded,
             on_expand_click,
@@ -111,7 +79,6 @@ pub(crate) fn render_notification_item_content(
     } else {
         render_simple_text_column(
             item,
-            artifact_buttons,
             context,
             message_expanded,
             on_expand_click,
@@ -124,7 +91,7 @@ pub(crate) fn render_notification_item_content(
         .with_cross_axis_alignment(CrossAxisAlignment::Start)
         .with_main_axis_size(MainAxisSize::Max)
         .with_child(
-            Container::new(render_agent_avatar(item.agent, item.category, theme))
+            Container::new(render_agent_avatar(item.agent, theme))
                 .with_margin_right(8.)
                 .with_margin_top(2.)
                 .finish(),
@@ -133,10 +100,9 @@ pub(crate) fn render_notification_item_content(
         .finish()
 }
 
-/// Rich 布局:branch 行 + clamped title + clamped message + artifact 按钮。
+/// Rich 布局:branch 行 + clamped title + clamped message + 。
 fn render_rich_text_column(
     item: &NotificationItem,
-    artifact_buttons: Option<&ViewHandle<ArtifactButtonsRow>>,
     context: NotificationRenderContext,
     message_expanded: bool,
     on_expand_click: OnExpandClick,
@@ -177,14 +143,13 @@ fn render_rich_text_column(
         .with_child(title)
         .with_child(Container::new(message).with_margin_top(2.).finish());
 
-    append_trailing_content(&mut content, artifact_buttons, extra_content);
+    append_trailing_content(&mut content, extra_content);
     content.finish()
 }
 
-/// Simple 布局:title (+ 可选 chevron) | timestamp 行 + message + artifact 按钮。
+/// Simple 布局:title (+ 可选 chevron) | timestamp 行 + message + 。
 fn render_simple_text_column(
     item: &NotificationItem,
-    artifact_buttons: Option<&ViewHandle<ArtifactButtonsRow>>,
     context: NotificationRenderContext,
     message_expanded: bool,
     on_expand_click: OnExpandClick,
@@ -223,23 +188,15 @@ fn render_simple_text_column(
         .with_child(title_row)
         .with_child(Container::new(message).with_margin_top(2.).finish());
 
-    append_trailing_content(&mut content, artifact_buttons, extra_content);
+    append_trailing_content(&mut content, extra_content);
     content.finish()
 }
 
-/// 把 artifact 按钮和 extra content 追加到 text column。
+/// 把 extra content 追加到 text column。
 fn append_trailing_content(
     content: &mut Flex,
-    artifact_buttons: Option<&ViewHandle<ArtifactButtonsRow>>,
     extra_content: Option<Box<dyn Element>>,
 ) {
-    if let Some(artifact_buttons) = artifact_buttons {
-        content.add_child(
-            Container::new(ChildView::new(artifact_buttons).finish())
-                .with_margin_top(8.)
-                .finish(),
-        );
-    }
     if let Some(extra) = extra_content {
         content.add_child(extra);
     }
@@ -408,96 +365,12 @@ const NOTIFICATION_AVATAR_SIZING: IconWithStatusSizing = IconWithStatusSizing {
 
 fn render_agent_avatar(
     agent: NotificationSourceAgent,
-    category: NotificationCategory,
     theme: &WarpTheme,
 ) -> Box<dyn Element> {
-    let status = notification_category_to_conversation_status(category);
     let variant = match agent {
-        NotificationSourceAgent::Oz => IconWithStatusVariant::OzAgent {
-            status: Some(status),
-            is_ambient: false,
-        },
         NotificationSourceAgent::CLI(cli) => IconWithStatusVariant::CLIAgent {
             agent: cli,
-            status: Some(status),
         },
     };
-    render_icon_with_status(
-        variant,
-        &NOTIFICATION_AVATAR_SIZING,
-        theme,
-        theme.surface_2(),
-    )
-}
-
-fn notification_category_to_conversation_status(
-    category: NotificationCategory,
-) -> ConversationStatus {
-    match category {
-        NotificationCategory::Complete => ConversationStatus::Success,
-        NotificationCategory::Request => ConversationStatus::Blocked {
-            blocked_action: String::new(),
-        },
-        NotificationCategory::Error => ConversationStatus::Error,
-    }
-}
-
-/// 创建带通知专用主题的 `ArtifactButtonsRow` view。
-/// 调用方需要自己订阅返回 view 的事件。
-pub(crate) fn create_notification_artifact_buttons_view(
-    artifacts: &[Artifact],
-    ctx: &mut ViewContext<impl View>,
-) -> Option<ViewHandle<ArtifactButtonsRow>> {
-    if artifacts.is_empty() {
-        return None;
-    }
-    let theme = Arc::new(NotificationArtifactButtonTheme);
-    Some(ctx.add_typed_action_view(|ctx| ArtifactButtonsRow::with_theme(artifacts, theme, ctx)))
-}
-
-/// 处理通知 view (toast / mailbox) 里的 artifact 按钮事件。
-pub(crate) fn handle_notification_artifact_buttons_event(
-    event: &ArtifactButtonsRowEvent,
-    ctx: &mut ViewContext<impl View>,
-) {
-    match event {
-        ArtifactButtonsRowEvent::OpenPlan { document_uid } => {
-            send_telemetry_from_ctx!(
-                NotificationsTelemetryEvent::ArtifactClicked {
-                    artifact_type: ArtifactType::Plan
-                },
-                ctx
-            );
-            // openWarp 本地化:点击 plan 按钮打开本地 AIDocument pane,
-            // 不再跳到云 notebook 镜像。
-            let document_version =
-                crate::ai::document::ai_document_model::AIDocumentModel::as_ref(ctx)
-                    .get_current_document(document_uid)
-                    .map(|doc| doc.version)
-                    .unwrap_or_default();
-            ctx.dispatch_typed_action(&WorkspaceAction::OpenAIDocumentPane {
-                document_id: *document_uid,
-                document_version,
-            });
-        }
-        ArtifactButtonsRowEvent::CopyBranch { branch } => {
-            send_telemetry_from_ctx!(
-                NotificationsTelemetryEvent::ArtifactClicked {
-                    artifact_type: ArtifactType::Branch
-                },
-                ctx
-            );
-            ctx.clipboard()
-                .write(ClipboardContent::plain_text(branch.clone()));
-        }
-        ArtifactButtonsRowEvent::OpenPullRequest { url } => {
-            send_telemetry_from_ctx!(
-                NotificationsTelemetryEvent::ArtifactClicked {
-                    artifact_type: ArtifactType::PullRequest
-                },
-                ctx
-            );
-            ctx.open_url(url);
-        }
-    }
+    render_icon_with_status(variant, &NOTIFICATION_AVATAR_SIZING, theme)
 }

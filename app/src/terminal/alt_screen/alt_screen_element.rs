@@ -51,8 +51,6 @@ use warpui::{
 };
 use warpui::{ClipBounds, EntityId, ModelHandle};
 
-const CLI_SUBAGENT_HORIZONTAL_MARGIN: f32 = 8.;
-const CLI_SUBAGENT_VERTICAL_MARGIN: f32 = 8.;
 
 pub struct AltScreenElement {
     model: Arc<FairMutex<TerminalModel>>,
@@ -85,8 +83,6 @@ pub struct AltScreenElement {
 
     cursor_hint_text: Option<Box<dyn Element>>,
 
-    cli_subagent_view: Option<Box<dyn Element>>,
-
     /// Voice input toggle key code for CLI agent footer integration.
     voice_input_toggle_key_code: Option<KeyCode>,
 }
@@ -102,7 +98,6 @@ impl AltScreenElement {
         appearance: &Appearance,
         scroll_top: Lines,
         cursor_hint_text: Option<Box<dyn Element>>,
-        cli_subagent_view: Option<Box<dyn Element>>,
     ) -> Self {
         let highlighted_url = terminal_view_render_context
             .highlighted_url
@@ -156,7 +151,6 @@ impl AltScreenElement {
             visible_lines: None,
             max_scroll_top: None,
             cursor_hint_text,
-            cli_subagent_view,
             voice_input_toggle_key_code: None,
         }
     }
@@ -616,37 +610,16 @@ impl Element for AltScreenElement {
             cursor_hint_text.layout(constraint, ctx, app);
         }
 
-        if let Some(cli_subagent_view) = &mut self.cli_subagent_view {
-            cli_subagent_view.layout(
-                SizeConstraint {
-                    min: vec2f(0., 0.),
-                    max: vec2f(
-                        constraint.max.x() * 0.3 - CLI_SUBAGENT_HORIZONTAL_MARGIN,
-                        constraint.max.y() - CLI_SUBAGENT_VERTICAL_MARGIN * 3.,
-                    ),
-                },
-                ctx,
-                app,
-            );
-        }
-
         constraint.max
     }
 
-    fn after_layout(&mut self, ctx: &mut AfterLayoutContext, app: &AppContext) {
+    fn after_layout(&mut self, _: &mut AfterLayoutContext, _: &AppContext) {
         let size = self.size.expect("Size should be set in `layout()`");
         self.visible_lines = Some(size.y().into_pixels().to_lines(self.line_height()).floor());
         self.max_scroll_top = Some(self.total_lines() - self.visible_lines.unwrap());
         // After resizing the window to be larger, the max_scroll_top could have decreased,
         // so we need to make sure scroll_top is in bounds.
         self.scroll_top = self.scroll_top.min(self.max_scroll_top.unwrap());
-
-        // We want to make sure to call after_layout on each of the elements that were actually laid out.
-        if let Some(cli_subagent_view) = &mut self.cli_subagent_view {
-            if cli_subagent_view.size().is_some() {
-                cli_subagent_view.after_layout(ctx, app);
-            }
-        }
     }
 
     fn paint(&mut self, origin: Vector2F, ctx: &mut PaintContext, app: &AppContext) {
@@ -765,26 +738,6 @@ impl Element for AltScreenElement {
             app,
         );
 
-        if let Some(cli_subagent_view) = &mut self.cli_subagent_view {
-            ctx.scene.start_layer(ClipBounds::ActiveLayer);
-            let size = cli_subagent_view
-                .size()
-                .expect("Subagent output was laid out already.");
-            cli_subagent_view.paint(
-                vec2f(
-                    self.bounds.expect("bounds set during paint.").max_x()
-                        - CLI_SUBAGENT_HORIZONTAL_MARGIN
-                        - size.x(),
-                    self.bounds.expect("bounds set during paint.").max_y()
-                        - CLI_SUBAGENT_VERTICAL_MARGIN
-                        - size.y(),
-                ),
-                ctx,
-                app,
-            );
-            ctx.scene.stop_layer();
-        }
-
         record_trace_event!("alt_screen_element:paint:selection_rendered");
         end_trace!();
     }
@@ -799,12 +752,6 @@ impl Element for AltScreenElement {
         ctx: &mut EventContext,
         app: &AppContext,
     ) -> bool {
-        if let Some(cli_subagent_view) = &mut self.cli_subagent_view {
-            if cli_subagent_view.dispatch_event(event, ctx, app) {
-                return true;
-            }
-        }
-
         let bounds = self
             .bounds
             .expect("Bounds should be set before event dispatching");

@@ -1,19 +1,6 @@
 use warpui::{AppContext, Entity, ModelContext, SingletonEntity};
 
-use crate::{
-    ai::document::ai_document_model::AIDocumentId,
-    cloud_object::{
-        breadcrumbs::ContainingObject,
-        model::{
-            persistence::{ObjectStoreEvent, ObjectStoreModel},
-            view::{Editor, EditorState, ObjectStoreViewModel},
-        },
-        Owner, Space, StoredObject,
-    },
-    drive::sharing::{ContentEditability, SharingAccessLevel},
-    notebooks::NotebookObject,
-    server::ids::{ClientId, SyncId},
-};
+use crate::{cloud_object::{breadcrumbs::ContainingObject, model::{persistence::{ObjectStoreEvent, ObjectStoreModel}, view::{Editor, EditorState, ObjectStoreViewModel}}, Owner, Space, StoredObject}, drive::sharing::{ContentEditability, SharingAccessLevel}, notebooks::NotebookObject, server::ids::{ClientId, SyncId}};
 
 use super::NotebookObjectModel;
 
@@ -148,15 +135,6 @@ impl ActiveNotebookData {
         }
     }
 
-    pub fn ai_document_id(&self, ctx: &AppContext) -> Option<AIDocumentId> {
-        match &self.active_notebook {
-            ActiveNotebook::None => None,
-            ActiveNotebook::CommittedNotebook(id) => ObjectStoreModel::as_ref(ctx)
-                .get_notebook(id)
-                .and_then(|n| n.model().ai_document_id),
-            ActiveNotebook::NewNotebook(notebook) => notebook.model().ai_document_id,
-        }
-    }
 
     pub fn active_notebook(&self) -> ActiveNotebook {
         self.active_notebook.clone()

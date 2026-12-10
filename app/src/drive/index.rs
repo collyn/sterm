@@ -1,48 +1,6 @@
 #[cfg(target_family = "wasm")]
 use crate::uri::web_intent_parser::open_url_on_desktop;
-use crate::{
-    ai::{
-        document::ai_document_model::AIDocumentId,
-        facts::{AIFact, AIMemory},
-    },
-    appearance::Appearance,
-    auth::{
-        AuthState, AuthStateProvider, AuthViewVariant, {AuthManager, LoginGatedFeature},
-    },
-    cloud_object::{
-        model::{
-            persistence::{ObjectStoreEvent, ObjectStoreModel},
-            view::{ObjectStoreViewModel, ObjectStoreViewModelEvent, UpdateTimestamp},
-        },
-        update_manager::{FetchSingleObjectOption, UpdateManager},
-        GenericStoredObject, GenericStringObjectFormat, JsonObjectType, ObjectType, Space,
-        StoredObject, StoredObjectLocation,
-    },
-    editor::{EditorView, Event as EditorEvent, SingleLineEditorOptions},
-    env_vars::EnvVarCollectionObject,
-    features::FeatureFlag,
-    menu::{Event, Menu, MenuItem, MenuItemFields},
-    network::NetworkStatus,
-    notebooks::NotebookObjectModel,
-    report_if_error, send_telemetry_from_ctx,
-    server::{
-        ids::{ClientId, ObjectUid, ServerId, SyncId},
-        telemetry::TelemetryEvent,
-    },
-    settings::app_installation_detection::{UserAppInstallDetectionSettings, UserAppInstallStatus},
-    ui_components::{
-        blended_colors,
-        buttons::{highlight, icon_button},
-        icons::{Icon, ICON_DIMENSIONS},
-        menu_button::{icon_button_with_context_menu, MenuDirection},
-    },
-    util::{color::coloru_with_opacity, sync::Condition},
-    view_components::{Dropdown, DropdownItem},
-    workflows::{WorkflowObject, WorkflowViewMode},
-    workspace::active_terminal_in_window,
-    workspaces::{user_workspaces::UserWorkspaces, workspace::WorkspaceUid},
-    ObjectActions,
-};
+use crate::{appearance::Appearance, auth::{AuthState, AuthStateProvider, AuthViewVariant, {AuthManager, LoginGatedFeature}}, cloud_object::{model::{persistence::{ObjectStoreEvent, ObjectStoreModel}, view::{ObjectStoreViewModel, ObjectStoreViewModelEvent, UpdateTimestamp}}, update_manager::{FetchSingleObjectOption, UpdateManager}, GenericStoredObject, GenericStringObjectFormat, JsonObjectType, ObjectType, Space, StoredObject, StoredObjectLocation}, editor::{EditorView, Event as EditorEvent, SingleLineEditorOptions}, env_vars::EnvVarCollectionObject, features::FeatureFlag, menu::{Event, Menu, MenuItem, MenuItemFields}, network::NetworkStatus, notebooks::NotebookObjectModel, report_if_error, send_telemetry_from_ctx, server::{ids::{ClientId, ObjectUid, ServerId, SyncId}, telemetry::TelemetryEvent}, settings::app_installation_detection::{UserAppInstallDetectionSettings, UserAppInstallStatus}, ui_components::{blended_colors, buttons::{highlight, icon_button}, icons::{Icon, ICON_DIMENSIONS}, menu_button::{icon_button_with_context_menu, MenuDirection}}, util::{color::coloru_with_opacity, sync::Condition}, view_components::{Dropdown, DropdownItem}, workflows::{WorkflowObject, WorkflowViewMode}, workspace::active_terminal_in_window, workspaces::{user_workspaces::UserWorkspaces, workspace::WorkspaceUid}, ObjectActions};
 
 use super::{
     cloud_object_naming_dialog::ObjectNamingDialog,
@@ -54,9 +12,7 @@ use super::{
     empty_trash_confirmation_dialog::{EmptyTrashConfirmationDialog, EmptyTrashConfirmationEvent},
     folders::FolderObject,
     items::{
-        ai_fact_collection::WarpDriveAIFactCollection,
         item::{tools_panel_menu_direction, ItemStates, WarpDriveRow},
-        mcp_server_collection::WarpDriveMCPServerCollection,
         WarpDriveItemId,
     },
     settings::WarpDriveSettings,
@@ -195,8 +151,6 @@ pub enum DriveIndexAction {
         space: Space,
         initial_folder_id: Option<SyncId>,
     },
-    OpenAIFactCollection,
-    OpenMCPServerCollection,
     CreateObject {
         object_type: DriveObjectType,
         space: Space,
@@ -297,7 +251,6 @@ pub enum DriveIndexAction {
     ToggleDriveItemContextMenu,
     DismissPersonalObjectLimits,
     SetCurrentWorkspace(WorkspaceUid),
-    AttachPlanAsContext(AIDocumentId),
 }
 
 impl DriveIndexAction {
@@ -319,11 +272,7 @@ impl DriveIndexAction {
                 DriveObjectType::Notebook { .. }
                 | DriveObjectType::EnvVarCollection
                 | DriveObjectType::Workflow
-                | DriveObjectType::AgentModeWorkflow
-                | DriveObjectType::AIFactCollection
-                | DriveObjectType::AIFact
-                | DriveObjectType::MCPServer
-                | DriveObjectType::MCPServerCollection,
+                | DriveObjectType::AgentModeWorkflow,
             ) => DriveIndexAction::CreateObject {
                 object_type,
                 space,
@@ -368,13 +317,6 @@ pub enum DriveIndexEvent {
         /// Pre-populated content for the workflow (e.g. saved from a conversation prompt)
         content: Option<String>,
     },
-    CreateAIFact {
-        space: Space,
-        fact: AIFact,
-        initial_folder_id: Option<SyncId>,
-    },
-    OpenAIFactCollection,
-    OpenMCPServerCollection,
     OpenObject(ObjectTypeAndId),
     OpenWorkflowInPane {
         object_type_and_id: ObjectTypeAndId,
@@ -395,7 +337,6 @@ pub enum DriveIndexEvent {
     OpenWorkflowModalWithWorkflowObject(SyncId),
     FocusWarpDrive,
     OpenSharedObjectsCreationDeniedModal(DriveObjectType, ServerId),
-    AttachPlanAsContext(AIDocumentId),
 }
 
 #[derive(Clone, Default)]
@@ -472,16 +413,6 @@ pub struct DriveIndex {
     num_errored_objects: usize,
 
     workspace_dropdown: ViewHandle<Dropdown<DriveIndexAction>>,
-
-    /// Drive item to represent collection of AI facts.
-    /// Special-cased to always render at the top of the Personal space section.
-    ai_fact_collection: WarpDriveAIFactCollection,
-    ai_fact_collection_item_mouse_states: ItemStates,
-
-    /// Drive item to represent collection of MCP servers.
-    /// Special-cased to always render at the top of the Personal space section.
-    mcp_server_collection: WarpDriveMCPServerCollection,
-    mcp_server_collection_item_mouse_states: ItemStates,
 }
 
 pub fn init(app: &mut AppContext) {
@@ -674,12 +605,6 @@ impl DriveIndex {
         };
 
         let mut items = vec![];
-        // Add the AI fact collection object + MCP server collection object for personal space
-        if matches!(location, StoredObjectLocation::Space(Space::Personal)) {
-            items.push(self.mcp_server_collection.id().to_string());
-            items.push(self.ai_fact_collection.id().to_string());
-        }
-
         items.extend(
             item_iter
                 .map(|object| {
@@ -742,16 +667,6 @@ impl DriveIndex {
                 .get_mut(&DriveIndexSection::Space(space))
             {
                 if !section_state.collapsed {
-                    // Add AI fact collection object + MCP server collection object for personal space
-                    if matches!(space, Space::Personal) {
-                        if FeatureFlag::McpServer.is_enabled()
-                            && ContextFlag::ShowMCPServers.is_enabled()
-                        {
-                            self.ordered_items
-                                .push(WarpDriveItemId::MCPServerCollection);
-                        }
-                        self.ordered_items.push(WarpDriveItemId::AIFactCollection);
-                    }
                     // Sort and add the rest of the items in the space
                     let Some(uids) = self
                         .sorted_orders_by_location
@@ -895,8 +810,6 @@ impl DriveIndex {
             dropdown
         });
 
-        let ai_fact_collection = WarpDriveAIFactCollection::new(ClientId::default());
-        let mcp_server_collection = WarpDriveMCPServerCollection::new(ClientId::default());
 
         Self {
             window_id: ctx.window_id(),
@@ -924,10 +837,6 @@ impl DriveIndex {
             num_errored_objects: Default::default(),
             should_show_personal_object_limit_status: true,
             workspace_dropdown,
-            ai_fact_collection,
-            ai_fact_collection_item_mouse_states: Default::default(),
-            mcp_server_collection,
-            mcp_server_collection_item_mouse_states: Default::default(),
         }
     }
 
@@ -1677,79 +1586,6 @@ impl DriveIndex {
         .finish()
     }
 
-    fn render_ai_fact_collection_item(
-        &self,
-        space: Space,
-        appearance: &Appearance,
-        app: &AppContext,
-    ) -> Option<Box<dyn Element>> {
-        let warp_drive_item_id = WarpDriveItemId::AIFactCollection;
-        let is_selected = self.selected == Some(warp_drive_item_id);
-        let mut is_focused = false;
-        if let Some(focused_index) = self.focused_index {
-            if let Some(&WarpDriveItemId::AIFactCollection) = self.ordered_items.get(focused_index)
-            {
-                is_focused = true;
-            }
-        }
-
-        let row = WarpDriveRow::new(
-            Box::new(self.ai_fact_collection.clone()),
-            self.ai_fact_collection_item_mouse_states.clone(),
-            space,
-            0,
-            self.menu.clone(),
-            false, /* can_move */
-            !self.menu_items(&space, &warp_drive_item_id, app).is_empty(),
-            false,
-            false, /* share_dialog_open */
-            is_selected,
-            is_focused,
-            false, /* sync_queue_is_dequeueing */
-            tools_panel_menu_direction(app),
-            appearance,
-        )?;
-
-        Some(row.build().finish())
-    }
-
-    fn render_mcp_server_collection_item(
-        &self,
-        space: Space,
-        appearance: &Appearance,
-        app: &AppContext,
-    ) -> Option<Box<dyn Element>> {
-        let warp_drive_item_id = WarpDriveItemId::MCPServerCollection;
-        let is_selected = self.selected == Some(warp_drive_item_id);
-        let mut is_focused = false;
-        if let Some(focused_index) = self.focused_index {
-            if let Some(&WarpDriveItemId::MCPServerCollection) =
-                self.ordered_items.get(focused_index)
-            {
-                is_focused = true;
-            }
-        }
-
-        let row = WarpDriveRow::new(
-            Box::new(self.mcp_server_collection.clone()),
-            self.mcp_server_collection_item_mouse_states.clone(),
-            space,
-            0,
-            self.menu.clone(),
-            false, /* can_move */
-            !self.menu_items(&space, &warp_drive_item_id, app).is_empty(),
-            false,
-            false, /* share_dialog_open */
-            is_selected,
-            is_focused,
-            false, /* sync_queue_is_dequeueing */
-            tools_panel_menu_direction(app),
-            appearance,
-        )?;
-
-        Some(row.build().finish())
-    }
-
     fn render_space_items(
         &self,
         space: Space,
@@ -1964,26 +1800,6 @@ impl DriveIndex {
                                     .is_hovered()
                             })
                         });
-
-                        // If the space is personal, always render the MCP Servers and Rules first
-                        if matches!(space, Space::Personal)
-                            && matches!(self.index_variant, DriveIndexVariant::MainIndex)
-                        {
-                            if FeatureFlag::McpServer.is_enabled()
-                                && ContextFlag::ShowMCPServers.is_enabled()
-                            {
-                                if let Some(mcp_server_collection_item) =
-                                    self.render_mcp_server_collection_item(space, appearance, app)
-                                {
-                                    rendered_space.push(mcp_server_collection_item);
-                                }
-                            }
-                            if let Some(ai_fact_collection_item) =
-                                self.render_ai_fact_collection_item(space, appearance, app)
-                            {
-                                rendered_space.push(ai_fact_collection_item);
-                            }
-                        }
 
                         rendered_space.extend(
                             self.item_mouse_states
@@ -2984,24 +2800,6 @@ impl DriveIndex {
                     content: None,
                 })
             }
-            DriveObjectType::AIFact => {
-                if let Some(fact) = title {
-                    ctx.emit(DriveIndexEvent::CreateAIFact {
-                        space,
-                        fact: AIFact::Memory(AIMemory {
-                            name: None,
-                            content: fact,
-                            is_autogenerated: false,
-                            suggested_logging_id: None,
-                        }),
-                        initial_folder_id,
-                    })
-                }
-            }
-            DriveObjectType::MCPServer => {
-                todo!()
-            }
-            DriveObjectType::AIFactCollection | DriveObjectType::MCPServerCollection => {}
         }
 
         self.cloud_object_naming_dialog.close(ctx);
@@ -3567,10 +3365,6 @@ impl DriveIndex {
             DriveObjectType::AgentModeWorkflow => {
                 crate::t!("drive-object-type-agent-workflows")
             }
-            DriveObjectType::AIFact => crate::t!("drive-object-type-ai-fact"),
-            DriveObjectType::AIFactCollection => crate::t!("drive-object-type-rules"),
-            DriveObjectType::MCPServer => crate::t!("drive-object-type-mcp-server"),
-            DriveObjectType::MCPServerCollection => crate::t!("drive-object-type-mcp-servers"),
         };
         let name_styles = UiComponentStyles {
             font_family_id: Some(appearance.ui_font_family()),
@@ -3911,23 +3705,6 @@ impl DriveIndex {
                 let env_var_collection: Option<&EnvVarCollectionObject> = object.into();
 
                 if self.edit_object_enabled(object_type_and_id, app) {
-                    if let Some(notebook) =
-                        <GenericStoredObject<_, NotebookObjectModel> as StoredObject>::as_model_type::<
-                            _,
-                            NotebookObjectModel,
-                        >(object)
-                    {
-                        if let Some(ai_document_id) = notebook.model().ai_document_id {
-                            menu_items.push(
-                                MenuItemFields::new(crate::t!("drive-attach-to-active-session"))
-                                    .with_on_select_action(DriveIndexAction::AttachPlanAsContext(
-                                        ai_document_id,
-                                    ))
-                                    .with_icon(Icon::Paperclip)
-                                    .into_item(),
-                            );
-                        }
-                    }
                     if let Some(_workflow) = workflow {
                         menu_items.push(
                             Self::pane_menu_item(
@@ -4308,16 +4085,6 @@ impl DriveIndex {
                 return;
             };
             match focused_item_id {
-                WarpDriveItemId::AIFactCollection => {
-                    if let DriveIndexAction::EnterKey = key {
-                        ctx.emit(DriveIndexEvent::OpenAIFactCollection);
-                    }
-                }
-                WarpDriveItemId::MCPServerCollection => {
-                    if let DriveIndexAction::EnterKey = key {
-                        ctx.emit(DriveIndexEvent::OpenMCPServerCollection);
-                    }
-                }
                 WarpDriveItemId::Object(cloud_id) => match cloud_id {
                     ObjectTypeAndId::Notebook(_) => {
                         if let DriveIndexAction::EnterKey = key {
@@ -4585,12 +4352,6 @@ impl TypedActionView for DriveIndex {
             DriveIndexAction::RenameFolder { folder_id } => {
                 self.rename_folder(*folder_id, ctx);
             }
-            DriveIndexAction::OpenAIFactCollection => {
-                ctx.emit(DriveIndexEvent::OpenAIFactCollection);
-            }
-            DriveIndexAction::OpenMCPServerCollection => {
-                ctx.emit(DriveIndexEvent::OpenMCPServerCollection);
-            }
             DriveIndexAction::OpenObject(object_type_and_id) => {
                 if !matches!(self.index_variant, DriveIndexVariant::Trash) {
                     self.set_selected_object(
@@ -4730,16 +4491,6 @@ impl TypedActionView for DriveIndex {
                     }
                     DriveObjectType::EnvVarCollection => {
                         log::error!("Creation of EnvVarCollections is not yet supported")
-                    }
-                    DriveObjectType::AIFact | DriveObjectType::AIFactCollection => {
-                        log::error!(
-                            "Use DriveIndexAction::OpenAIFactCollection to open the pane view instead"
-                        );
-                    }
-                    DriveObjectType::MCPServer | DriveObjectType::MCPServerCollection => {
-                        log::error!(
-                            "Use DriveIndexAction::OpenMCPServerCollection to open the pane view instead"
-                        );
                     }
                 }
 
@@ -4924,9 +4675,6 @@ impl TypedActionView for DriveIndex {
                 UserWorkspaces::handle(ctx).update(ctx, |user_workspaces, ctx| {
                     user_workspaces.set_current_workspace_uid(*workspace_uid, ctx)
                 });
-            }
-            DriveIndexAction::AttachPlanAsContext(id) => {
-                ctx.emit(DriveIndexEvent::AttachPlanAsContext(*id))
             }
         }
     }

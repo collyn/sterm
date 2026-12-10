@@ -114,8 +114,6 @@ fn flatten_pending_imported_thread(
         content: combined_body,
         target,
         last_update_time,
-        base: None,
-        head: None,
         outdated: false,
         origin,
     }
