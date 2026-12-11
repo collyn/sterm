@@ -3,7 +3,6 @@ use std::{
     path::PathBuf,
 };
 
-use ai::skills::SkillReference;
 use serde::{Deserialize, Serialize};
 use warp_util::path::LineAndColumnArg;
 use warpui::{AppContext, Entity, EntityId, SingletonEntity, ViewHandle, WindowId};
@@ -119,11 +118,6 @@ pub enum CodeSource {
     },
     /// Opened from macOS Finder via "Open With".
     Finder { path: PathBuf },
-    /// Opened from a skill.
-    Skill {
-        reference: SkillReference,
-        path: PathBuf,
-    },
 }
 
 impl CodeSource {
@@ -135,8 +129,7 @@ impl CodeSource {
             Self::Link { .. }
             | Self::FileTree { .. }
             | Self::RemoteFileTree { .. }
-            | Self::Finder { .. }
-            | Self::Skill { .. } => None,
+            | Self::Finder { .. } => None,
         }
     }
 
@@ -147,8 +140,7 @@ impl CodeSource {
             Self::New { .. } | Self::RemoteFileTree { .. } => None,
             Self::Link { path, .. }
             | Self::FileTree { path }
-            | Self::Finder { path }
-            | Self::Skill { path, .. } => Some(path.clone()),
+            | Self::Finder { path } => Some(path.clone()),
         }
     }
 
@@ -164,20 +156,8 @@ impl CodeSource {
             }
             Self::Link { path, .. }
             | Self::FileTree { path }
-            | Self::Finder { path }
-            | Self::Skill { path, .. } => Some(BufferLocation::Local(path.clone())),
+            | Self::Finder { path } => Some(BufferLocation::Local(path.clone())),
         }
-    }
-
-    /// Returns true if this is a bundled skill that should be read-only.
-    pub fn is_bundled_skill(&self) -> bool {
-        matches!(
-            self,
-            Self::Skill {
-                reference: SkillReference::BundledSkillId(_),
-                ..
-            }
-        )
     }
 
     pub fn omit_line_col(&self) -> CodeSource {
@@ -200,7 +180,6 @@ impl CodeSource {
             Self::FileTree { .. } => "file_tree",
             Self::RemoteFileTree { .. } => "remote_file_tree",
             Self::Finder { .. } => "finder",
-            Self::Skill { .. } => "skill",
         }
     }
 

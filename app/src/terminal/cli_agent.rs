@@ -8,7 +8,6 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, LazyLock, RwLock};
 
-use ai::skills::SkillProvider;
 use enum_iterator::Sequence;
 use markdown_parser::parse_markdown;
 use pathfinder_color::ColorU;
@@ -226,45 +225,6 @@ impl CLIAgent {
             CLIAgent::DeepSeek => Some(Icon::DeepSeekLogo),
             CLIAgent::Antigravity => Some(Icon::AntigravityLogo),
             CLIAgent::Unknown => None,
-        }
-    }
-
-    /// Returns the skill providers whose skills this CLI agent can natively interpret.
-    /// When the CLI agent rich input is open, only skills from these providers are shown
-    /// in the slash menu. Returns an empty slice for agents with no known skills support.
-    pub fn supported_skill_providers(&self) -> &'static [SkillProvider] {
-        match self {
-            CLIAgent::Claude => &[SkillProvider::Claude],
-            CLIAgent::Codex => &[
-                SkillProvider::Agents,
-                SkillProvider::Claude,
-                SkillProvider::Codex,
-            ],
-            CLIAgent::OpenCode => &[
-                SkillProvider::OpenCode,
-                SkillProvider::Agents,
-                SkillProvider::Claude,
-            ],
-            CLIAgent::Gemini => &[SkillProvider::Agents, SkillProvider::Gemini],
-            CLIAgent::Amp => &[SkillProvider::Agents],
-            CLIAgent::Copilot => &[SkillProvider::Agents, SkillProvider::Copilot],
-            CLIAgent::Droid => &[SkillProvider::Droid, SkillProvider::Agents],
-            CLIAgent::Pi => &[SkillProvider::Agents],
-            CLIAgent::Auggie => &[SkillProvider::Agents],
-            CLIAgent::CursorCli => &[SkillProvider::Agents],
-            CLIAgent::Goose => &[SkillProvider::Agents],
-            CLIAgent::DeepSeek => &[SkillProvider::Agents],
-            CLIAgent::Antigravity => &[SkillProvider::Agents],
-            CLIAgent::Unknown => &[],
-        }
-    }
-
-    /// Returns the prefix character used for skill invocations by this CLI agent.
-    /// Most agents use `/` (e.g. `/skill-name`), but Codex uses `$` (e.g. `$skill-name`).
-    pub fn skill_command_prefix(&self) -> &'static str {
-        match self {
-            CLIAgent::Codex => "$",
-            _ => "/",
         }
     }
 
