@@ -66,7 +66,7 @@ use warp_core::report_error;
 use warpui::util::save_as_file;
 
 use crate::terminal::shared_session::protocol::{
-    AICommandMetadata, OrderedTerminalEventType, ParticipantId,
+    OrderedTerminalEventType, ParticipantId,
 };
 use async_channel::Sender;
 use base64::Engine;

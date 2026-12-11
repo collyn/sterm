@@ -12,7 +12,6 @@
 //!   已被 mailbox/toast_stack 取代)。
 //! - 去掉了 `should_trigger_notification` legacy 判断(只走 mailbox 路径)。
 
-use std::collections::HashMap;
 
 use warp_core::features::FeatureFlag;
 use warp_core::send_telemetry_from_ctx;

@@ -1,12 +1,10 @@
 use chrono::Utc;
 use settings::manager::SettingsManager;
-use warpui::{App, SingletonEntity};
+use warpui::App;
 
-use super::*;
 use crate::auth::AuthStateProvider;
 use crate::cloud_object::{Owner, StoredObjectMetadata, StoredObjectPermissions};
 use crate::notebooks::manager::NotebookManager;
-use crate::notebooks::{NotebookObject, NotebookObjectModel};
 use crate::server::ids::SyncId::{self};
 use crate::settings::AISettings;
 use crate::workflows::workflow::Workflow;
@@ -18,8 +16,6 @@ use crate::{
         Revision,
     },
     network::NetworkStatus,
-    notebooks::NotebookId,
-    search::data_source::Query,
     system::SystemStats,
     workflows::WorkflowId,
     workspaces::{user_profiles::UserProfiles, user_workspaces::UserWorkspaces},

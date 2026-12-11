@@ -11,7 +11,6 @@ use warpui::{
 };
 
 use crate::{terminal::{input::inline_menu::InlineMenuPositioner, model::index::Point as IndexPoint}};
-use crate::{terminal::model::blocks::RichContentItem};
 
 use super::{
     block_list_element::{

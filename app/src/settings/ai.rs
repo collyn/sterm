@@ -10,7 +10,6 @@ use indexmap::IndexMap;
 
 use crate::report_if_error;
 use crate::terminal::CLIAgent;
-use crate::workspaces::user_workspaces::UserWorkspaces;
 use cfg_if::cfg_if;
 use chrono::{DateTime, Utc};
 use lazy_static::lazy_static;

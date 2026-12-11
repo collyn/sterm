@@ -1,11 +1,10 @@
 use std::sync::mpsc;
 
-use warp_core::ui::appearance::Appearance;
 use warpui::{
-    platform::WindowStyle, AddSingletonModel, App, EntityId, ModelHandle, ViewContext, ViewHandle,
+    platform::WindowStyle, App, EntityId, ModelHandle, ViewContext, ViewHandle,
 };
 
-use crate::{auth::{AuthManager, AuthStateProvider}, cloud_object::update_manager::UpdateManager, cloud_object::{model::{actions::ObjectActions, persistence::ObjectStoreModel, view::ObjectStoreViewModel}, Owner}, network::NetworkStatus, notebooks::{editor::keys::NotebookKeybindings, notebook::NotebookView}, pane_group::NotebookPane, persistence::ModelEvent, search::files::model::FileSearchModel, settings::PrivacySettings, settings_view::keybindings::KeybindingChangedNotifier, terminal::keys::TerminalKeybindings, test_util::settings::initialize_settings_for_tests, workspace::ActiveSession, workspaces::{user_profiles::UserProfiles, user_workspaces::UserWorkspaces}, GlobalResourceHandles, GlobalResourceHandlesProvider};
+use crate::{notebooks::notebook::NotebookView, pane_group::NotebookPane, persistence::ModelEvent};
 
 use super::NotebookManager;
 

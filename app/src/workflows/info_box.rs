@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use warp_core::{features::FeatureFlag, settings::Setting};
+use warp_core::settings::Setting;
 use warpui::{
     elements::{
         self, Align, Border, Clipped, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
@@ -38,8 +38,7 @@ use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use super::{
     command_parser::{compute_workflow_display_data, WorkflowArgumentIndex, WorkflowDisplayData},
     workflow::Argument,
-    workflow_view::env_var_selector::{EnvVarSelector, EnvVarSelectorEvent},
-    AIWorkflowOrigin, WorkflowObject,
+    workflow_view::env_var_selector::{EnvVarSelector, EnvVarSelectorEvent}, WorkflowObject,
 };
 
 const INFO_BOX_PADDING: f32 = 20.;

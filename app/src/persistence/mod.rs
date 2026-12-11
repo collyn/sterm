@@ -18,17 +18,12 @@ pub use persistence::schema;
 pub mod testing;
 
 use instant::Instant;
-use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use ai::project_context::model::ProjectRulePath;
 use chrono::{DateTime, Local, Utc};
-use uuid::Uuid;
 use warp_core::command::ExitCode;
-use warp_multi_agent_api as api;
 use warpui::{AppContext, Entity, SingletonEntity};
 
 use crate::app_state::AppState;
@@ -49,12 +44,13 @@ use crate::workflows::WorkflowObject;
 use crate::workspaces::user_profiles::UserProfileWithUID;
 use crate::workspaces::workspace::{Workspace as WorkspaceMetadata, WorkspaceUid};
 
-use self::model::{AgentConversation, AgentConversationData, Project};
+use self::model::Project;
 
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
 pub use sqlite::database_file_path;
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
 pub use sqlite::establish_ro_connection;
+
 
 /// Initializes the persistence "subsystem".
 ///

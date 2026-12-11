@@ -9,20 +9,15 @@ mod suggestions_mode_menu;
 pub mod suggestions_mode_model;
 mod terminal_message_bar;
 
-use crate::context_chips::spacing;
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::prompt::editor_modal::OpenSource as PromptEditorOpenSource;
 
 use crate::server::telemetry::PaletteSource;
-use crate::settings::PrivacySettings;
 use crate::suggestions::ignored_suggestions_model::{
     IgnoredSuggestionsModel, IgnoredSuggestionsModelEvent, SuggestionType,
 };
 #[cfg(not(target_family = "wasm"))]
 use crate::terminal::cli_agent_sessions::plugin_manager::PluginModalKind;
-use crate::terminal::cli_agent_sessions::{
-    CLIAgentInputState, CLIAgentSessionsModel, CLIAgentSessionsModelEvent,
-};
 use crate::terminal::input::buffer_model::InputBufferModel;
 use crate::terminal::autosuggestion::{
     get_reverse_chronological_potential_autosuggestions, is_command_valid,
@@ -34,11 +29,7 @@ use crate::terminal::input::suggestions_mode_model::{
 };
 use crate::terminal::input::terminal_message_bar::TerminalInputMessageBar;
 use crate::terminal::model::session::active_session::ActiveSession;
-use crate::terminal::package_installers::command_at_cursor_has_common_package_installer_prefix;
-use crate::terminal::prompt_render_helper::should_render_ps1_prompt;
-use crate::terminal::view::CodeDiffAction;
 use crate::terminal::CLIAgent;
-use crate::util::bindings::keybinding_name_to_normalized_string;
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor;
 use crate::util::truncation::truncate_from_end;
@@ -48,43 +39,35 @@ use crate::ASSETS;
 #[cfg(feature = "local_fs")]
 use crate::code::editor_management::CodeSource;
 
-use crate::ai::block_context::BlockContext;
 use crate::{
     appearance::{Appearance, AppearanceEvent},
     channel::{Channel, ChannelState},
     cloud_object::{
         model::{
-            actions::ObjectActionType, persistence::ObjectStoreModel, view::ObjectStoreViewModel,
+            persistence::ObjectStoreModel, view::ObjectStoreViewModel,
         },
-        update_manager::UpdateManager,
         Space, StoredObject,
     },
-    cmd_or_ctrl_shift,
-    code_review::diff_state::DiffMode,
     completer::SessionContext,
     context_chips::{
         display::{PromptDisplay, PromptDisplayEvent},
-        display_chip::DisplayChipConfig,
         prompt_type::PromptType,
     },
     debounce::debounce,
     editor::{
         default_cursor_colors, position_id_for_cached_point, position_id_for_cursor,
-        position_id_for_first_cursor, AttachedImage as AttachedImageRawData,
+        position_id_for_first_cursor,
         AutosuggestionLocation, AutosuggestionType, BaselinePositionComputationMethod,
-        CommandXRayAnchor, CrdtOperation, CursorColors, DisplayPoint, EditOrigin, EditorAction,
-        EditorDecoratorElements, EditorOptions, EditorSnapshot, EditorView, Event as EditorEvent,
-        ImageContextOptions, InteractionState, PathTransformerFn, PlainTextEditorViewAction,
+        CommandXRayAnchor, CrdtOperation, DisplayPoint, EditOrigin, EditorAction,
+        EditorDecoratorElements, EditorOptions, EditorSnapshot, EditorView, Event as EditorEvent, InteractionState, PathTransformerFn, PlainTextEditorViewAction,
         Point as BufferPoint, PropagateAndNoOpEscapeKey, PropagateAndNoOpNavigationKeys,
         PropagateHorizontalNavigationKeys, ReplicaId, TextColors, TextRun,
-        MAX_IMAGES_PER_CONVERSATION,
     },
     features::FeatureFlag,
     input_suggestions::{
         Event as InputSuggestionsEvent, HistoryInputSuggestion, InputSuggestions,
         TabCompletionsPreselectOption,
     },
-    network::NetworkStatus,
     pane_group::PaneGroupAction,
     prefix::longest_common_prefix,
     report_if_error,
@@ -98,22 +81,19 @@ use crate::{
     server::{
         ids::SyncId,
         telemetry::{
-            AICommandSearchEntrypoint, AgentModeAutoDetectionFalsePositivePayload,
-            AgentModeAutoDetectionSettingOrigin, CommandXRayTrigger, EnvVarTelemetryMetadata,
+            CommandXRayTrigger, EnvVarTelemetryMetadata,
             TelemetryEvent, TelemetrySpace, WorkflowTelemetryMetadata,
         },
     },
     session_management::SessionNavigationPromptElements,
     settings::{
-        AISettings, AISettingsChangedEvent, AliasExpansionSettings, AppEditorSettings,
+        AliasExpansionSettings, AppEditorSettings,
         AppEditorSettingsChangedEvent, InputModeSettings, InputSettings, InputSettingsChangedEvent,
         MAX_TIMES_TO_SHOW_AUTOSUGGESTION_HINT,
     },
     settings_view::{flags, SettingsSection},
-    ui_components::{blended_colors, icons::Icon},
     user_config::WarpConfig,
     util::bindings::{self, CustomAction},
-    util::image::MAX_IMAGE_COUNT_FOR_QUERY,
     view_components::{DismissibleToast, ToastFlavor},
     voltron::{
         Voltron, VoltronEvent, VoltronFeatureView, VoltronFeatureViewHandle,
@@ -135,17 +115,12 @@ use crate::{
         WorkflowSelectionSource, WorkflowSource, WorkflowType,
     },
     workspace::{
-        sync_inputs::SyncedInputState, CommandSearchOptions, ForkFromExchange,
-        ForkedConversationDestination, InitContent, RestoreConversationLayout, ToastStack,
+        sync_inputs::SyncedInputState, CommandSearchOptions, InitContent, ToastStack,
         WorkspaceAction,
     },
-    AgentModeEntrypoint,
 };
 
 use crate::terminal::shared_session::protocol::ParticipantId;
-use base64::Engine as _;
-#[cfg(feature = "local_fs")]
-use diesel::SqliteConnection;
 use futures::FutureExt as _;
 use itertools::Itertools;
 use lazy_static::lazy_static;
@@ -165,7 +140,6 @@ use std::{
 use string_offset::CharOffset;
 use vec1::Vec1;
 use vim::vim::{VimHandler, VimMode};
-use warp_completer::util::parse_current_commands_and_tokens;
 
 use warp_completer::{
     completer::{
@@ -176,21 +150,17 @@ use warp_completer::{
     parsers::{simple::command_at_cursor_position, LiteCommand},
     signatures::CommandRegistry,
 };
-use warp_core::ui::theme::{color::internal_colors, AnsiColorIdentifier};
 use warp_core::user_preferences::GetUserPreferences as _;
 use warp_editor::editor::NavigationKey;
 use warp_util::path::ShellFamily;
 use warpui::{
     accessibility::{AccessibilityContent, ActionAccessibilityContent, WarpA11yRole},
-    clipboard::{ClipboardContent, ImageData},
-    clipboard_utils::CLIPBOARD_IMAGE_MIME_TYPES,
+    clipboard::ClipboardContent,
     color::ColorU,
     elements::{
-        resizable_state_handle, Align, AnchorPair, ChildAnchor, Clipped, ConstrainedBox, Container,
-        CornerRadius, CrossAxisAlignment, DispatchEventResult, DropTargetData, Element,
-        EventHandler, Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
-        OffsetType, ParentAnchor, ParentElement, PositionedElementOffsetBounds, PositioningAxis,
-        Radius, ResizableStateHandle, SavePosition, SelectionHandle, Text, Wrap, XAxisAnchor,
+        resizable_state_handle, AnchorPair, ChildAnchor, Clipped, ConstrainedBox, Container, DispatchEventResult, DropTargetData, Element,
+        EventHandler, MouseStateHandle,
+        OffsetType, ParentAnchor, ResizableStateHandle, SavePosition, SelectionHandle,
         YAxisAnchor,
     },
     end_trace,
@@ -200,10 +170,6 @@ use warpui::{
     r#async::SpawnedFutureHandle,
     start_trace,
     text_layout::TextStyle,
-    ui_components::{
-        chip::Chip,
-        components::{Coords, UiComponent, UiComponentStyles},
-    },
     units::IntoPixels,
     AppContext, Entity, EntityId, FocusContext, ModelAsRef, ModelHandle, SingletonEntity,
     TypedActionView, View, ViewContext, ViewHandle, WeakViewHandle,
@@ -222,7 +188,7 @@ use super::{
     ligature_settings::LigatureSettings,
     model::{
         block::{BlockId, BlockMetadata, BlocklistEnvVarMetadata},
-        session::{Session, SessionId, SessionType, Sessions},
+        session::{Session, SessionId, Sessions},
     },
     prompt,
     prompt_render_helper::{
@@ -249,10 +215,7 @@ use super::{
 use async_channel::Sender;
 use futures::stream::AbortHandle;
 use parking_lot::FairMutex;
-#[cfg(feature = "local_fs")]
-use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use string_offset::ByteOffset;
 

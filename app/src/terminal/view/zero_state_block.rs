@@ -13,10 +13,10 @@ use warpui::{
         checkbox::Checkbox,
         components::{UiComponent, UiComponentStyles},
     },
-    AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
+    AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext,
 };
 
-use crate::{appearance::Appearance, settings::{AISettings, AISettingsChangedEvent, InputModeSettings}, terminal::{self, event::BlockType, input::message_bar::{common::render_standard_message, Message, MessageItem}, model_events::{ModelEvent, ModelEventDispatcher}, settings::{TerminalSettings, TerminalSettingsChangedEvent}, view::TerminalAction}, ui_components::blended_colors, util::bindings::keybinding_name_to_keystroke, workspace::tab_settings::TabSettings, workspace::tab_settings::TabSettingsChangedEvent, workspace::view::TOGGLE_RIGHT_PANEL_BINDING_NAME, WorkspaceAction};
+use crate::{appearance::Appearance, settings::{AISettings, InputModeSettings}, terminal::{self, input::message_bar::{common::render_standard_message, Message, MessageItem}, settings::TerminalSettings, view::TerminalAction}, ui_components::blended_colors, util::bindings::keybinding_name_to_keystroke, workspace::tab_settings::TabSettings, workspace::view::TOGGLE_RIGHT_PANEL_BINDING_NAME, WorkspaceAction};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TerminalViewZeroStateAction {

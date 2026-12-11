@@ -49,7 +49,7 @@ use crate::terminal::input::message_bar::Message;
 use crate::terminal::input::suggestions_mode_model::{
     InputSuggestionsModeEvent, InputSuggestionsModeModel,
 };
-use crate::terminal::{self, input};
+use crate::terminal::{self};
 
 /// Events emitted by InlineMenuView.
 #[derive(Debug, Clone)]

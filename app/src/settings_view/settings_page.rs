@@ -22,13 +22,11 @@ use warpui::{
     elements::{
         new_scrollable::{ClippedAxisConfiguration, DualAxisConfig, SingleAxisConfig},
         Align, Border, ChildView, ClippedScrollStateHandle, ConstrainedBox, Container,
-        CornerRadius, CrossAxisAlignment, Element, Empty, Expanded, Flex, Hoverable,
-        MainAxisAlignment, MainAxisSize, MouseStateHandle, NewScrollable, ParentElement, Radius,
+        CornerRadius, CrossAxisAlignment, Element, Empty, Expanded, Flex, Hoverable, MainAxisSize, MouseStateHandle, NewScrollable, ParentElement, Radius,
         SavePosition, ScrollTarget, ScrollToPositionMode, Shrinkable, SizeConstraintCondition,
         SizeConstraintSwitch, Text,
     },
     fonts::{Properties, Weight},
-    platform::Cursor,
     ui_components::{
         button::{Button, ButtonVariant},
         components::{Coords, UiComponent, UiComponentStyles},

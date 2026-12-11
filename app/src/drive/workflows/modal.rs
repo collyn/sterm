@@ -21,14 +21,13 @@ use warpui::{
     platform::Cursor,
     presenter::ChildView,
     ui_components::{
-        button::{ButtonVariant, TextAndIcon, TextAndIconAlignment},
+        button::ButtonVariant,
         components::{Coords, UiComponent, UiComponentStyles},
     },
     AppContext, Element, Entity, SingletonEntity, TypedActionView, UpdateView, View, ViewContext,
     ViewHandle,
 };
 
-use crate::auth::UserUid;
 use crate::{
     appearance::Appearance,
     cloud_object::{
@@ -48,7 +47,7 @@ use crate::{
     },
     menu::{Event, Menu, MenuItem, MenuItemFields},
     network::NetworkStatus,
-    server::ids::{ClientId, ServerId, SyncId},
+    server::ids::{ClientId, SyncId},
     themes::theme::AnsiColorIdentifier,
     ui_components::{
         blended_colors,
@@ -1539,7 +1538,7 @@ impl WorkflowModal {
         .finish()
     }
 
-    fn render_footer(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
+    fn render_footer(&self, appearance: &Appearance, _app: &AppContext) -> Box<dyn Element> {
         let default_button_styles = UiComponentStyles {
             font_size: Some(BUTTON_FONT_SIZE),
             font_family_id: Some(appearance.ui_font_family()),
@@ -1558,7 +1557,7 @@ impl WorkflowModal {
             ..Default::default()
         };
 
-        let hovered_and_clicked_styles = UiComponentStyles {
+        let _hovered_and_clicked_styles = UiComponentStyles {
             background: Some(appearance.theme().surface_3().into()),
             ..default_button_styles
         };

@@ -33,15 +33,13 @@ use std::ops::{AddAssign, Range, RangeInclusive};
 use std::sync::Arc;
 use std::time::Duration;
 use sum_tree::{Dimension, Item, SeekBias, SumTree};
-use warp_core::features::FeatureFlag;
 use warpui::color::ColorU;
 use warpui::r#async::executor::Background;
 use warpui::record_trace_event;
 
 use std::collections::{HashMap, HashSet};
 use warpui::{
-    units::{IntoLines, IntoPixels, Lines},
-    AppContext, EntityId, ViewHandle,
+    units::{IntoLines, IntoPixels, Lines}, EntityId,
 };
 
 use super::block::{BlockId, BlockSize, BlockState};

@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 
 use crate::terminal::model::block::{
     has_block_failed, Block, BlockState, PromptInfo,

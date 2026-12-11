@@ -1,31 +1,22 @@
-use std::sync::Arc;
 
-use pathfinder_color::ColorU;
 use warp_core::ui::icons::Icon;
-use warp_core::ui::theme::{Fill, WarpTheme};
-use warpui::clipboard::ClipboardContent;
+use warp_core::ui::theme::WarpTheme;
 use warpui::elements::{
-    ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
+    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
     Element, EventHandler, Flex, MainAxisAlignment, MainAxisSize, ParentElement, Radius, Rect,
     Shrinkable,
 };
 use warpui::fonts::Weight;
 use warpui::ui_components::components::{UiComponent, UiComponentStyles};
-use warpui::{SingletonEntity, View, ViewContext, ViewHandle};
 
-use warp_core::ui::appearance::Appearance as CoreAppearance;
-use warp_core::ui::theme::color::internal_colors;
 
 use crate::appearance::Appearance;
 use crate::notifications::item::NotificationSourceAgent;
-use crate::notifications::{NotificationCategory, NotificationItem};
-use crate::send_telemetry_from_ctx;
+use crate::notifications::NotificationItem;
 use crate::ui_components::icon_with_status::{
     render_icon_with_status, IconWithStatusSizing, IconWithStatusVariant,
 };
 use crate::util::time_format::format_elapsed_since;
-use crate::view_components::action_button::ActionButtonTheme;
-use crate::workspace::WorkspaceAction;
 
 const COLLAPSED_MAX_CHARS: usize = 100;
 const EXPANDED_MAX_CHARS: usize = 500;

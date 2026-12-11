@@ -5,7 +5,6 @@ use std::{collections::HashMap, ops::Range};
 
 use settings::Setting as _;
 use string_offset::{ByteOffset, CharOffset};
-use warp_core::features::FeatureFlag;
 use warpui::{AppContext, SingletonEntity, ViewContext};
 
 use crate::{
@@ -112,7 +111,7 @@ impl Input {
             return;
         }
 
-        let mut mode = mode;
+        let mode = mode;
 
         match self.completion_session_context_or_empty_context(ctx) {
             CompletionSessionContext::Session(completion_context) => {
@@ -142,7 +141,7 @@ impl Input {
                             completion_context,
                         )
                     },
-                    move |input, (parsed_tokens, completion_context), ctx| {
+                    move |input, (parsed_tokens, _completion_context), ctx| {
                         input.last_parsed_tokens = Some(parsed_tokens);
 
                         if mode.command_decoration {

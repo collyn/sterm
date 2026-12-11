@@ -1,6 +1,5 @@
 use crate::{
     appearance::Appearance,
-    context_chips::spacing,
     features::FeatureFlag,
     settings::{AppEditorSettings, InputModeSettings},
     terminal::{

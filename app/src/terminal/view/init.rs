@@ -1,10 +1,8 @@
-use super::{ContextMenuAction, TerminalAction};
+use super::TerminalAction;
 
 use crate::server::telemetry::ToggleBlockFilterSource;
 
-use crate::settings_view::flags;
 use crate::terminal::ssh::error::{SshErrorBlockAction, SSH_ERROR_BLOCK_VISIBLE_KEY};
-use crate::util::bindings;
 use crate::util::bindings::{cmd_or_ctrl_shift, is_binding_pty_compliant};
 use crate::{
     channel::{Channel, ChannelState},
@@ -13,12 +11,10 @@ use crate::{
         escape_sequences::{self, EscCodes},
         selection::SelectionDirection,
     },
-    terminal::shared_session::SharedSessionStatus,
     terminal::TerminalView,
     util::bindings::CustomAction,
 };
-use warpui::keymap::ContextPredicate;
-use warpui::keymap::{BindingDescription, PerPlatformKeystroke};
+use warpui::keymap::PerPlatformKeystroke;
 use warpui::platform::OperatingSystem;
 use warpui::{
     keymap::{EditableBinding, FixedBinding},

@@ -1,11 +1,11 @@
 use super::{
     team::{MembershipRole, Team},
     workspace::{
-        AdminEnablementSetting, CustomerType, EnterpriseSecretRegex, HostEnablementSetting,
+        AdminEnablementSetting, CustomerType, EnterpriseSecretRegex,
         UgcCollectionEnablementSetting, Workspace, WorkspaceUid,
     },
 };
-use crate::{auth::{UserUid, TEST_USER_UID}, channel::ChannelState, cloud_object::{model::persistence::ObjectStoreModel, ObjectType, Owner, Space, StoredObjectEventEntrypoint}, server::ids::ServerId, settings::{AISettings, PrivacySettings}};
+use crate::{auth::{UserUid, TEST_USER_UID}, channel::ChannelState, cloud_object::{model::persistence::ObjectStoreModel, ObjectType, Owner, Space, StoredObjectEventEntrypoint}, server::ids::ServerId, settings::PrivacySettings};
 use regex::Regex;
 use warp_core::{
     features::FeatureFlag,

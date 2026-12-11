@@ -1,9 +1,8 @@
-use warp_core::ui::appearance::Appearance;
 use warpui::{
-    platform::WindowStyle, AddSingletonModel, App, SingletonEntity, TypedActionView, ViewHandle,
+    platform::WindowStyle, App, SingletonEntity, ViewHandle,
 };
 
-use crate::{auth::{AuthManager, AuthStateProvider}, cloud_object::{model::{actions::ObjectActions, persistence::ObjectStoreModel, view::ObjectStoreViewModel}, update_manager::UpdateManager, ObjectType, Owner, Space, StoredObjectSyncStatus}, drive::{items::WarpDriveItemId, ObjectTypeAndId}, menu::MenuItem, network::NetworkStatus, notebooks::{NotebookObject, NotebookObjectModel}, server::ids::{ClientId, SyncId}, settings_view::keybindings::KeybindingChangedNotifier, test_util::settings::initialize_settings_for_tests, workflows::{workflow::Workflow, WorkflowObject, WorkflowObjectModel}, workspaces::{user_profiles::UserProfiles, user_workspaces::UserWorkspaces}, Assets};
+use crate::{cloud_object::{model::persistence::ObjectStoreModel, Owner, StoredObjectSyncStatus}, drive::ObjectTypeAndId, menu::MenuItem, notebooks::{NotebookObject, NotebookObjectModel}, server::ids::{ClientId, SyncId}, workflows::{workflow::Workflow, WorkflowObject, WorkflowObjectModel}};
 
 use super::{DriveIndex, DriveIndexAction};
 

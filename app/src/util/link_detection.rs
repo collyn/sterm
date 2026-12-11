@@ -2,16 +2,10 @@ use std::collections::HashMap;
 use std::ops::Range;
 use string_offset::ByteOffset;
 use urlocator::{UrlLocation, UrlLocator};
-use warpui::elements::PartialClickableElement;
 
-use warpui::platform::Cursor;
 
-use crate::terminal::links::should_directly_open_link;
 use crate::terminal::model::grid::grid_handler::FILE_LINK_SEPARATORS;
 use crate::terminal::ShellLaunchData;
-use warpui::elements::MouseStateHandle;
-use warpui::text::char_slice;
-use warpui::Action;
 
 cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {

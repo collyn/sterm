@@ -17,7 +17,7 @@ pub mod toast_stack;
 pub mod view;
 
 pub(crate) use item::{
-    NotificationCategory, NotificationFilter, NotificationId, NotificationItem, NotificationItems,
+    NotificationFilter, NotificationId, NotificationItem, NotificationItems,
     NotificationSourceAgent,
 };
 pub use toast_stack::AgentNotificationToastStack;

@@ -13,11 +13,10 @@ use warpui::{AddSingletonModel, App, SingletonEntity, WindowId};
 
 use crate::{
     cloud_object::{
-        model::persistence::ObjectStoreModel, ObjectIdType, ObjectType, Space,
+        model::persistence::ObjectStoreModel, ObjectType, Space,
         StoredObjectMetadata, StoredObjectPermissions,
     },
     drive::ObjectTypeAndId,
-    notebooks::{NotebookId, NotebookObject, NotebookObjectModel},
     server::ids::SyncId,
     workflows::{workflow::Workflow, WorkflowId, WorkflowObject, WorkflowObjectModel},
     workspace::ToastStack,

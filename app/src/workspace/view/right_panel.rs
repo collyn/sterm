@@ -5,14 +5,10 @@ use crate::code_review::code_review_view::{
     render_file_navigation_button, CodeReviewView, CONTENT_LEFT_MARGIN, CONTENT_RIGHT_MARGIN,
 };
 use crate::code_review::code_review_view::CodeReviewViewEvent;
-use crate::code_review::telemetry_event::CodeReviewContextDestination;
 use crate::pane_group::pane::view::header::{components::HEADER_EDGE_PADDING, PANE_HEADER_HEIGHT};
 use crate::pane_group::WorkingDirectoriesEvent;
-use crate::pane_group::{Event as PaneGroupEvent, PaneGroup, WorkingDirectoriesModel};
-use crate::settings::{AISettings, AISettingsChangedEvent};
-use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+use crate::pane_group::{PaneGroup, WorkingDirectoriesModel};
 use crate::terminal::input::MenuPositioning;
-use crate::terminal::CLIAgent;
 use crate::ui_components::{buttons::icon_button_with_color, icons};
 use crate::util::bindings::{keybinding_name_to_display_string, CustomAction};
 #[cfg(feature = "local_fs")]
@@ -29,7 +25,6 @@ use crate::{
     terminal::resizable_data::{ModalType, ResizableData},
 };
 use crate::{code_review::diff_state::DiffStateModel, terminal::view::TerminalView};
-use dunce::canonicalize;
 use itertools::Itertools;
 use std::{
     path::{Path, PathBuf},
@@ -1060,7 +1055,7 @@ impl RightPanelView {
             ctx.notify();
         });
 
-        ctx.subscribe_to_view(&code_review_view, |me, code_review, event, ctx| {
+        ctx.subscribe_to_view(&code_review_view, |me, _code_review, event, ctx| {
             match event {
                 CodeReviewViewEvent::ReviewSubmitted => {
                     if me.is_maximized(ctx) {

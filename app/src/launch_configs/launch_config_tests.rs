@@ -1,15 +1,14 @@
-use std::path::PathBuf;
 
 use crate::{
     app_state::{
         AppState, BranchSnapshot, LeafContents, LeafSnapshot, NotebookPaneSnapshot, PaneFlex,
-        PaneNodeSnapshot, SplitDirection, TabSnapshot, TerminalPaneSnapshot, WindowSnapshot,
+        PaneNodeSnapshot, SplitDirection, TabSnapshot, WindowSnapshot,
     },
     drive::ZapDriveObjectSettings,
     tab::SelectedTabColor,
 };
 
-use super::{LaunchConfig, PaneMode, PaneTemplateType};
+use super::LaunchConfig;
 
 fn single_tab_snapshot(root: PaneNodeSnapshot) -> AppState {
     AppState {

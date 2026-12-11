@@ -20,7 +20,6 @@ use crate::{
     TelemetryEvent,
 };
 
-use std::path::PathBuf;
 use warp_core::{features::FeatureFlag, report_if_error, settings::ToggleableSetting as _};
 use warpui::{
     elements::{ChildView, Element, Empty},

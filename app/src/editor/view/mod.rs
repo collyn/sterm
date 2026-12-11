@@ -19,11 +19,8 @@ pub use {
 use self::model::{LocalSelections, Selection, UpdateBufferOption};
 use super::soft_wrap::{ClampDirection, DisplayPointAndClampDirection};
 use super::Point;
-use base64::{engine::general_purpose, Engine as _};
 use element::CommandXRayMouseStateHandle;
-use figma_utils::is_figma_png;
 use itertools::{Either, Itertools};
-use mime_guess::from_path;
 use model::{
     Anchor, AnchorBias, Bias, DisplayMap, DrawableSelection, LocalPendingSelection, LocalSelection,
     MarkedTextState, MovementResult, SelectionMode, SubwordBoundaries, ToBufferOffset,
@@ -34,32 +31,22 @@ use pathfinder_color::ColorU;
 use settings::Setting as _;
 use snapshot::{EditorHeightShrinkDelay, ViewSnapshot};
 use vec1::{vec1, Vec1};
-use warp_core::{safe_error, send_telemetry_from_ctx};
 use warp_util::{path::ShellFamily, user_input::UserInput};
-use warpui::platform::keyboard::KeyCode;
-use warpui::ui_components::button::ButtonTooltipPosition;
-use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use warpui::{elements, ViewHandle};
 
 use crate::appearance::Appearance;
 use crate::channel::{Channel, ChannelState};
 use crate::editor::accept_autosuggestion_keybinding_view::AcceptAutosuggestionKeybinding;
 use crate::editor::autosuggestion_ignore_view::{AutosuggestionIgnore, AutosuggestionIgnoreEvent};
-use crate::server::telemetry::TelemetryEvent;
 use crate::settings_view::flags;
-use crate::suggestions::ignored_suggestions_model::{IgnoredSuggestionsModel, SuggestionType};
-use crate::ui_components::buttons::icon_button;
-use crate::ui_components::icons;
-use crate::view_components::DismissibleToast;
 use crate::vim_registers::{RegisterContent, VimRegisters};
-use crate::workspace::ToastStack;
-use crate::{settings::AISettings};
 
 use crate::editor::RangeExt;
 use crate::features::FeatureFlag;
 use crate::settings::{AppEditorSettings, CursorBlink};
 use crate::settings::{
-    AppEditorSettingsChangedEvent, CursorDisplayType, InputSettings, SelectionSettings,
+    AppEditorSettingsChangedEvent, CursorDisplayType, SelectionSettings,
 };
 use crate::terminal::grid_size_util::grid_cell_dimensions;
 use crate::terminal::model::block::BlockId;
@@ -68,12 +55,10 @@ use crate::ui_components::avatar::{Avatar, AvatarContent};
 use crate::util::bindings::{cmd_or_ctrl_shift, keybinding_name_to_keystroke, CustomAction};
 use crate::util::clipboard::clipboard_content_with_escaped_paths;
 use crate::util::color::{ContrastingColor, MinimumAllowedContrast};
-use crate::util::image::{resize_image, MAX_IMAGE_COUNT_FOR_QUERY, MAX_IMAGE_SIZE_BYTES};
+use crate::util::image::MAX_IMAGE_COUNT_FOR_QUERY;
 use crate::util::merge_ranges;
-use crate::{workspace::Workspace};
 use anyhow::Result;
 use core::f32;
-use std::path::Path;
 use vim::vim::{
     BracketChar, CharacterMotion, Direction, FindCharMotion, FirstNonWhitespaceMotion,
     InsertPosition, LineMotion, ModeTransition, MotionType, TextObjectInclusion, TextObjectType,
@@ -90,7 +75,6 @@ use num_traits::SaturatingSub;
 use parking_lot::Mutex;
 use pathfinder_geometry::vector::Vector2F;
 
-use async_fs;
 use std::collections::HashMap;
 use std::{borrow::Cow, rc::Rc};
 use std::{
@@ -106,14 +90,13 @@ use warp_editor::editor::NavigationKey;
 use warpui::actions::StandardAction;
 use warpui::clipboard::ClipboardContent;
 use warpui::elements::{
-    ChildView, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable, MainAxisSize,
-    ParentElement, Shrinkable, DEFAULT_UI_LINE_HEIGHT_RATIO,
+    CornerRadius, Hoverable, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
 use warpui::elements::{MouseStateHandle, Radius};
 use warpui::fonts::{FamilyId, Properties, Weight};
 use warpui::keymap::{Keystroke, PerPlatformKeystroke};
-use warpui::platform::{Cursor, FilePickerConfiguration, OperatingSystem};
-use warpui::r#async::{SpawnedFutureHandle, Timer};
+use warpui::platform::{Cursor, OperatingSystem};
+use warpui::r#async::Timer;
 use warpui::text::word_boundaries::WordBoundariesPolicy;
 use warpui::text::TextBuffer;
 use warpui::text_layout::TextStyle;
@@ -133,7 +116,6 @@ const DEFAULT_TAB_SIZE: usize = 4;
 pub const ACCEPT_AUTOSUGGESTION_KEYBINDING_NAME: &str = "editor_view:insert_autosuggestion";
 pub const MAX_IMAGES_PER_CONVERSATION: usize = 200;
 
-use warpui::clipboard_utils::CLIPBOARD_IMAGE_MIME_TYPES;
 
 #[derive(Clone, Copy)]
 pub enum AutosuggestionLocation {
@@ -4029,10 +4011,10 @@ impl EditorView {
         }
 
         let mut cleared_buffer_len = 0;
-        if (!self.vim_mode_enabled(ctx)
+        if !self.vim_mode_enabled(ctx)
             || self
                 .vim_mode(ctx)
-                .is_some_and(|vim_mode| matches![vim_mode, VimMode::Normal | VimMode::Insert]))
+                .is_some_and(|vim_mode| matches![vim_mode, VimMode::Normal | VimMode::Insert]) 
         {
             cleared_buffer_len = self.buffer_size(ctx).as_usize();
             self.clear_buffer(ctx);

@@ -14,7 +14,7 @@ use crate::util::openable_file_type::{
     is_file_openable_in_warp, is_markdown_file, is_runnable_shell_script, starts_with_shebang,
 };
 use crate::workspace::active_terminal_in_window;
-use crate::workspace::{Workspace, WorkspaceAction, WorkspaceRegistry};
+use crate::workspace::{Workspace, WorkspaceAction};
 use crate::{cloud_object::ObjectType, workspace::ToastStack};
 use crate::{drive::ZapDriveObjectArgs, view_components::DismissibleToast};
 
@@ -194,7 +194,7 @@ impl UriHost {
                     .flatten()
                     .last()
                     .map(|s| s.to_string());
-                let query_string: HashMap<_, _> = url.query_pairs().collect();
+                let _query_string: HashMap<_, _> = url.query_pairs().collect();
 
                 if let Some(settings_sub_page) = settings_sub_page {
                     match settings_sub_page.as_str() {

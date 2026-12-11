@@ -17,7 +17,7 @@ use crate::terminal::shared_session::{
     SharedSessionStatus,
 };
 use crate::terminal::view::{
-    ContextMenuAction, Event, InlineBannerItem, InlineBannerType, RichContentInsertionPosition,
+    ContextMenuAction, Event, InlineBannerItem, InlineBannerType,
     SharedSessionBanners, SizeUpdateBuilder, TerminalAction, TerminalView,
 };
 use crate::terminal::TerminalModel;

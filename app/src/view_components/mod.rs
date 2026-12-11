@@ -18,7 +18,6 @@ mod markdown_toggle_view;
 mod submittable_text_input;
 mod warning_box;
 
-pub use agent_toast::*;
 pub use alert::Alert;
 pub use compact_dropdown::{CompactDropdown, CompactDropdownEvent, CompactDropdownItem};
 pub use dismissible_toast::*;

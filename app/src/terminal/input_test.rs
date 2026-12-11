@@ -5,7 +5,7 @@ use crate::auth::AuthManager;
 use crate::auth::AuthStateProvider;
 use crate::changelog_model::ChangelogModel;
 use crate::cloud_object::{
-    model::persistence::ObjectStoreModel, GenericStringObjectFormat, JsonObjectType, ObjectType,
+    model::persistence::ObjectStoreModel,
     Owner,
 };
 use crate::pricing::PricingInfoModel;
@@ -20,12 +20,11 @@ use watcher::HomeDirectoryWatcher;
 
 use crate::cloud_object::update_manager::UpdateManager;
 use crate::editor::{EditorAction, TextStyleOperation};
-use crate::input_suggestions::{HistoryOrder, Item};
+use crate::input_suggestions::Item;
 use crate::network::NetworkStatus;
-use crate::notebooks::{NotebookObject, NotebookObjectModel};
 
 use crate::settings::import::model::ImportedConfigModel;
-use crate::settings::{AliasExpansionSettings, AppEditorSettings, InputBoxType, PrivacySettings};
+use crate::settings::{AliasExpansionSettings, AppEditorSettings, PrivacySettings};
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
 #[cfg(windows)]
 use crate::system::SystemInfo;
@@ -70,7 +69,7 @@ use warp_completer::meta::Span;
 use unindent::Unindent;
 
 use warpui::platform::WindowStyle;
-use warpui::{App, ReadModel, UpdateView, WindowId};
+use warpui::{App, UpdateView, WindowId};
 
 
 use warp_util::user_input::UserInput;

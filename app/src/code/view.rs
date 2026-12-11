@@ -49,7 +49,7 @@ use warpui::{
     fonts::{Properties, Weight},
     id,
     keymap::EditableBinding,
-    ui_components::{button::ButtonVariant, components::UiComponent},
+    ui_components::components::UiComponent,
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
@@ -73,7 +73,7 @@ use super::{
     buffer_location::BufferLocation,
     diff_viewer::DiffViewer,
     editor::view::{CodeEditorEvent, CodeEditorView},
-    editor_management::{CodeManager, CodeSource},
+    editor_management::CodeSource,
     local_code_editor::{LocalCodeEditorEvent, LocalCodeEditorView},
 };
 
@@ -2129,7 +2129,7 @@ impl View for CodeView {
         "CodeView"
     }
 
-    fn render(&self, app: &AppContext) -> Box<dyn Element> {
+    fn render(&self, _app: &AppContext) -> Box<dyn Element> {
         let tab = self.tab_at(self.active_tab_index);
         let body = if let Some(tab) = tab {
             ChildView::new(&tab.editor_view).finish()

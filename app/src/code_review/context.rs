@@ -1,12 +1,9 @@
-use crate::code_review::diff_state::{DiffLineType, FileDiff};
-use std::collections::HashMap;
-use warp_editor::render::model::LineCount;
 
 cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {
         use std::path::Path;
         use crate::code_review::{diff_state::DiffMode, DiffSetScope};
-        use warpui::{AppContext, ModelHandle};
+        
     }
 }
 

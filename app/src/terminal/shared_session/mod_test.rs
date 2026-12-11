@@ -1,6 +1,5 @@
 use super::{decode_scrollback, SharedSessionScrollbackType};
 
-use crate::assert_lines_approx_eq;
 use crate::terminal::color::List;
 use crate::terminal::model::test_utils::block_size;
 use crate::uri::web_intent_parser::maybe_rewrite_web_url_to_intent;
@@ -14,7 +13,6 @@ use serde_json::Value;
 use std::sync::Arc;
 use url::Url;
 use warpui::r#async::executor::Background;
-use warpui::units::Lines;
 
 pub const MAX_BYTES_SHAREABLE: usize = 5000;
 

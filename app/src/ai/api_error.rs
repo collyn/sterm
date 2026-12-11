@@ -1,7 +1,5 @@
 use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
-use warp_core::errors::{AnyhowErrorExt, ErrorExt};
-use warp_core::register_error;
 
 const WARP_ERROR_CODE_HEADER: &str = "X-Zap-Error-Code";
 const WARP_ERROR_CODE_OUT_OF_CREDITS: &str = "OUT_OF_CREDITS";

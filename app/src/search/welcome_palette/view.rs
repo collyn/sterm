@@ -45,7 +45,6 @@ use crate::search::search_bar::{
 use crate::search::QueryFilter;
 use crate::send_telemetry_from_ctx;
 use crate::server::{ids::SyncId, telemetry::TelemetryEvent};
-use crate::settings::AISettings;
 use crate::terminal::History;
 use crate::themes::theme::WarpTheme;
 use crate::ui_components::icons::Icon;
@@ -237,7 +236,7 @@ impl WelcomePalette {
         });
         let warp_drive_data_source = ctx.add_model(warp_drive::DataSource::new);
 
-        let mixer = ctx.add_model(|ctx| {
+        let mixer = ctx.add_model(|_ctx| {
             let mut mixer = CommandPaletteMixer::new();
             mixer.add_sync_source(actions_data_source.clone(), HashSet::new());
             mixer.add_sync_source(project_data_source.clone(), HashSet::new());

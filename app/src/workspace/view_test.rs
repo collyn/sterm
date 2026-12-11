@@ -1,4 +1,3 @@
-use crate::terminal::model::block::SerializedBlockListItem;
 use super::*;
 use crate::auth::UserUid;
 use crate::cloud_object::model::persistence::ObjectStoreModel;

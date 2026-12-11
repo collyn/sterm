@@ -9,13 +9,9 @@ use std::{
 
 use crate::{code::editor::comment_editor::DEFAULT_COMMENT_MAX_WIDTH, code_review::diff_state::InvalidationSource, coding_panel_enablement_state::CodingPanelEnablementState};
 
-#[cfg(feature = "local_fs")]
-use crate::code_review::context::{create_attachment_reference_and_key};
-use crate::{code::editor::view::CodeEditorRenderOptions, code::editor::{CommentEditor, CommentEditorEvent, EditorCommentsModel, EditorReviewComment}, code_review::{comments::ReviewCommentBatch, DiffSetScope}};
-use crate::{code::{editor::{view::{CodeEditorEvent, CodeEditorView}, GutterHoverTarget}, editor_management::CodeEditorStatus, local_code_editor::{render_unsaved_circle_with_tooltip, LocalCodeEditorEvent, LocalCodeEditorView}, view::PendingSaveIntent}, code_review::{comments::AttachedReviewCommentTarget, diff_state::{DiffHunk, DiffLineType, DiffMode, DiffState, DiffStateModel, DiffStateModelEvent, DiffStats, FileDiff, FileDiffAndContent, FileStatusInfo, GitDiffWithBaseContent, GitFileStatus, InvalidationBehavior}, editor_state::CodeReviewEditorState, hidden_lines::calculate_hidden_lines, telemetry_event::{AddToContextOrigin, CodeReviewContextDestination, CodeReviewTelemetryEvent, PaneStateChange}}};
+use crate::{code::editor::view::CodeEditorRenderOptions, code::editor::{CommentEditor, CommentEditorEvent, EditorCommentsModel, EditorReviewComment}, code_review::comments::ReviewCommentBatch};
+use crate::{code::{editor::{view::{CodeEditorEvent, CodeEditorView}, GutterHoverTarget}, editor_management::CodeEditorStatus, local_code_editor::{render_unsaved_circle_with_tooltip, LocalCodeEditorEvent, LocalCodeEditorView}, view::PendingSaveIntent}, code_review::{comments::AttachedReviewCommentTarget, diff_state::{DiffHunk, DiffLineType, DiffMode, DiffState, DiffStateModel, DiffStateModelEvent, DiffStats, FileDiff, FileDiffAndContent, FileStatusInfo, GitDiffWithBaseContent, GitFileStatus, InvalidationBehavior}, editor_state::CodeReviewEditorState, hidden_lines::calculate_hidden_lines, telemetry_event::{CodeReviewTelemetryEvent, PaneStateChange}}};
 
-#[cfg(feature = "local_fs")]
-use crate::code_review::telemetry_event::DiffSetContextScope;
 
 use crate::{
     code::editor::line::EditorLineLocation,
@@ -32,24 +28,18 @@ use crate::{
     },
     quit_warning::UnsavedStateSummary,
     terminal::input::MenuPositioning,
-    terminal::view::{CliAgentRouting, TerminalAction, TerminalView},
+    terminal::view::{TerminalAction, TerminalView},
     util::bindings::{custom_tag_to_keystroke, CustomAction},
-    view_components::{
-        action_button::{
+    view_components::action_button::{
             ActionButton, ActionButtonTheme, AdjoinedSide, ButtonSize, DangerPrimaryTheme,
             KeystrokeSource, NakedTheme, PaneHeaderTheme, SecondaryTheme,
         },
-        DismissibleToast,
-    },
     workspace::{ToastStack, Workspace, WorkspaceAction},
 };
 
 use crate::code_review::find_model::CodeReviewFindModel;
 #[cfg(feature = "local_fs")]
 use crate::server::telemetry::CodePanelsFileOpenEntrypoint;
-use crate::terminal::cli_agent::{
-    build_selection_line_range_prompt, build_selection_substring_prompt,
-};
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::EditorSettings;
 #[cfg(feature = "local_fs")]
@@ -111,7 +101,6 @@ use warpui::{
 };
 
 use crate::code::footer::CodeFooterView;
-use crate::settings::AISettings;
 use crate::ui_components::{
     blended_colors::{neutral_2, neutral_3},
     buttons::icon_button_with_color,
@@ -4074,7 +4063,7 @@ impl CodeReviewView {
     fn render_no_changes_state(
         &self,
         appearance: &Appearance,
-        app: &AppContext,
+        _app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = appearance.theme();
 
@@ -4083,7 +4072,7 @@ impl CodeReviewView {
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_main_axis_size(MainAxisSize::Max);
 
-        let mut zero_state_column = Flex::column()
+        let zero_state_column = Flex::column()
             .with_main_axis_alignment(MainAxisAlignment::Center)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_child(

@@ -11,7 +11,6 @@ use crate::code_review::CodeReviewTelemetryEvent;
 use crate::menu::{Event, Menu, MenuItem, MenuItemFields};
 use crate::notebooks::editor::view::{EditorViewEvent, RichTextEditorView};
 use crate::send_telemetry_from_ctx;
-use crate::settings::AISettings;
 use crate::view_components::action_button::{
     ActionButton, ActionButtonTheme, ButtonSize, NakedTheme, SecondaryTheme,
 };
@@ -48,8 +47,8 @@ use warpui::{
     },
     platform::Cursor,
     ui_components::{
-        button::{ButtonTooltipPosition, ButtonVariant},
-        components::{UiComponent, UiComponentStyles},
+        button::ButtonVariant,
+        components::UiComponent,
     },
     units::Pixels,
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
@@ -809,7 +808,7 @@ impl CommentListView {
         .finish()
     }
 
-    fn render_header_right(&self, appearance: &Appearance, ctx: &AppContext) -> Box<dyn Element> {
+    fn render_header_right(&self, appearance: &Appearance, _ctx: &AppContext) -> Box<dyn Element> {
         let mut right_section = Flex::row()
             .with_main_axis_alignment(MainAxisAlignment::End)
             .with_cross_axis_alignment(CrossAxisAlignment::Center);

@@ -1,13 +1,12 @@
 use crate::pane_group::focus_state::PaneFocusHandle;
-use crate::TelemetryEvent;
-use crate::{appearance::Appearance, editor::{EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions, TextColors, TextOptions}, menu::{self, Menu, MenuItem, MenuItemFields}, pane_group::{pane::view, BackingView, Direction, PaneConfiguration, PaneEvent, SplitPaneState}, settings::{AISettings, BlockVisibilitySettings, SettingsFileError}, terminal::{model::blockgrid::BlockGrid, SizeInfo}, ui_components::icons, util::bindings::{keybinding_name_to_display_string, BindingGroup, CustomAction}, view_components::ToastFlavor, workspace::WorkspaceAction, GlobalResourceHandlesProvider};
+use crate::{appearance::Appearance, editor::{EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions, TextColors, TextOptions}, menu::{self, Menu, MenuItem, MenuItemFields}, pane_group::{pane::view, BackingView, Direction, PaneConfiguration, PaneEvent, SplitPaneState}, settings::{BlockVisibilitySettings, SettingsFileError}, terminal::{model::blockgrid::BlockGrid, SizeInfo}, ui_components::icons, util::bindings::{keybinding_name_to_display_string, BindingGroup, CustomAction}, view_components::ToastFlavor, workspace::WorkspaceAction, GlobalResourceHandlesProvider};
 use about_page::AboutPageView;
 use appearance_page::{AppearancePageAction, AppearanceSettingsPageView};
 use code_page::CodeSettingsPageAction;
 use features_page::{FeaturesPageView, FeaturesSettingsPageEvent};
 use itertools::Itertools as _;
 use keybindings::KeybindingsView;
-use nav::{SettingsNavItem, SettingsUmbrella};
+use nav::SettingsNavItem;
 use pathfinder_geometry::vector::Vector2F;
 use settings_file_footer::{render_footer, SettingsFooterKind, SettingsFooterMouseStates};
 use settings_page::{
@@ -15,9 +14,7 @@ use settings_page::{
     HEADER_PADDING,
 };
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::str::FromStr;
-use warp_core::send_telemetry_from_ctx;
 use warp_core::{
     channel::ChannelState, context_flag::ContextFlag, features::FeatureFlag,
     settings::ToggleableSetting as _, ui::theme::color::internal_colors,
@@ -1580,7 +1577,7 @@ impl SettingsView {
     fn get_modal_content_for_page(
         &self,
         page_handle: &SettingsPageViewHandle,
-        app: &AppContext,
+        _app: &AppContext,
     ) -> Option<Box<dyn Element>> {
         match page_handle {
             // Zap Wave 3-1:`OzCloudAPIKeys` modal arm 随 UI 一同物理删。

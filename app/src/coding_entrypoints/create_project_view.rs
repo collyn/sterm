@@ -1,6 +1,5 @@
 use crate::appearance::Appearance;
 use crate::coding_entrypoints::glowing_editor::{GlowingEditor, GlowingEditorEvent};
-use crate::settings::PrivacySettings;
 use crate::TelemetryEvent;
 use warp_core::{send_telemetry_from_ctx, ui::icons::Icon};
 use warpui::elements::{ChildView, Expanded, Fill, MainAxisAlignment, MainAxisSize};

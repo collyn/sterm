@@ -49,7 +49,7 @@ use warpui::{
     record_trace_event, start_trace, AfterLayoutContext, AppContext, Element, Event, EventContext,
     LayoutContext, PaintContext, SizeConstraint,
 };
-use warpui::{ClipBounds, EntityId, ModelHandle};
+use warpui::{EntityId, ModelHandle};
 
 
 pub struct AltScreenElement {
