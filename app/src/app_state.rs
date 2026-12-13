@@ -9,9 +9,7 @@ use warpui::AppContext;
 
 use crate::code::editor_management::CodeSource;
 use crate::terminal::model::block::SerializedBlockListItem;
-use crate::drive::ZapDriveObjectSettings;
 use crate::root_view::quake_mode_window_id;
-use crate::server::ids::SyncId;
 use crate::settings_view::SettingsSection;
 use crate::tab::SelectedTabColor;
 use crate::terminal::ShellLaunchData;
@@ -115,10 +113,8 @@ pub enum LeafContents {
     Terminal(TerminalPaneSnapshot),
     Notebook(NotebookPaneSnapshot),
     Code(CodePaneSnapShot),
-    EnvVarCollection(EnvVarCollectionPaneSnapshot),
     // Zap Wave 7-3:`EnvironmentManagement` LeafContents variant 随 Ambient Agent UI
     // 子系统物理删。
-    Workflow(WorkflowPaneSnapshot),
     Settings(SettingsPaneSnapshot),
     CodeReview(CodeReviewPaneSnapshot),
     /// An entrypoint pane type to launch other pane types from a search palette. The default view
@@ -150,8 +146,6 @@ impl LeafContents {
             }
             LeafContents::Terminal(_)
             | LeafContents::Notebook(_)
-            | LeafContents::EnvVarCollection(_)
-            | LeafContents::Workflow(_)
             | LeafContents::Settings(_)
             | LeafContents::CodeReview(_)
             | LeafContents::Welcome { .. } => true,
@@ -171,18 +165,6 @@ pub struct TerminalPaneSnapshot {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum NotebookPaneSnapshot {
-    NotebookObject {
-        /// The ID of the notebook that was open in this pane. There are 3 possibilities:
-        /// 1. The pane contains a newly-created notebook that has not been edited yet. It might not
-        ///    have an ID yet (client or server), so this will be `None`.
-        /// 2. The pane contains a notebook that hasn't been synced to the server yet, so this will
-        ///    contain a client ID that should exist in SQLite.
-        /// 3. The pane contains a notebook that's known to the server, so this will contain the
-        ///    server ID.
-        notebook_id: Option<SyncId>,
-        // Settings for the notebook pane when it's opened (such as a folder to focus upon opening)
-        settings: ZapDriveObjectSettings,
-    },
     LocalFileNotebook {
         /// The path to the local file that was open in this pane. This may be `None` if
         /// the pane contained an unreadable file.
@@ -202,24 +184,6 @@ pub enum CodePaneSnapShot {
         active_tab_index: usize,
         /// The full `CodeSource` for this pane, serialized as JSON in the DB.
         source: Option<CodeSource>,
-    },
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum WorkflowPaneSnapshot {
-    WorkflowObject {
-        workflow_id: Option<SyncId>,
-        // Settings for the workflow pane when it's opened (such as a folder to focus upon opening)
-        settings: ZapDriveObjectSettings,
-    },
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum EnvVarCollectionPaneSnapshot {
-    // EnvVarCollectionObject snapshots operate under the same heuristics
-    // as NotebookPaneSnapshot::NotebookObject
-    EnvVarCollectionObject {
-        env_var_collection_id: Option<SyncId>,
     },
 }
 
@@ -245,6 +209,7 @@ pub enum CodeReviewPaneSnapshot {
 pub enum LeftPanelDisplayedTab {
     FileTree,
     GlobalSearch,
+    /// Tab Drive đã bị gỡ; giữ biến thể để đọc được snapshot cũ, khi khôi phục chuyển về cây file.
     ZapDrive,
 }
 
@@ -253,7 +218,6 @@ impl From<ToolPanelView> for LeftPanelDisplayedTab {
         match view {
             ToolPanelView::ProjectExplorer => LeftPanelDisplayedTab::FileTree,
             ToolPanelView::GlobalSearch { .. } => LeftPanelDisplayedTab::GlobalSearch,
-            ToolPanelView::ZapDrive => LeftPanelDisplayedTab::ZapDrive,
         }
     }
 }

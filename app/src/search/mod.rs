@@ -4,15 +4,12 @@ pub mod binding_source;
 pub mod command_palette;
 pub mod command_search;
 pub mod data_source;
-mod env_var_collections;
 pub mod external_secrets;
 pub mod files;
 mod filter_chip_renderer;
 pub mod item;
 pub mod macros;
 pub mod mixer;
-pub mod notebook_embedding;
-mod notebooks;
 mod palette_styles;
 pub mod result_renderer;
 mod search_bar;
@@ -20,7 +17,6 @@ pub mod search_results_menu;
 pub mod searcher;
 pub mod slash_command_menu;
 pub mod welcome_palette;
-mod workflows;
 
 pub use item::SearchItem;
 pub use mixer::SyncDataSource;
@@ -28,4 +24,3 @@ pub use result_renderer::ItemHighlightState;
 
 pub use data_source::QueryFilter;
 use filter_chip_renderer::FilterChipRenderer;
-pub use workflows::fuzzy_match::FuzzyMatchWorkflowResult;

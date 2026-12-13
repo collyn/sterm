@@ -31,7 +31,7 @@ use crate::test_util::settings::initialize_settings_for_tests;
 use crate::workspace::ActiveSession;
 use crate::UserWorkspaces;
 use crate::{
-    cloud_object::model::persistence::ObjectStoreModel, search::files::model::FileSearchModel,
+    search::files::model::FileSearchModel,
     GlobalResourceHandles, GlobalResourceHandlesProvider,
 };
 
@@ -77,7 +77,6 @@ fn initialize_editor(
     app.add_singleton_model(FileSearchModel::new);
     app.add_singleton_model(NotebookKeybindings::new);
     app.add_singleton_model(TerminalKeybindings::new);
-    app.add_singleton_model(ObjectStoreModel::mock);
     app.add_singleton_model(|_| AuthStateProvider::new_for_test());
     app.add_singleton_model(|ctx| UserWorkspaces::mock(vec![], ctx));
 
@@ -548,16 +547,9 @@ fn test_run_command_from_text_selection() {
             let selected_command = editor
                 .model
                 .as_ref(ctx)
-                .selected_command_workflow(ctx)
+                .selected_command_text(ctx)
                 .unwrap();
-            assert_eq!(
-                selected_command
-                    .workflow
-                    .as_workflow()
-                    .command()
-                    .expect("Workflow is Command Workflow"),
-                "echo hi"
-            );
+            assert_eq!(selected_command, "echo hi");
 
             // If the text cursor was in one command block, but another is selected, cmd-enter
             // should run the selected command.
@@ -566,16 +558,9 @@ fn test_run_command_from_text_selection() {
             let selected_command = editor
                 .model
                 .as_ref(ctx)
-                .selected_command_workflow(ctx)
+                .selected_command_text(ctx)
                 .unwrap();
-            assert_eq!(
-                selected_command
-                    .workflow
-                    .as_workflow()
-                    .command()
-                    .expect("Workflow is Command Workflow"),
-                "echo hello"
-            );
+            assert_eq!(selected_command, "echo hello");
         });
     })
 }

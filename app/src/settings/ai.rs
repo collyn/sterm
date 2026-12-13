@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use crate::report_if_error;
 use warpui::{
-    AppContext, Entity, ModelContext, SingletonEntity, UpdateModel,
+    AppContext, ModelContext, SingletonEntity,
 };
 
 use settings::{
@@ -17,7 +17,7 @@ use settings::{
 use warp_core::execution_mode::AppExecutionMode;
 use warp_core::features::FeatureFlag;
 
-use serde::{de::Deserializer, Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
 

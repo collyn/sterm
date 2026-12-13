@@ -4,7 +4,6 @@ cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {
         pub mod agent;
         mod block_list;
-        mod cloud_objects;
         mod sqlite;
         pub mod commands;
     }
@@ -22,25 +21,18 @@ use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Local};
 use warp_core::command::ExitCode;
 use warpui::{AppContext, Entity, SingletonEntity};
 
 use crate::app_state::AppState;
 use crate::auth::PersistedCurrentUserInformation;
-use crate::cloud_object::model::actions::ObjectAction;
-use crate::cloud_object::model::generic_string_model::StoredStringObject;
 
-use crate::cloud_object::{ObjectIdType, StoredObject, StoredObjectMetadata};
-use crate::drive::folders::FolderObject;
-use crate::notebooks::NotebookObject;
 use crate::server::experiments::ServerExperiment;
-use crate::server::ids::SyncId;
 use crate::suggestions::ignored_suggestions_model::SuggestionType;
 use crate::terminal::history::PersistedCommand;
 use crate::terminal::model::block::SerializedBlock;
 use crate::terminal::model::session::SessionId;
-use crate::workflows::WorkflowObject;
 use crate::workspaces::user_profiles::UserProfileWithUID;
 use crate::workspaces::workspace::{Workspace as WorkspaceMetadata, WorkspaceUid};
 
@@ -182,14 +174,10 @@ pub struct PersistedData {
     /// Session restoration data
     pub app_state: AppState,
 
-    /// Shareable objects.
-    pub cloud_objects: Vec<Box<dyn StoredObject>>,
     pub workspaces: Vec<WorkspaceMetadata>,
     pub current_workspace_uid: Option<WorkspaceUid>,
     pub command_history: Vec<PersistedCommand>,
     pub user_profiles: Vec<UserProfileWithUID>,
-    pub time_of_next_force_object_refresh: Option<DateTime<Utc>>,
-    pub object_actions: Vec<ObjectAction>,
     pub experiments: Vec<ServerExperiment>,
     pub projects: Vec<Project>,
     pub ignored_suggestions: Vec<(String, SuggestionType)>,
@@ -213,8 +201,6 @@ pub struct StartedCommandMetadata {
     pub hostname: Option<String>,
     pub session_id: Option<SessionId>,
     pub git_branch: Option<String>,
-    pub cloud_workflow_id: Option<SyncId>,
-    pub workflow_command: Option<String>,
     pub is_agent_executed: bool,
 }
 
@@ -231,26 +217,6 @@ pub enum ModelEvent {
     SaveBlock(BlockCompleted),
     DeleteBlocks(Vec<u8>),
     Snapshot(AppState),
-    UpsertWorkflows(Vec<WorkflowObject>),
-    UpsertNotebooks(Vec<NotebookObject>),
-    UpsertFolders(Vec<FolderObject>),
-    IncrementRetryCount(String),
-    UpsertGenericStringObject {
-        object: Box<dyn StoredStringObject>,
-    },
-    UpsertGenericStringObjects(Vec<Box<dyn StoredStringObject>>),
-    UpsertNotebook {
-        notebook: NotebookObject,
-    },
-    UpsertWorkflow {
-        workflow: WorkflowObject,
-    },
-    UpsertFolder {
-        folder: FolderObject,
-    },
-    DeleteObjects {
-        ids: Vec<(SyncId, ObjectIdType)>,
-    },
     UpsertWorkspace {
         workspace: Box<WorkspaceMetadata>,
     },
@@ -259,10 +225,6 @@ pub enum ModelEvent {
     },
     SetCurrentWorkspace {
         workspace_uid: WorkspaceUid,
-    },
-    UpdateObjectMetadata {
-        id: String,
-        metadata: StoredObjectMetadata,
     },
     InsertCommand {
         metadata: StartedCommandMetadata,
@@ -274,9 +236,6 @@ pub enum ModelEvent {
         profiles: Vec<UserProfileWithUID>,
     },
     ClearUserProfiles,
-    RecordTimeOfNextRefresh {
-        timestamp: DateTime<Utc>,
-    },
     SaveExperiments {
         experiments: Vec<ServerExperiment>,
     },
@@ -286,12 +245,6 @@ pub enum ModelEvent {
     PauseAndRemoveDatabase,
     #[cfg(feature = "local_fs")]
     ReconstructAndResume,
-    InsertObjectAction {
-        object_action: ObjectAction,
-    },
-    SyncObjectActions {
-        actions_to_sync: Vec<ObjectAction>,
-    },
     /// Close the SQLite writer thread when the app is about to quit.
     Terminate,
 

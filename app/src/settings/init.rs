@@ -6,7 +6,6 @@ use warpui_extras::user_preferences;
 use crate::{
     appearance,
     banner::BannerState,
-    drive::settings::WarpDriveSettings,
     report_if_error,
     resource_center::TipsCompleted,
     search::command_search::settings::CommandSearchSettings,
@@ -24,7 +23,6 @@ use crate::{
     },
     undo_close::UndoCloseSettings,
     window_settings::WindowSettings,
-    workflows::aliases::WorkflowAliases,
     workspace::tab_settings::TabSettings,
 };
 
@@ -32,7 +30,7 @@ use warp_core::semantic_selection::SemanticSelection;
 
 use super::{
     app_icon::AppIconSettings, app_installation_detection::UserAppInstallDetectionSettings,
-    cloud_preferences::PreferencesSettings, initializer::SettingsInitializer,
+    initializer::SettingsInitializer,
     language::LanguageSettings, native_preference::NativePreferenceSettings,
     network::NetworkSettings, AISettings, AccessibilitySettings, AliasExpansionSettings,
     AppEditorSettings, AutoupdateSettings, BlockVisibilitySettings, CodeSettings, DebugSettings,
@@ -81,7 +79,6 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     NativePreferenceSettings::register(ctx);
     NetworkSettings::register(ctx);
     AutoupdateSettings::register(ctx);
-    PreferencesSettings::register(ctx);
     WarpDrivePrivacySettings::register(ctx);
     UserAppInstallDetectionSettings::register(ctx);
     AppIconSettings::register(ctx);
@@ -94,8 +91,6 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     SshSettings::register(ctx);
     VimBannerSettings::register(ctx);
     SharedSessionSettings::register(ctx);
-    WarpDriveSettings::register(ctx);
-    WorkflowAliases::register(ctx);
     EmacsBindingsSettings::register(ctx);
     SameLinePromptBlockSettings::register(ctx);
     SemanticSelection::register(ctx);

@@ -22,15 +22,15 @@ pub fn assert_secret_tooltip_open(open: bool) -> AssertionCallback {
 /// Assert that secrets are properly redacted for AI conversations in both modes
 pub fn assert_secrets_redacted_for_ai(
     test_text: String,
-    expected_phone_redaction: String,
-    expected_api_key_redaction: String,
-    original_phone: String,
-    original_api_key: String,
+    _expected_phone_redaction: String,
+    _expected_api_key_redaction: String,
+    _original_phone: String,
+    _original_api_key: String,
 ) -> AssertionCallback {
     Box::new(move |app, window_id| {
         let terminal_view = single_terminal_view(app, window_id);
         terminal_view.read(app, |_view, ctx| {
-            let secret_redaction_mode = get_secret_obfuscation_mode(ctx);
+            let _secret_redaction_mode = get_secret_obfuscation_mode(ctx);
 
             // Test that we properly detect secrets in the input
             let detected_secrets = find_secrets_in_text(&test_text);

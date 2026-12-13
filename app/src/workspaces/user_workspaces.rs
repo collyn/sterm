@@ -5,13 +5,10 @@ use super::{
         UgcCollectionEnablementSetting, Workspace, WorkspaceUid,
     },
 };
-use crate::{auth::{UserUid, TEST_USER_UID}, channel::ChannelState, cloud_object::{model::persistence::ObjectStoreModel, ObjectType, Owner, Space, StoredObjectEventEntrypoint}, server::ids::ServerId, settings::PrivacySettings};
+use crate::{auth::UserUid, channel::ChannelState, server::ids::ServerId, settings::PrivacySettings};
 use regex::Regex;
-use warp_core::{
-    features::FeatureFlag,
-    settings::{ChangeEventReason, Setting},
-};
-use warpui::{AppContext, Entity, ModelContext, SingletonEntity, Tracked};
+use warp_core::settings::{ChangeEventReason, Setting};
+use warpui::{Entity, ModelContext, SingletonEntity, Tracked};
 
 #[cfg(test)]
 use crate::workspaces::workspace::{
@@ -102,105 +99,6 @@ impl UserWorkspaces {
         workspace_uid: WorkspaceUid,
     ) -> Option<&mut Workspace> {
         self.workspaces.iter_mut().find(|w| w.uid == workspace_uid)
-    }
-
-    pub fn is_at_tier_limit_for_object_type(
-        team_uid: ServerId,
-        object_type: ObjectType,
-        ctx: &AppContext,
-    ) -> bool {
-        match object_type {
-            ObjectType::Notebook => {
-                !UserWorkspaces::has_capacity_for_shared_notebooks(team_uid, ctx, 1)
-            }
-            ObjectType::Workflow => {
-                !UserWorkspaces::has_capacity_for_shared_workflows(team_uid, ctx, 1)
-            }
-            ObjectType::Folder => false,
-            ObjectType::GenericStringObject(_) => false,
-        }
-    }
-
-    pub fn is_at_tier_limit_for_some_warp_drive_objects(
-        team_uid: ServerId,
-        ctx: &AppContext,
-    ) -> bool {
-        UserWorkspaces::is_at_tier_limit_for_object_type(team_uid, ObjectType::Notebook, ctx)
-            || UserWorkspaces::is_at_tier_limit_for_object_type(team_uid, ObjectType::Workflow, ctx)
-    }
-
-    // Checks if the team has capacity for another shared notebook for their current
-    // billing tier, given their current notebook count and delinquency status.
-    pub fn has_capacity_for_shared_notebooks(
-        team_uid: ServerId,
-        ctx: &AppContext,
-        new_shared_notebooks: usize,
-    ) -> bool {
-        let current_shared_notebooks = ObjectStoreModel::as_ref(ctx)
-            .active_notebooks_in_space(Space::Team { team_uid }, ctx)
-            .count();
-
-        let team = UserWorkspaces::as_ref(ctx).team_from_uid(team_uid);
-        if let Some(team) = team {
-            // If the team is past due or unpaid, then don't allow new notebooks.
-            if team.billing_metadata.is_delinquent_due_to_payment_issue() {
-                return false;
-            }
-
-            if let Some(policy) = team.billing_metadata.tier.shared_notebooks_policy {
-                // Allow new notebooks if policy is unlimited or if the number of notebooks
-                // is less than the limit.
-                policy.is_unlimited
-                    || current_shared_notebooks + new_shared_notebooks
-                        <= policy
-                            .limit
-                            .try_into()
-                            .expect("shared notebooks limit should be within max i64 range")
-            } else {
-                // If no policy is set, then allow it to go through by default (should still be enforced server-side)
-                true
-            }
-        } else {
-            // If the team is not found, then allow it to go through by default (should still be enforced server-side)
-            true
-        }
-    }
-
-    // Checks if the team has capacity for another shared workflow for their current
-    // billing tier, given their current workflow count and delinquency status.
-    pub fn has_capacity_for_shared_workflows(
-        team_uid: ServerId,
-        ctx: &AppContext,
-        new_shared_workflows: usize,
-    ) -> bool {
-        let current_shared_workflows = ObjectStoreModel::as_ref(ctx)
-            .active_workflows_in_space(Space::Team { team_uid }, ctx)
-            .count();
-
-        let team = UserWorkspaces::as_ref(ctx).team_from_uid(team_uid);
-        if let Some(team) = team {
-            // If the team is past due or unpaid, then don't allow new workflows.
-            if team.billing_metadata.is_delinquent_due_to_payment_issue() {
-                return false;
-            }
-
-            if let Some(policy) = team.billing_metadata.tier.shared_workflows_policy {
-                // Allow new workflows if policy is unlimited or if the number of workflows
-                // is less than the limit.
-                policy.is_unlimited
-                    || current_shared_workflows + new_shared_workflows
-                        <= policy
-                            .limit
-                            .try_into()
-                            .expect("shared workflows limit should be within max i64 range")
-            } else {
-                // If no policy is set, then allow it to go through by default (should still be enforced server-side)
-                true
-            }
-        } else {
-            // If the team is not found, then allow it to go through by default (should still be enforced server-side)
-            true
-        }
     }
 
     /// Return the uid of user's current team (if any) without refreshing.
@@ -325,66 +223,6 @@ impl UserWorkspaces {
         true
     }
 
-    // Zap:团队空间是云端协作入口,本地版不暴露任何 Team space。
-    pub fn team_spaces(&self) -> Vec<Space> {
-        vec![]
-    }
-
-    // Zap:Drive 只保留本地 Personal space。Team / Shared 都是云端协作面,
-    // 即使旧缓存里还有 workspace metadata,也不能重新进入 Drive 或 Workflow UI。
-    pub fn all_user_spaces(&self, ctx: &AppContext) -> Vec<Space> {
-        let _ = ctx;
-        vec![Space::Personal]
-    }
-
-    // Zap(本地化分支)个人空间 owner 固定绑到本地占位用户。
-    // 必须保持稳定,否则重启后旧对象 owner 字段对不上,Personal Space 列表里"看不见"旧数据。
-    fn effective_personal_user_uid() -> UserUid {
-        UserUid::new(TEST_USER_UID)
-    }
-
-    // Returns the [`Owner`] for the user's personal drive.
-    // Zap:Drive Personal 空间下的 Workflow / EnvVar / Folder / Notebook / Import
-    // 等 Create 动作统一归属本地占位用户(只本地 sqlite 持久化)。
-    pub fn personal_drive(&self, ctx: &AppContext) -> Option<Owner> {
-        let _ = ctx;
-        Some(Owner::User {
-            user_uid: Self::effective_personal_user_uid(),
-        })
-    }
-
-    // Maps a [`Space`] into an [`Owner`], based on the user's team memberships. If the space
-    // does not directly identify an owner (it's the space for shared objects), returns `None`.
-    pub fn space_to_owner(&self, space: Space, ctx: &AppContext) -> Option<Owner> {
-        match space {
-            Space::Team { .. } => None,
-            Space::Personal => self.personal_drive(ctx),
-            Space::Shared => None,
-        }
-    }
-
-    // Maps an [`Owner`] into a [`Space`], based on the user's team memberships.
-    // This is always possible, as unknown owners imply the shared space.
-    pub fn owner_to_space(&self, owner: Owner, ctx: &AppContext) -> Space {
-        let _ = ctx;
-        match owner {
-            Owner::User { user_uid } => {
-                if !FeatureFlag::SharedWithMe.is_enabled() {
-                    return Space::Personal;
-                }
-
-                // Zap:用 effective_personal_user_uid 比较,确保无 auth 下
-                // 本地 Owner(user_uid="zap")也归到 Personal 而非 Shared。
-                if user_uid == Self::effective_personal_user_uid() {
-                    Space::Personal
-                } else {
-                    Space::Shared
-                }
-            }
-            Owner::Team { .. } => Space::Shared,
-        }
-    }
-
     pub fn has_teams(&self) -> bool {
         false
     }
@@ -465,17 +303,6 @@ impl UserWorkspaces {
         self.workspaces.push(create_team_response.workspace.clone());
         self.set_current_workspace_uid(create_team_response.workspace.uid, ctx);
         self.notify_and_emit_teams_changed(ctx);
-    }
-
-    pub fn remove_user_from_team(
-        &mut self,
-        user_uid: UserUid,
-        team_uid: ServerId,
-        entrypoint: StoredObjectEventEntrypoint,
-        _ctx: &mut ModelContext<Self>,
-    ) {
-        // Zap(本地化):移除成员路径在本地无远端 team 写入目标 → no-op。
-        let _ = (user_uid, team_uid, entrypoint);
     }
 
     pub fn add_invite_link_domain_restrictions(

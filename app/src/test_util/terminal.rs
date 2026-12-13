@@ -19,7 +19,7 @@ use crate::pricing::PricingInfoModel;
 use crate::suggestions::ignored_suggestions_model::IgnoredSuggestionsModel;
 use crate::undo_close::UndoCloseStack;
 use crate::workspace::{OneTimeModalModel, WorkspaceRegistry};
-use crate::{cloud_object::model::persistence::ObjectStoreModel, cloud_object::update_manager::UpdateManager, context_chips::prompt::Prompt, experiments, network::NetworkStatus, search::files::model::FileSearchModel, settings::PrivacySettings, settings_view::keybindings::KeybindingChangedNotifier, system::SystemInfo, system::SystemStats, terminal::{alt_screen_reporting::AltScreenReporting, keys::TerminalKeybindings, resizable_data::ResizableData, History, TerminalView}, workflows::local_workflows::LocalWorkflows, workspace::{sync_inputs::SyncedInputState, ActiveSession}, workspaces::user_workspaces::UserWorkspaces};
+use crate::{context_chips::prompt::Prompt, experiments, network::NetworkStatus, search::files::model::FileSearchModel, settings::PrivacySettings, settings_view::keybindings::KeybindingChangedNotifier, system::SystemInfo, system::SystemStats, terminal::{alt_screen_reporting::AltScreenReporting, keys::TerminalKeybindings, resizable_data::ResizableData, History, TerminalView}, workspace::{sync_inputs::SyncedInputState, ActiveSession}, workspaces::user_workspaces::UserWorkspaces};
 use repo_metadata::watcher::DirectoryWatcher;
 
 /// Initializes all of the necessary models to use a terminal view.
@@ -30,14 +30,11 @@ pub fn initialize_app_for_terminal_view(app: &mut App) {
     app.add_singleton_model(|_| NetworkStatus::new());
     app.add_singleton_model(|_| SystemStats::new());
     app.add_singleton_model(|_| Prompt::mock());
-    app.add_singleton_model(ObjectStoreModel::mock);
     app.add_singleton_model(UserWorkspaces::default_mock);
-    app.add_singleton_model(UpdateManager::mock);
     app.add_singleton_model(|_| Appearance::mock());
     app.add_singleton_model(PrivacySettings::mock);
     app.add_singleton_model(|_ctx| SyncedInputState::mock());
     app.add_singleton_model(|_| ResizableData::default());
-    app.add_singleton_model(LocalWorkflows::new);
     app.add_singleton_model(|_| History::default());
     app.add_singleton_model(|_| CLIAgentSessionsModel::new());
     app.add_singleton_model(UndoCloseStack::new);

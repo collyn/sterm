@@ -12,7 +12,6 @@ use crate::features::FeatureFlag;
 use crate::search::data_source::{Query, QueryFilter};
 use crate::search::mixer::{SearchMixer, SearchMixerEvent};
 use crate::settings_view::SettingsSection;
-use crate::terminal::history::LinkedWorkflowData;
 use crate::terminal::input::buffer_model::InputBufferModel;
 use crate::terminal::input::inline_history::data_source::{
     AcceptHistoryItem, InlineHistoryMenuDataSource,
@@ -31,14 +30,8 @@ use crate::workspace::WorkspaceAction;
 
 #[derive(Debug, Clone)]
 pub enum InlineHistoryMenuEvent {
-    AcceptCommand {
-        command: String,
-        linked_workflow_data: Option<LinkedWorkflowData>,
-    },
-    SelectCommand {
-        command: String,
-        linked_workflow_data: Option<LinkedWorkflowData>,
-    },
+    AcceptCommand { command: String },
+    SelectCommand { command: String },
     NoResults,
     /// Emitted when the inline menu should be closed and additionally restore the
     /// original input buffer contents.
@@ -241,24 +234,16 @@ impl InlineHistoryMenuView {
 
         ctx.subscribe_to_view(&menu_view, |me, _, event, ctx| match event {
             InlineMenuEvent::AcceptedItem { item, .. } => match item {
-                AcceptHistoryItem::Command {
-                    command,
-                    linked_workflow_data,
-                } => {
+                AcceptHistoryItem::Command { command } => {
                     ctx.emit(InlineHistoryMenuEvent::AcceptCommand {
                         command: command.clone(),
-                        linked_workflow_data: linked_workflow_data.clone(),
                     });
                 }
             },
             InlineMenuEvent::SelectedItem { item } => match item {
-                AcceptHistoryItem::Command {
-                    command,
-                    linked_workflow_data,
-                } => {
+                AcceptHistoryItem::Command { command } => {
                     ctx.emit(InlineHistoryMenuEvent::SelectCommand {
                         command: command.clone(),
-                        linked_workflow_data: linked_workflow_data.clone(),
                     });
                 }
             },

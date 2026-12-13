@@ -5,10 +5,9 @@ use pathfinder_color::ColorU;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use super::{about_page::AboutPageView, appearance_page::AppearanceSettingsPageView, code_page::CodeSettingsPageView, features_page::FeaturesPageView, keybindings::KeybindingsView, network_page::NetworkPageView, warp_drive_page::WarpDriveSettingsPageView, warpify_page::WarpifyPageView, SettingsSection};
+use super::{about_page::AboutPageView, appearance_page::AppearanceSettingsPageView, code_page::CodeSettingsPageView, features_page::FeaturesPageView, keybindings::KeybindingsView, network_page::NetworkPageView, warpify_page::WarpifyPageView, SettingsSection};
 use crate::{
     appearance::Appearance,
-    settings::PreferencesSettings,
     themes::theme::Fill,
     ui_components::icons::Icon,
     view_components::{Dropdown, SubmittableTextInput},
@@ -91,7 +90,6 @@ pub enum SettingsPageViewHandle {
     // `ReferralsPageView` 与对应 ServerApi client trait 物理删。
     // Zap Wave 7-3:`CloudEnvironments` variant 随 ambient-agent UI 子系统物理删。
     Warpify(ViewHandle<WarpifyPageView>),
-    ZapDrive(ViewHandle<WarpDriveSettingsPageView>),
     /// 全局 HTTP 代理设置页。
     Network(ViewHandle<NetworkPageView>),
 }
@@ -109,7 +107,6 @@ impl SettingsPageViewHandle {
             // Zap Wave 6-8:`SharedBlocks` / `Referrals` arm 随 variant 物理删。
             // Zap Wave 7-3:`CloudEnvironments` arm 随 ambient-agent UI 一同物理删。
             Warpify(view_handle) => ChildView::new(view_handle).finish(),
-            ZapDrive(view_handle) => ChildView::new(view_handle).finish(),
             Network(view_handle) => ChildView::new(view_handle).finish(),
         }
     }
@@ -413,30 +410,15 @@ impl LocalOnlyIconState {
     /// Returns a `LocalOnlyIconState` enum variant:
     /// - `LocalOnlyIconState::Visible` with a `MouseStateHandle` if the setting is never synced to cloud.
     /// - `LocalOnlyIconState::Hidden` if the setting is synced to cloud.
+    #[allow(unused_variables)]
     pub fn for_setting(
         storage_key: &str,
         sync_to_cloud: SyncToCloud,
         mouse_states: &mut HashMap<String, MouseStateHandle>,
         app: &AppContext,
     ) -> Self {
-        if !*PreferencesSettings::as_ref(app).settings_sync_enabled {
-            // Only show the local-only icon if settings sync is enabled.
-            return Self::Hidden;
-        }
-
-        match sync_to_cloud {
-            SyncToCloud::Never => {
-                let mouse_state = mouse_states
-                    .entry(storage_key.to_string())
-                    .or_default()
-                    .clone();
-                Self::Visible {
-                    mouse_state,
-                    custom_tooltip: None,
-                }
-            }
-            _ => Self::Hidden,
-        }
+        // Đồng bộ cloud đã bị gỡ nên biểu tượng "chỉ cục bộ" không bao giờ hiện.
+        Self::Hidden
     }
 }
 

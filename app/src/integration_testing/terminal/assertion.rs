@@ -806,3 +806,15 @@ pub fn assert_input_is_focused() -> AssertionCallback {
         })
     })
 }
+
+pub fn assert_open_in_warp_banner_open(tab_index: usize, pane_index: usize) -> AssertionCallback {
+    Box::new(move |app, window_id| {
+        let terminal = terminal_view(app, window_id, tab_index, pane_index);
+        terminal.read(app, |view, _ctx| {
+            async_assert!(
+                view.is_open_in_warp_banner_open(),
+                "Expected the 'Open in Zap' banner to be open"
+            )
+        })
+    })
+}

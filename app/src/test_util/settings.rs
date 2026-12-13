@@ -14,8 +14,7 @@ pub fn initialize_settings_for_tests_with_mode(
     is_sandboxed: bool,
 ) {
     use crate::{
-        drive::settings::WarpDriveSettings,
-        search::command_search::settings::CommandSearchSettings,
+            search::command_search::settings::CommandSearchSettings,
         settings::{
             app_icon::AppIconSettings, app_installation_detection::UserAppInstallDetectionSettings,
             init_and_register_user_preferences, language::LanguageSettings,
@@ -23,7 +22,7 @@ pub fn initialize_settings_for_tests_with_mode(
             AliasExpansionSettings, AppEditorSettings, AutoupdateSettings, BlockVisibilitySettings,
             CodeSettings, DebugSettings, EmacsBindingsSettings, FontSettings, GPUSettings,
             InputModeSettings, InputSettings, NativePreferenceSettings, PaneSettings,
-            PreferencesSettings, SameLinePromptBlockSettings, ScrollSettings, SelectionSettings,
+            SameLinePromptBlockSettings, ScrollSettings, SelectionSettings,
             SshSettings, ThemeSettings, VimBannerSettings, WarpDrivePrivacySettings,
         },
         terminal::{
@@ -52,7 +51,6 @@ pub fn initialize_settings_for_tests_with_mode(
     AppEditorSettings::register(app);
     BlockVisibilitySettings::register(app);
     BlockListSettings::register(app);
-    PreferencesSettings::register(app);
     CommandSearchSettings::register(app);
     DebugSettings::register(app);
     AppIconSettings::register(app);
@@ -98,7 +96,6 @@ pub fn initialize_settings_for_tests_with_mode(
     ThemeSettings::register(app);
     UndoCloseSettings::register(app);
     VimBannerSettings::register(app);
-    WarpDriveSettings::register(app);
     WindowSettings::register(app);
     SharedSessionSettings::register(app);
     CodeSettings::register(app);

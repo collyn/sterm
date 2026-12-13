@@ -1,4 +1,5 @@
 //! Module for test-only convenience methods on `TerminalView`.
+#[cfg(test)]
 use crate::terminal::model::block::SerializedBlockListItem;
 use warpui::ModelHandle;
 

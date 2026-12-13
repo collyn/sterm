@@ -6,15 +6,17 @@ use warpui::{AppContext, ModelHandle, SingletonEntity, View, ViewContext, ViewHa
 use crate::code::editor_management::CodeSource;
 use crate::{
     app_state::{LeafContents, NotebookPaneSnapshot},
-    notebooks::file::{FileNotebookEvent, FileNotebookView},
+    notebooks::{
+        file::{FileNotebookEvent, FileNotebookView},
+        link::{LinkEvent, NotebookLinks},
+    },
     terminal::model::session::Session,
-    workflows::WorkflowSelectionSource,
     workspace::ActiveSession,
 };
 
 use super::{
-    notebook_pane::subscribe_to_link_model, view::PaneView, DetachType, PaneConfiguration,
-    PaneContent, PaneGroup, PaneId, ShareableLink, ShareableLinkError,
+    super::Direction, view::PaneView, DetachType, PaneConfiguration, PaneContent, PaneGroup,
+    PaneId, ShareableLink, ShareableLinkError,
 };
 
 pub struct FilePane {
@@ -98,13 +100,8 @@ impl PaneContent for FilePane {
         ctx.subscribe_to_view(
             &self.file_view(ctx),
             move |pane_group, _, event, ctx| match event {
-                FileNotebookEvent::RunWorkflow { workflow, source } => {
-                    ctx.emit(crate::pane_group::Event::RunWorkflow {
-                        workflow: workflow.clone(),
-                        workflow_source: *source,
-                        workflow_selection_source: WorkflowSelectionSource::Notebook,
-                        argument_override: None,
-                    });
+                FileNotebookEvent::RunCommand(command) => {
+                    ctx.emit(crate::pane_group::Event::RunCommand(command.clone()));
                 }
                 FileNotebookEvent::TitleUpdated => {
                     ctx.emit(crate::pane_group::Event::PaneTitleUpdated)
@@ -176,4 +173,43 @@ impl PaneContent for FilePane {
     fn is_pane_being_dragged(&self, ctx: &AppContext) -> bool {
         self.view.as_ref(ctx).is_being_dragged()
     }
+}
+
+/// Forwards link events from a notebook's link model to the pane group.
+fn subscribe_to_link_model(
+    pane_id: PaneId,
+    handle: &ModelHandle<NotebookLinks>,
+    ctx: &mut ViewContext<PaneGroup>,
+) {
+    ctx.subscribe_to_model(handle, move |pane_group, _, event, ctx| match event {
+        LinkEvent::OpenFileNotebook { path, session } => {
+            // Opening local files is delegated to the parent workspace.
+            ctx.emit(crate::pane_group::Event::OpenFileInWarp {
+                path: path.clone(),
+                session: session.clone(),
+            })
+        }
+        LinkEvent::StartLocalSession { path } => {
+            pane_group.add_session_in_directory(
+                Direction::Right,
+                Some(pane_id),
+                None, /* chosen_shell */
+                Some(path.clone()),
+                ctx,
+            );
+        }
+        #[cfg(feature = "local_fs")]
+        LinkEvent::OpenFileWithTarget {
+            path,
+            target,
+            line_col,
+        } => {
+            ctx.emit(crate::pane_group::Event::OpenFileWithTarget {
+                path: path.clone(),
+                target: target.clone(),
+                line_col: *line_col,
+            });
+        }
+        LinkEvent::RefreshLinks => (),
+    });
 }

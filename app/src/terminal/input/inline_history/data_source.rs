@@ -11,7 +11,7 @@ use crate::search::data_source::{Query, QueryFilter, QueryResult};
 use crate::search::mixer::DataSourceRunErrorWrapper;
 use crate::search::SyncDataSource;
 use crate::terminal::history::UpArrowHistoryConfig;
-use crate::terminal::history::{History, LinkedWorkflowData};
+use crate::terminal::history::History;
 use crate::terminal::input::inline_history::search_item::InlineHistoryItem;
 use crate::terminal::input::inline_menu::{
     InlineMenuAction, InlineMenuClickBehavior, InlineMenuType,
@@ -25,7 +25,6 @@ use warpui::{AppContext, Entity, EntityId, ModelHandle, SingletonEntity};
 pub enum AcceptHistoryItem {
     Command {
         command: String,
-        linked_workflow_data: Option<LinkedWorkflowData>,
     },
 }
 
@@ -67,7 +66,6 @@ struct MenuEntry {
     order: HistoryOrder,
     sort_timestamp: DateTime<Local>,
     command: String,
-    linked_workflow_data: Option<LinkedWorkflowData>,
     display_timestamp: DateTime<Local>,
     prefix_match_len: usize,
 }
@@ -119,7 +117,6 @@ impl SyncDataSource for InlineHistoryMenuDataSource {
                         order: suggestion.history_order(session_id, &all_live_session_ids),
                         sort_timestamp: entry.start_ts.unwrap_or_default(),
                         command: command.to_string(),
-                        linked_workflow_data: entry.linked_workflow_data(),
                         display_timestamp: entry.start_ts.unwrap_or_else(Local::now),
                         prefix_match_len,
                     })
@@ -134,7 +131,6 @@ impl SyncDataSource for InlineHistoryMenuDataSource {
             let score = OrderedFloat(results.len() as f64);
             let search_item = InlineHistoryItem::command(
                 entry.command,
-                entry.linked_workflow_data,
                 entry.display_timestamp,
             )
             .with_prefix_match_len(entry.prefix_match_len);

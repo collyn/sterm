@@ -4,7 +4,6 @@ use crate::{
         AppState, BranchSnapshot, LeafContents, LeafSnapshot, NotebookPaneSnapshot, PaneFlex,
         PaneNodeSnapshot, SplitDirection, TabSnapshot, WindowSnapshot,
     },
-    drive::ZapDriveObjectSettings,
     tab::SelectedTabColor,
 };
 
@@ -74,10 +73,7 @@ fn test_config_from_snapshot_filters_tabs() {
             PaneNodeSnapshot::Leaf(LeafSnapshot {
                 is_focused: true,
                 custom_vertical_tabs_title: None,
-                contents: LeafContents::Notebook(NotebookPaneSnapshot::NotebookObject {
-                    notebook_id: None,
-                    settings: ZapDriveObjectSettings::default(),
-                }),
+                contents: LeafContents::Notebook(NotebookPaneSnapshot::LocalFileNotebook { path: None }),
             }),
         )],
     }));

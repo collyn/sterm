@@ -18,11 +18,10 @@ mod markdown_toggle_view;
 mod submittable_text_input;
 mod warning_box;
 
-pub use alert::Alert;
 pub use compact_dropdown::{CompactDropdown, CompactDropdownEvent, CompactDropdownItem};
 pub use dismissible_toast::*;
 pub use dropdown::{Dropdown, DropdownItem};
 pub use feature_popup::*;
-pub use filterable_dropdown::{FilterableDropdown, FilterableDropdownOrientation};
+pub use filterable_dropdown::FilterableDropdown;
 pub use markdown_toggle_view::{MarkdownToggleEvent, MarkdownToggleView};
 pub use submittable_text_input::*;

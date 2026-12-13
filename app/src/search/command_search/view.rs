@@ -22,12 +22,10 @@ use warpui::{
     ViewContext, ViewHandle, WeakViewHandle,
 };
 
-use crate::{appearance::Appearance, auth::{AuthState, AuthStateProvider}, completer::SessionContext, drive::settings::WarpDriveSettings, search::{command_search::searcher::{CommandSearchItemAction, CommandSearchMixer}, result_renderer::{QueryResultRenderer, QueryResultRendererStyles}, search_bar::{SearchBar, SearchBarEvent, SearchBarState, SearchResultOrdering}, QueryFilter}, send_telemetry_from_ctx, server::telemetry::TelemetryEvent, settings::AISettings, terminal::{input::MenuPositioning, model::session::SessionId, resizable_data::{ModalType, ResizableData, DEFAULT_UNIVERSAL_SEARCH_WIDTH}, History, HistoryEvent}};
+use crate::{appearance::Appearance, auth::{AuthState, AuthStateProvider}, completer::SessionContext, search::{command_search::searcher::{CommandSearchItemAction, CommandSearchMixer}, result_renderer::{QueryResultRenderer, QueryResultRendererStyles}, search_bar::{SearchBar, SearchBarEvent, SearchBarState, SearchResultOrdering}, QueryFilter}, send_telemetry_from_ctx, server::telemetry::TelemetryEvent, terminal::{input::MenuPositioning, model::session::SessionId, resizable_data::{ModalType, ResizableData, DEFAULT_UNIVERSAL_SEARCH_WIDTH}, History, HistoryEvent}};
 
 use super::{
     history::history_data_source_for_session,
-    notebooks::notebooks_data_source,
-    workflows::{stored_workflows_data_source, WorkflowsDataSource},
     zero_state::{CommandSearchZeroStateEvent, CommandSearchZeroStateView},
 };
 
@@ -186,7 +184,7 @@ impl CommandSearchView {
     fn reset_command_search_mixer(
         &mut self,
         session_id: SessionId,
-        session_context: Option<SessionContext>,
+        _session_context: Option<SessionContext>,
         ctx: &mut ViewContext<Self>,
     ) {
         self.mixer.update(ctx, |mixer, ctx| {
@@ -195,40 +193,6 @@ impl CommandSearchView {
             // Add data sources in lowest->highest priority order.  If results from two
             // data sources produce the same ranking score, the data source added first
             // will show up higher in the list (i.e.: further away from the input).
-            if WarpDriveSettings::is_warp_drive_enabled(ctx) {
-                mixer.add_sync_source(
-                    WorkflowsDataSource::new(session_context.as_ref(), ctx),
-                    HashSet::from([QueryFilter::Workflows]),
-                );
-
-                let mut workflows_filters = HashSet::from([QueryFilter::Workflows]);
-                if AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
-                    workflows_filters.insert(QueryFilter::AgentModeWorkflows);
-                }
-
-                mixer.add_async_source(
-                    stored_workflows_data_source(),
-                    workflows_filters,
-                    AddAsyncSourceOptions {
-                        debounce_interval: Some(Duration::from_millis(50)),
-                        run_in_zero_state: true,
-                        run_when_unfiltered: true,
-                    },
-                    ctx,
-                );
-
-                mixer.add_async_source(
-                    notebooks_data_source(),
-                    HashSet::from([QueryFilter::Notebooks]),
-                    AddAsyncSourceOptions {
-                        debounce_interval: Some(Duration::from_millis(50)),
-                        run_in_zero_state: true,
-                        run_when_unfiltered: true,
-                    },
-                    ctx,
-                );
-            }
-
             if History::as_ref(ctx).is_queryable(&session_id) {
                 let source = History::handle(ctx).read(ctx, |history_model, _| {
                     history_data_source_for_session(session_id, history_model)
@@ -428,7 +392,7 @@ impl CommandSearchView {
             let was_immediately_executed = match &result_action {
                 ExecuteHistory(_) => true,
 
-                AcceptHistory(_) | AcceptWorkflow(_) | AcceptNotebook(_) => false,
+                AcceptHistory(_) => false,
             };
 
             let (a11y_content, a11y_help_content) = if was_immediately_executed {

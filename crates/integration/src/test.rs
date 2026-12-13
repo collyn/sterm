@@ -27,7 +27,6 @@ mod subshell;
 mod sync_inputs;
 mod typeahead;
 mod video_recording;
-mod workflows;
 mod workspace;
 
 pub use block_filtering::*;
@@ -56,7 +55,6 @@ pub use subshell::*;
 pub use sync_inputs::*;
 pub use typeahead::*;
 pub use video_recording::*;
-pub use workflows::*;
 pub use workspace::*;
 
 use std::{borrow::Cow, collections::HashMap, path::PathBuf, rc::Rc, time::Duration};
@@ -76,7 +74,7 @@ use warpui::{
     AssetProvider, Event, SingletonEntity, UpdateView, ViewHandle,
 };
 
-use warp::{terminal::find::TerminalFindModel, util::bindings::CustomAction, AgentModeEntrypoint};
+use warp::{terminal::find::TerminalFindModel, util::bindings::CustomAction};
 
 use sysinfo::{Pid, ProcessesToUpdate, System};
 use version_compare::Cmp;
@@ -99,12 +97,11 @@ use warp::terminal::{
     model::{blocks::BlockHeightSummary, terminal_model::BlockIndex},
     view::TerminalViewState,
 };
-use warp::workflows::categories::CategoriesView;
 use warp::{
     appearance::Appearance,
     cmd_or_ctrl_shift,
     integration_testing::{
-        assertions::{assert_binding_display_string, go_offline, go_online},
+        assertions::assert_binding_display_string,
         block::{
             assert_block_visible, assert_bottom_of_block_approx_at, assert_num_blocks_in_model,
             BlockPosition, LinePosition,
@@ -145,7 +142,6 @@ use warp::{
             single_input_suggestions_view_for_tab, single_input_view_for_tab,
             single_terminal_view_for_tab,
         },
-        view_of_type,
         window::{add_window, add_window_and_check_bounds, close_window, save_active_window_id},
     },
     settings::{TabBehavior, INPUT_MODE},
@@ -166,16 +162,12 @@ use warp::{
     integration_testing::{
         find::{Find, FindWithinBlockState},
         pane_group::assert_focused_pane_index,
-        settings::set_window_custom_size,
         terminal::assert_terminal_bootstrapping,
-        view_getters::pane_group_view,
         window::add_and_save_window,
     },
 };
 use warp::{
-    integration_testing::warp_drive::{
-        assert_is_left_panel_open, assert_warp_drive_is_closed, assert_warp_drive_is_open,
-    },
+    integration_testing::workspace::assert_is_left_panel_open,
     settings::CompletionsOpenWhileTyping,
 };
 use warp::{
@@ -189,34 +181,25 @@ use warp::{
     settings::MonospaceFontSize,
 };
 use warp::{
-    integration_testing::{assertions::join_a_workspace, view_getters::single_terminal_view},
+    integration_testing::view_getters::single_terminal_view,
     terminal::view::TerminalAction,
 };
-use warp::{
-    integration_testing::{
+use warp::integration_testing::{
         command_palette::{
             close_command_palette, open_command_palette, open_command_palette_and_run_action,
             TestStepsExt,
         },
         view_getters::single_terminal_pane_view_for_tab,
-    },
-    pane_group::AGENT_MODE_PANE_DEFAULT_MINIMUM_WIDTH,
-};
+    };
 use warp::{
     integration_testing::{terminal::util::ExactLine, workspace::assert_tab_count},
     terminal::available_shells::AvailableShells,
 };
-use warp::{
-    integration_testing::{
-        terminal::{
+use warp::integration_testing::terminal::{
             assert_active_block_output, assert_alt_grid_active, assert_alt_screen_output,
             assert_long_running_block_executing, assert_terminal_bootstrapped,
             execute_long_running_command_for_pane,
-        },
-        view_getters::workspace_view,
-    },
-    workspace::WorkspaceAction,
-};
+        };
 use warp::{settings_view::SettingsAction, terminal::block_list_viewport::ScrollLines};
 use warp::{
     settings_view::{keybindings::KeybindingsView, SettingsSection, SettingsView},
@@ -255,62 +238,6 @@ use super::util::{self, write_all_rc_files_for_test, write_rc_files_for_test};
 
 fn new_builder() -> Builder {
     Builder::new()
-}
-
-/// Adds a workflow file, containing two workflows, to the mocked out warp
-/// config directory and verifies that the workflows appear in the workflow menu.
-pub fn test_add_workflows_to_warp_config() -> Builder {
-    new_builder()
-        .with_setup(move |utils| {
-            utils.set_env("WARP_CONFIG_WATCHER_DELAY_MS", Some((10).to_string()));
-
-            std::fs::create_dir_all(integration_testing::workflow::workflows_dir())
-                .expect("Should be able to create workflows dir");
-        })
-        .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_step(
-            TestStep::new("Should have no local workflows").add_named_assertion(
-                "Should have no local workflows",
-                |app, window_id| {
-                    let workflows: ViewHandle<CategoriesView> = view_of_type(app, window_id, 0);
-
-                    workflows.read(app, |workflows, _| {
-                        // Note that this can be a synchronous assertion because unlike the next test step,
-                        // we don't have concurrency with a WarpConfig watcher thread
-                        assert_eq!(
-                            workflows.local_workflows().count(),
-                            0,
-                            "There should not be any local workflows"
-                        );
-                    });
-                    AssertionOutcome::Success
-                },
-            ),
-        )
-        .with_step(
-            TestStep::new("Write a new file containing two workflows")
-                .with_setup(|_utils| {
-                    integration_testing::create_file_from_assets(
-                        TEST_ONLY_ASSETS,
-                        "test_workflow.yaml",
-                        &integration_testing::workflow::workflows_dir().join("test_workflow.yaml"),
-                    );
-                })
-                .add_named_assertion(
-                    "The two added workflows should be in the view",
-                    |app, window_id| {
-                        let workflows: ViewHandle<CategoriesView> = view_of_type(app, window_id, 0);
-
-                        let num_workflows =
-                            workflows.read(app, |workflows, _| workflows.local_workflows().count());
-                        async_assert!(
-                            num_workflows == 2,
-                            "Expected to find two workflows, instead found {}",
-                            num_workflows
-                        )
-                    },
-                ),
-        )
 }
 
 pub fn test_launch_warp_with_theme_in_warp_config() -> Builder {
@@ -6565,32 +6492,6 @@ pub fn test_pane_group_state_clear_blocks() -> Builder {
             new_step_with_default_assertions("clear the pane")
                 .with_keystrokes(&[cmd_or_ctrl_shift("k")])
                 .add_assertion(assert_pane_group_has_state(0, TerminalViewState::Normal)),
-        )
-}
-
-// cheating a little bit in this test; it's hard to tell if the create folder dialog is open from
-// the workspace view, but we DO force zap drive open to show the dialog, so we can look for that
-pub fn test_create_folder_from_command_palette() -> Builder {
-    new_builder()
-        .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_step(join_a_workspace())
-        .with_step(go_offline())
-        .with_steps(
-            open_command_palette_and_run_action("Create a New Team Folder")
-                .add_assertion(assert_warp_drive_is_closed()),
-        )
-        .with_steps(
-            open_command_palette_and_run_action("Create a New Personal Folder")
-                .add_assertion(assert_warp_drive_is_closed()),
-        )
-        .with_step(go_online())
-        .with_steps(
-            open_command_palette_and_run_action("Create a New Team Folder")
-                .add_assertion(assert_warp_drive_is_open()),
-        )
-        .with_steps(
-            open_command_palette_and_run_action("Create a New Personal Folder")
-                .add_assertion(assert_warp_drive_is_open()),
         )
 }
 

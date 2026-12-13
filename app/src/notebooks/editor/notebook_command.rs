@@ -1,4 +1,4 @@
-use std::{borrow::Cow, mem, ops::Range, sync::Arc};
+use std::{borrow::Cow, mem, ops::Range};
 
 use async_channel::Sender;
 use itertools::Itertools;
@@ -43,7 +43,6 @@ use crate::{
     appearance::Appearance,
     completer::SessionAgnosticContext,
     debounce::debounce,
-    drive::workflows::arguments::ArgumentsState,
     editor::InteractionState,
     notebooks::{
         styles::block_footer_action_button,
@@ -61,7 +60,6 @@ use crate::{
         color::{ContrastingColor, MinimumAllowedContrast},
     },
     view_components::{Dropdown, DropdownItem},
-    workflows::{workflow::Workflow, WorkflowType},
     Assets,
 };
 
@@ -71,7 +69,6 @@ use super::{
     model::ChildModelHandle,
     rich_text_styles,
     view::EditorViewAction,
-    NotebookWorkflow,
 };
 
 lazy_static! {
@@ -560,19 +557,6 @@ impl NotebookCommand {
     pub fn set_selected(&mut self, selected: bool) -> bool {
         mem::replace(&mut self.is_selected, selected)
     }
-
-    /// Promotes this notebook command into a [`Workflow`]. If the workflow is anonymous, the
-    /// containing `NotebookView` fills in its title.
-    pub fn to_workflow(&self, ctx: &AppContext) -> Option<NotebookWorkflow> {
-        let command = self.command(ctx)?;
-        let args_state = ArgumentsState::for_command_workflow(&Default::default(), command.clone());
-        // TODO: Once notebook workflows have their own metadata, we can populate the title here.
-        let workflow = Workflow::new(String::new(), command).with_arguments(args_state.arguments);
-        Some(NotebookWorkflow {
-            workflow: UserInput::new(Arc::new(WorkflowType::Notebook(workflow))),
-            source: None,
-        })
-    }
 }
 
 impl Entity for NotebookCommand {
@@ -657,8 +641,8 @@ impl RunnableCommandModel for NotebookCommand {
                     )
                     .on_click(move |ctx, app, _| {
                         if let Some(command_model) = model.upgrade(app) {
-                            if let Some(workflow) = command_model.as_ref(app).to_workflow(app) {
-                                ctx.dispatch_typed_action(EditorViewAction::RunWorkflow(workflow));
+                            if let Some(command) = command_model.as_ref(app).command(app) {
+                                ctx.dispatch_typed_action(EditorViewAction::RunCommand(command));
                             }
                         }
                     })
@@ -696,10 +680,6 @@ impl ChildModelHandle for ModelHandle<NotebookCommand> {
 
     fn selectable(&self, _: &AppContext) -> bool {
         true
-    }
-
-    fn executable_workflow(&self, app: &AppContext) -> Option<NotebookWorkflow> {
-        self.as_ref(app).to_workflow(app)
     }
 
     fn executable_command<'a>(&'a self, app: &'a AppContext) -> Option<Cow<'a, str>> {
