@@ -19,8 +19,11 @@ use super::{
     display_chip::{DisplayChip, DisplayChipConfig, PromptDisplayChipEvent},
     git_line_changes_from_chips,
     prompt_type::PromptType,
-    ChipResult, ContextChipKind,
+    ChipResult,
 };
+
+#[cfg(feature = "integration_tests")]
+use super::ContextChipKind;
 
 /// Enum introduced to abstract over the different row types we use for the prompt display,
 /// between the non-UDI and UDI cases.

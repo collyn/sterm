@@ -47,8 +47,10 @@ use crate::workspaces::workspace::{Workspace as WorkspaceMetadata, WorkspaceUid}
 use self::model::Project;
 
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
+#[allow(unused_imports)]
 pub use sqlite::database_file_path;
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
+#[allow(unused_imports)]
 pub use sqlite::establish_ro_connection;
 
 
