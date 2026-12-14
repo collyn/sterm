@@ -29,7 +29,6 @@ use warp_core::features::FeatureFlag;
 use warp_util::user_input::UserInput;
 use warpui::elements::new_scrollable::{NewScrollableElement, ScrollableAxis};
 use warpui::event::{KeyState, ModifiersState};
-use warpui::platform::keyboard::KeyCode;
 use warpui::text::SelectionType;
 
 use super::{should_intercept_mouse, should_intercept_scroll};
@@ -78,8 +77,6 @@ pub struct AltScreenElement {
 
     cursor_hint_text: Option<Box<dyn Element>>,
 
-    /// Voice input toggle key code for CLI agent footer integration.
-    voice_input_toggle_key_code: Option<KeyCode>,
 }
 
 impl AltScreenElement {
@@ -145,7 +142,6 @@ impl AltScreenElement {
             visible_lines: None,
             max_scroll_top: None,
             cursor_hint_text,
-            voice_input_toggle_key_code: None,
         }
     }
 

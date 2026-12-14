@@ -1345,8 +1345,6 @@ pub enum BaselinePositionComputationMethod {
     Default,
 }
 
-// Re-export voice transcription types for backwards compatibility
-
 /// Similar to [`ImageContext`], but contains un-processed and un-resized image data.
 #[derive(Clone)]
 pub struct AttachedImage {
@@ -1544,28 +1542,6 @@ pub fn default_cursor_colors(ctx: &AppContext) -> CursorColors {
             .cursor()
             .on_background(theme.background(), MinimumAllowedContrast::Text),
         selection: theme.text_selection_color(),
-    }
-}
-
-#[derive(Debug)]
-pub enum VoiceTranscriptionOptions {
-    /// Voice transcription is enabled, possibly showing a microphone button.
-    Enabled { show_button: bool },
-
-    /// Voice transcription is disabled.
-    Disabled,
-}
-
-impl VoiceTranscriptionOptions {
-    pub fn is_enabled(&self) -> bool {
-        matches!(self, VoiceTranscriptionOptions::Enabled { .. })
-    }
-
-    pub fn should_show_button(&self) -> bool {
-        matches!(
-            self,
-            VoiceTranscriptionOptions::Enabled { show_button: true }
-        )
     }
 }
 
@@ -6067,10 +6043,6 @@ pub enum Event {
     UpdatePeers {
         operations: Rc<Vec<CrdtOperation>>,
     },
-    VoiceStateUpdated {
-        is_listening: bool,
-        is_transcribing: bool,
-    },
     /// Request parent to process image file paths from drag-and-drop
     DroppedImageFiles(Vec<String>),
     IgnoreAutosuggestion {
@@ -6325,7 +6297,6 @@ impl View for EditorView {
             local_selection_data,
             remote_selections_data,
             self.cursor_display_override,
-            None,
         )
         .with_input_editor_icons(
             &self.accept_autosuggestion_keybinding_view,
