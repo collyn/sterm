@@ -5,6 +5,8 @@
 > **Đang làm nhẹ STerm (nhánh `chore/lighten-sterm`):** nhiều tính năng đã bị cắt, nên bản đồ code ở mục 1–4 và 6 có thể cũ. Kiểm lại bằng CodeGraph trước khi tin. Phạm vi giữ/cắt: `docs/superpowers/specs/`.
 >
 > Đã cắt (không còn trong cây): AI chat/agent tích hợp, input classifier, Warp Drive, Workflows, Env var collections, cloud notebooks, Voltron, Vim mode, shared session, tab/launch configs, MCP (kể cả `rmcp`), onboarding (crate `onboarding`), welcome tips, changelog, voice, `genai`, `computer_use`, CLI SDK (`agent run`, `model`, `whoami`, `provider`), `warp_multi_agent_api`. Bảng DB của tính năng đã cắt bị drop bởi migration `2026-12-14-000000_drop_ai_cloud_ssh_tables`. Resource center chỉ còn panel phím tắt (`ToggleKeybindingsPage`, cmd-/).
+>
+> **Giao diện kiểu VS Code (Dark Modern mặc định):** màu theo bề mặt trong `SurfaceColors` (`crates/warp_core/src/ui/theme/mod.rs`, accessor ở `theme/color.rs`); theme `dark_modern`/`light_modern` ở `app/src/themes/default_themes.rs`; font mặc định theo nền tảng ở `app/src/settings/font_stack.rs`; tab ngang mặc định, mỗi file là một tab (`open_code`, `preview_tab_index`, `tab_titles` trong `app/src/tab.rs`); activity bar `app/src/workspace/view/activity_bar.rs`, status bar `.../status_bar.rs`, breadcrumb `app/src/code/breadcrumbs.rs`. Spec/plan: `docs/superpowers/specs|plans/2026-12-14-vscode-like-ui*`.
 
 ---
 
