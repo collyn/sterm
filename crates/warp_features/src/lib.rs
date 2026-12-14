@@ -248,9 +248,6 @@ pub enum FeatureFlag {
     /// Enables the /compact slash command.
     SummarizationConversationCommand,
 
-    /// Enables the provider command for linking third-party services.
-    ProviderCommand,
-
     /// Enables rendering Mermaid diagrams in markdown notebooks.
     MarkdownMermaid,
     /// Enables editable Mermaid diagrams to behave atomically in notebook and plan editors.
@@ -422,7 +419,6 @@ pub const DOGFOOD_FLAGS: &[FeatureFlag] = &[
     FeatureFlag::MSYS2Shells,
     FeatureFlag::ContextLineReviewComments,
     FeatureFlag::RunGeneratorsWithCmdExe,
-    FeatureFlag::ProviderCommand,
     FeatureFlag::FileAndDiffSetComments,
     FeatureFlag::QueueSlashCommand,
     // End manually enabled Code features.
