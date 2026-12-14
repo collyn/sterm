@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use chrono::Utc;
 use itertools::Itertools as _;
 use pathfinder_geometry::vector::vec2f;
-use warp_core::context_flag::ContextFlag;
 use warp_core::features::FeatureFlag;
 use warpui::elements::{
     Border, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
@@ -30,7 +29,7 @@ use crate::search::action::{CommandBindingDataSource, Event as CommandBindingDat
 use crate::search::binding_source::BindingSource;
 use crate::search::command_palette::mixer::CommandPaletteItemAction;
 use crate::search::command_palette::new_session::{AllowedSessionKinds, NewSessionDataSource};
-use crate::search::command_palette::{launch_config, CommandPaletteMixer};
+use crate::search::command_palette::CommandPaletteMixer;
 use crate::search::command_search::projects::project_data_source::ProjectDataSource;
 use crate::search::command_search::projects::{ProjectSearchItem, SuggestedProjectsDataSource};
 use crate::search::data_source::QueryResult;
@@ -208,7 +207,6 @@ impl WelcomePalette {
 
         let project_data_source = ctx.add_model(ProjectDataSource::new);
         let suggested_projects_data_source = ctx.add_model(SuggestedProjectsDataSource::new);
-        let launch_config_data_source = ctx.add_model(launch_config::DataSource::new);
         let new_session_data_source = ctx.add_model(|ctx| {
             NewSessionDataSource::new(binding_source.clone(), ctx)
                 .with_allowed_kinds(AllowedSessionKinds::tabs_only())
@@ -220,9 +218,6 @@ impl WelcomePalette {
             mixer.add_sync_source(project_data_source.clone(), HashSet::new());
             mixer.add_sync_source(suggested_projects_data_source.clone(), HashSet::new());
 
-            if ContextFlag::LaunchConfigurations.is_enabled() {
-                mixer.add_sync_source(launch_config_data_source.clone(), HashSet::new());
-            }
             if FeatureFlag::ShellSelector.is_enabled() && cfg!(feature = "local_tty") {
                 mixer.add_sync_source(new_session_data_source.clone(), HashSet::new());
             }
@@ -379,7 +374,6 @@ impl WelcomePalette {
             (mode, active_query_filter),
             (PaletteMode::Command, QueryFilter::Actions)
                 | (PaletteMode::Navigation, QueryFilter::Sessions)
-                | (PaletteMode::LaunchConfig, QueryFilter::LaunchConfigurations)
         )
     }
 

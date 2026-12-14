@@ -112,14 +112,12 @@ pub mod input_suggestions;
 #[cfg(feature = "integration_tests")]
 pub mod integration_testing;
 pub mod keyboard;
-pub mod launch_configs;
 pub mod pane_group;
 pub mod resource_center;
 pub mod root_view;
 pub mod search;
 pub mod settings;
 pub mod settings_view;
-pub mod tab_configs;
 pub mod terminal;
 pub mod themes;
 #[cfg(not(target_family = "wasm"))]
@@ -1363,7 +1361,6 @@ fn initialize_app(
     onboarding::init(ctx);
     menu::init(ctx);
     tips::tip_view::init(ctx);
-    launch_configs::init(ctx);
     notifications::init(ctx);
     themes::theme_chooser::init(ctx);
     themes::theme_creator_modal::init(ctx);
@@ -1373,8 +1370,6 @@ fn initialize_app(
     crate::view_components::find::init(ctx);
     prompt::editor_modal::init(ctx);
     undo_close::init(ctx);
-    tab_configs::new_worktree_modal::init(ctx);
-    tab_configs::params_modal::init(ctx);
     // Zap Wave 7-2:`settings_view::update_environment_form::init` 随 cloud ambient agent
     // 主体子系统物理删。
     terminal::ssh::install_tmux::init(ctx);
@@ -2334,8 +2329,6 @@ pub fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::VerticalTabs,
         #[cfg(feature = "vertical_tabs_summary_mode")]
         FeatureFlag::VerticalTabsSummaryMode,
-        #[cfg(feature = "tab_configs")]
-        FeatureFlag::TabConfigs,
         #[cfg(feature = "agent_harness")]
         FeatureFlag::AgentHarness,
         #[cfg(feature = "hoa_notifications")]
@@ -2350,8 +2343,6 @@ pub fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::WarpifyFooter,
         #[cfg(feature = "solo_user_byok")]
         FeatureFlag::SoloUserByok,
-        #[cfg(feature = "hoa_onboarding_flow")]
-        FeatureFlag::HOAOnboardingFlow,
         #[cfg(feature = "git_operations_in_code_review")]
         FeatureFlag::GitOperationsInCodeReview,
         #[cfg(feature = "hoa_remote_control")]

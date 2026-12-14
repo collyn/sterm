@@ -38,7 +38,6 @@ pub(super) struct WorkspaceMouseStates {
     pub(super) header_dimming: MouseStateHandle,
     pub(super) right_panel_icon: MouseStateHandle,
     pub(super) notifications_mailbox: MouseStateHandle,
-    pub(super) session_config_tab_config_chip_close: MouseStateHandle,
     pub(super) tools_panel_icon: MouseStateHandle,
     pub(super) title_bar_search_bar: MouseStateHandle,
     #[cfg(target_family = "wasm")]
@@ -93,7 +92,6 @@ pub struct WorkspaceState {
     pub is_theme_deletion_modal_open: bool,
     pub is_changelog_modal_open: bool,
     pub is_tab_being_dragged: bool,
-    pub is_launch_config_save_modal_open: bool,
     pub is_resource_center_open: bool,
     pub is_command_search_open: bool,
     pub is_auth_override_modal_open: bool,
@@ -104,10 +102,6 @@ pub struct WorkspaceState {
     pub is_native_quit_modal_open: bool,
     pub is_notification_mailbox_open: bool,
     pub is_agent_management_view_open: bool,
-    pub is_tab_config_params_modal_open: bool,
-    pub is_session_config_modal_open: bool,
-    pub is_new_worktree_modal_open: bool,
-    pub is_remove_tab_config_dialog_open: bool,
     /// Whether the transcript details panel is open (WASM only, for conversation transcript viewing).
     pub is_transcript_details_panel_open: bool,
     tab_being_renamed: Option<usize>, // The index of the tab being renamed
@@ -125,14 +119,9 @@ impl WorkspaceState {
             || self.is_changelog_modal_open
             || self.tab_being_renamed.is_some()
             || self.pane_being_renamed.is_some()
-            || self.is_launch_config_save_modal_open
             || self.is_command_search_open
             || self.is_prompt_editor_open
             || self.is_header_toolbar_editor_open
-            || self.is_tab_config_params_modal_open
-            || self.is_session_config_modal_open
-            || self.is_new_worktree_modal_open
-            || self.is_remove_tab_config_dialog_open
             || {
                 let one_time_modal = OneTimeModalModel::as_ref(app);
                 one_time_modal.is_zap_launch_modal_open()
@@ -154,16 +143,11 @@ impl WorkspaceState {
         self.is_changelog_modal_open = false;
         self.tab_being_renamed = None;
         self.pane_being_renamed = None;
-        self.is_launch_config_save_modal_open = false;
         self.is_command_search_open = false;
         self.is_prompt_editor_open = false;
         self.is_header_toolbar_editor_open = false;
         self.is_auth_override_modal_open = false;
         self.is_require_login_modal_open = false;
-        self.is_tab_config_params_modal_open = false;
-        self.is_session_config_modal_open = false;
-        self.is_new_worktree_modal_open = false;
-        self.is_remove_tab_config_dialog_open = false;
     }
 
     pub fn is_right_panel_open(&self) -> bool {

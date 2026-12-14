@@ -3,7 +3,6 @@ use crate::appearance::Appearance;
 /// the rendering and management of tabs in general.
 use crate::editor::EditorView;
 use crate::features::FeatureFlag;
-use crate::launch_configs::launch_config::LaunchConfig;
 use crate::menu::{MenuAction, MenuItem, MenuItemFields};
 use crate::pane_group::PaneGroup;
 use settings::Setting as _;
@@ -104,13 +103,6 @@ pub enum TabTelemetryAction {
     SetColor,
     ResetColor,
 }
-#[derive(Debug, Clone)]
-pub enum NewSessionMenuItem {
-    OpenLaunchConfig(LaunchConfig),
-    OpenLaunchConfigDocs,
-    CreateNewTabConfig,
-}
-
 #[derive(Clone, Copy)]
 pub struct PaneNameMenuTarget {
     pub locator: PaneViewLocator,
@@ -187,7 +179,6 @@ impl TabData {
         for section_items in [
             self.modify_tab_menu_items(index, tabs_len, pane_name_target, ctx),
             self.close_tab_menu_items(index, tabs_len, ctx),
-            Self::save_config_menu_items(index),
             self.color_option_menu_items(index, terminal_colors),
         ] {
             if menu_items
@@ -324,17 +315,6 @@ impl TabData {
             );
         }
         menu_items
-    }
-
-    fn save_config_menu_items(index: usize) -> Vec<MenuItem<WorkspaceAction>> {
-        if !FeatureFlag::TabConfigs.is_enabled() {
-            return vec![];
-        }
-        vec![
-            MenuItemFields::new(crate::t!("menu-tab-save-as-new-config"))
-                .with_on_select_action(WorkspaceAction::SaveCurrentTabAsNewConfig(index))
-                .into_item(),
-        ]
     }
 
     fn color_option_menu_items(

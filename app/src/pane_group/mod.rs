@@ -29,7 +29,6 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::{mpsc::SyncSender, Arc};
 
-use itertools::Itertools;
 use lazy_static::lazy_static;
 
 use markdown_parser::FormattedTextFragment;
@@ -70,7 +69,6 @@ use crate::banner::{Banner, BannerEvent, BannerState, BannerTextContent, Dismiss
 use crate::channel::{Channel, ChannelState};
 use crate::code::view::CodeView;
 use crate::features::FeatureFlag;
-use crate::launch_configs::launch_config::{self, PaneTemplateType};
 use crate::persistence::ModelEvent;
 use crate::report_if_error;
 use crate::resource_center::{
@@ -143,32 +141,6 @@ fn get_minimum_pane_size(app: &AppContext) -> f32 {
     }
 }
 
-/// Resolves a tab config `shell` value (e.g. `"pwsh"` or
-/// `"/opt/homebrew/bin/pwsh"`) into an [`AvailableShell`], using the fallback
-/// order expected by tab configs:
-///
-/// 1. If `name` contains a path separator, trust it directly so users can
-///    still point at arbitrary binaries.
-/// 2. Otherwise look up by command name in the already-discovered
-///    [`AvailableShells`]. Its shell discovery supplements the process `PATH`
-///    with well-known install locations (e.g. `/opt/homebrew/bin` on macOS,
-///    MSYS2/WSL on Windows) that a raw `PATH` lookup would miss when Zap is
-///    launched outside an interactive shell.
-/// 3. As a final fallback, perform a plain `PATH` lookup via
-///    [`AvailableShell::try_from`] in case the user put something exotic in
-///    `shell`.
-#[cfg(feature = "local_tty")]
-fn resolve_tab_config_shell(name: &str, ctx: &AppContext) -> Option<AvailableShell> {
-    if name.contains(std::path::MAIN_SEPARATOR) {
-        return AvailableShell::try_from(name).ok();
-    }
-
-    if let Some(matched) = AvailableShells::as_ref(ctx).find_by_command_name(name) {
-        return Some(matched);
-    }
-
-    AvailableShell::try_from(name).ok()
-}
 const WARP_SHELL_COMPATIBILITY_DOCS: &str = "";
 // Default minimum width for a newly created Agent Mode pane so that it is legible. Called "default"
 // because this value may be too large for small windows. In that case, we fall back to 50% of the
@@ -638,7 +610,6 @@ impl NewTerminalOptions {
 pub enum PanesLayout {
     SingleTerminal(Box<NewTerminalOptions>),
     Snapshot(Box<PaneNodeSnapshot>),
-    Template(PaneTemplateType),
 }
 
 impl Default for PanesLayout {
@@ -980,170 +951,6 @@ impl PaneGroup {
             .map(|p| p.terminal_pane_id())
         {
             self.send_sync_event_to_session(terminal_pane_id, sync_event, ctx);
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn pane_tree_from_template(
-        root: PaneTemplateType,
-        resources: TerminalViewResources,
-        ctx: &mut ViewContext<PaneGroup>,
-        pane_contents: &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
-        is_left_pane: bool,
-        user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
-        view_size: Vector2F,
-        model_event_sender: Option<SyncSender<ModelEvent>>,
-    ) -> (PaneData, InitialFocus) {
-        let (leftmost_pane_id, pane_data, initial_focus) =
-            PaneGroup::pane_tree_from_template_recursive(
-                root,
-                resources,
-                ctx,
-                pane_contents,
-                is_left_pane,
-                user_default_shell_unsupported_banner_model_handle,
-                view_size,
-                model_event_sender,
-            );
-        if initial_focus.focused_pane.is_some() && initial_focus.active_session.is_some() {
-            (pane_data, initial_focus)
-        } else {
-            let initial_focus = leftmost_pane_id
-                .as_ref()
-                .map(|val| InitialFocus {
-                    focused_pane: Some(val.pane_id),
-                    active_session: Some(val.session_id),
-                })
-                .unwrap_or_default();
-            (pane_data, initial_focus)
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn pane_tree_from_template_recursive(
-        root: PaneTemplateType,
-        resources: TerminalViewResources,
-        ctx: &mut ViewContext<PaneGroup>,
-        pane_contents: &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
-        is_left_pane: bool,
-        user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
-        view_size: Vector2F,
-        model_event_sender: Option<SyncSender<ModelEvent>>,
-    ) -> (Option<LeftmostPaneId>, PaneData, InitialFocus) {
-        match root {
-            PaneTemplateType::PaneTemplate {
-                cwd,
-                commands,
-                is_focused,
-                shell,
-                ..
-            } => {
-                let uuid = Uuid::new_v4();
-
-                #[cfg(feature = "local_tty")]
-                let chosen_shell: Option<AvailableShell> = shell
-                    .as_deref()
-                    .and_then(|name| resolve_tab_config_shell(name, ctx));
-                #[cfg(not(feature = "local_tty"))]
-                let chosen_shell: Option<AvailableShell> = {
-                    let _ = shell;
-                    None
-                };
-
-                let (view, terminal_manager) = PaneGroup::create_session(
-                    // Use cwd from the template iff such path exists, otherwise None
-                    // TODO(CORE-3187): On Windows, support WSL directory restoration.
-                    Some(cwd).filter(|p| p.exists()),
-                    HashMap::new(),
-                    resources,
-                    None,
-                    user_default_shell_unsupported_banner_model_handle,
-                    view_size,
-                    model_event_sender.clone(),
-                    chosen_shell,
-                    ctx,
-                );
-
-                // Runs saved commands on start.
-                if !commands.is_empty() {
-                    let exec = commands.iter().map(|cmd| &cmd.exec).join(" && ");
-                    view.update(ctx, |terminal, ctx| {
-                        terminal.set_pending_command(exec.as_str(), ctx);
-                    });
-                }
-
-                let pane_data = TerminalPane::new(
-                    uuid.as_bytes().to_vec(),
-                    terminal_manager,
-                    view,
-                    model_event_sender,
-                    ctx,
-                );
-
-                let terminal_pane_id = pane_data.terminal_pane_id();
-                let pane_id = terminal_pane_id.into();
-                pane_contents.insert(pane_id, Box::new(pane_data));
-
-                let is_focused = is_focused.unwrap_or_default();
-                let focus = InitialFocus {
-                    focused_pane: is_focused.then_some(pane_id),
-                    active_session: is_focused.then_some(terminal_pane_id),
-                };
-
-                let leftmost_pane_id = is_left_pane.then_some(LeftmostPaneId {
-                    pane_id,
-                    session_id: terminal_pane_id,
-                });
-                (leftmost_pane_id, PaneData::new(pane_id), focus)
-            }
-            PaneTemplateType::PaneBranchTemplate {
-                split_direction,
-                panes,
-            } => {
-                let mut len = 0;
-                let mut nodes = Vec::new();
-                let mut focus = InitialFocus::default();
-                let mut leftmost_pane_id = None;
-                let pane_flex = 1. / panes.len() as f32;
-
-                let num_children = panes.len() as f32;
-                let total_divider_size = tree::get_divider_thickness() * (num_children - 1.);
-                let view_size = match split_direction {
-                    launch_config::SplitDirection::Vertical => vec2f(
-                        view_size.x(),
-                        (view_size.y() - total_divider_size) / num_children,
-                    ),
-                    launch_config::SplitDirection::Horizontal => vec2f(
-                        (view_size.x() - total_divider_size) / num_children,
-                        view_size.y(),
-                    ),
-                };
-
-                for (idx, node) in panes.iter().enumerate() {
-                    let (child_leftmost_pane_id, child, child_focus) =
-                        PaneGroup::pane_tree_from_template_recursive(
-                            node.clone(),
-                            resources.clone(),
-                            ctx,
-                            pane_contents,
-                            // Focus and activate the leftmost pane of the entire tree.
-                            is_left_pane && idx == 0,
-                            user_default_shell_unsupported_banner_model_handle.clone(),
-                            view_size,
-                            model_event_sender.clone(),
-                        );
-                    len += child.len();
-                    nodes.push((PaneFlex(pane_flex), child.root));
-
-                    focus.merge(child_focus);
-                    leftmost_pane_id = leftmost_pane_id.or(child_leftmost_pane_id);
-                }
-                (
-                    leftmost_pane_id,
-                    PaneData::new_branch(split_direction.into(), nodes, len),
-                    focus,
-                )
-            }
         }
     }
 
@@ -1867,22 +1674,12 @@ impl PaneGroup {
             user_default_shell_unsupported_banner_model_handle.clone();
         let model_event_sender_clone = model_event_sender.clone();
 
-        let initial_layout = move |resources,
+        let initial_layout = move |resources: TerminalViewResources,
                                    pane_contents: &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
                                    pane_history: &mut Vec<PaneId>,
                                    view_bounds: RectF,
                                    ctx: &mut ViewContext<Self>| {
             match panes_layout {
-                PanesLayout::Template(template) => Self::pane_tree_from_template(
-                    template,
-                    resources,
-                    ctx,
-                    pane_contents,
-                    true, // initialize as the leftmost pane
-                    unsupported_banner_model_handle,
-                    view_bounds.size(),
-                    model_event_sender_clone,
-                ),
                 PanesLayout::Snapshot(panes_snapshot) => Self::restore_pane_tree(
                     *panes_snapshot,
                     block_lists,

@@ -4,9 +4,8 @@ pub mod web_intent_parser;
 #[cfg(target_family = "wasm")]
 pub mod browser_url_handler;
 
-use crate::launch_configs::launch_config::LaunchConfig;
-use crate::root_view::{open_new_window_get_handles, OpenLaunchConfigArg};
-use crate::server::telemetry::{LaunchConfigUiLocation, TelemetryEvent};
+use crate::root_view::open_new_window_get_handles;
+use crate::server::telemetry::TelemetryEvent;
 use crate::util::openable_file_type::{
     is_file_openable_in_warp, is_markdown_file, is_runnable_shell_script, starts_with_shebang,
 };
@@ -16,7 +15,6 @@ use crate::workspace::ToastStack;
 use crate::workspace::{Workspace, WorkspaceAction};
 
 use crate::settings_view::SettingsSection;
-use crate::user_config::load_launch_configs;
 use crate::{
     quake_mode_window_id, quake_mode_window_is_open, safe_info, send_telemetry_from_app_ctx,
     ChannelState, OpenPath,
@@ -45,8 +43,6 @@ pub enum UriHost {
     Auth,
     /// A host prefix for all actions (e.g.: new tab, new window).
     Action,
-    /// A host prefix for all actions that involve launch configurations
-    Launch,
     /// Supports WD object actions
     /// Supports opening warp's settings panel via URI
     Settings,
@@ -62,7 +58,6 @@ impl FromStr for UriHost {
         match s {
             "auth" => Ok(Self::Auth),
             "action" => Ok(Self::Action),
-            "launch" => Ok(Self::Launch),
             "settings" => Ok(Self::Settings),
             "home" => Ok(Self::Home),
             _ => Err(anyhow!("Received url with unexpected host: {}", s)),
@@ -87,30 +82,6 @@ impl UriHost {
                         log::warn!("{err}");
                     }
                 };
-            }
-            UriHost::Launch => {
-                if let Some(desired_config_path) = get_launch_config_path(url.path()) {
-                    let configs = load_launch_configs(&crate::user_config::launch_configs_dir());
-                    if let Some(config) =
-                        find_matching_config(desired_config_path.as_str(), &configs)
-                    {
-                        ctx.dispatch_global_action(
-                            "root_view:open_launch_config",
-                            &OpenLaunchConfigArg {
-                                launch_config: config.clone(),
-                                ui_location: LaunchConfigUiLocation::Uri,
-                                open_in_active_window: false,
-                            },
-                        )
-                    } else {
-                        log::warn!(
-                            "couldn't find a matching file path for '{}'",
-                            desired_config_path.as_str()
-                        );
-                    }
-                } else {
-                    log::warn!("couldn't turn launch link '{}' into path", url.path());
-                }
             }
             UriHost::Settings => {
                 // We support opening different settings pages through URI:
@@ -167,7 +138,7 @@ impl UriHost {
             }),
             Self::Settings => W::default(),
             // These URLs always open new windows.
-            Self::Launch | Self::Home => W::Nothing,
+            Self::Home => W::Nothing,
             // This will actually be handled by [`Action::window_behavior_hint`].
             Self::Action => W::Nothing,
         }
@@ -284,75 +255,6 @@ impl WindowActivationFallbackBehavior {
             }
         }
     }
-}
-
-/// Turn the launch config URL into a filename.
-/// "/hello%20world" --> "hello world"
-fn get_launch_config_path(path: &str) -> Option<String> {
-    // Remove the leading slash before the filename.
-    let (_, config_path) = path.split_once('/')?;
-
-    // URL-decode the filename to recover spaces and
-    // other non-URL-friendly characters
-    let decoded = serde_urlencoded::from_str::<Vec<(String, String)>>(config_path).ok()?;
-
-    // serde_urlencoded::from_str tries to find a vector key-value pairs,
-    // so we'll take the first tuple in the vector...
-    let decoded_config_name = decoded.first()?;
-
-    // ... and read the first member of the tuple.
-    let validated_path = validate_launch_config_path(decoded_config_name.0.as_str())?;
-
-    // Finally, return the validated path.
-    Some(validated_path.to_string())
-}
-
-/// Remove file extension, which consists of the last '.' in the filename
-/// and whatever characters follow it.
-fn remove_extension(full_path: &str) -> Option<&str> {
-    let (no_extension, _) = full_path.rsplit_once('.')?;
-    Some(no_extension)
-}
-
-/// Ensure that a path is relative and doesn't contain '/../',
-/// to prevent launch config links from escaping the launch config directory.
-fn validate_launch_config_path(path: &str) -> Option<&str> {
-    if path.starts_with('/')
-        || path.starts_with("../")
-        || path.contains("/../")
-        || path.ends_with("/..")
-    {
-        None
-    } else {
-        Some(path)
-    }
-}
-
-/// Given a config path, find a matching launch config file
-fn find_matching_config<'a>(
-    target_path: &str,
-    configs: &'a [LaunchConfig],
-) -> Option<&'a LaunchConfig> {
-    // first, try to match the exact filename.
-    if let Some(matched_config) = find_matching_config_name(target_path, configs) {
-        return Some(matched_config);
-    }
-
-    // next, try to match the filename without the extension
-    let no_extension = remove_extension(target_path)?;
-    find_matching_config_name(no_extension, configs)
-}
-
-/// Case-insensitive matching on the config's name
-/// (field in the YAML file).
-fn find_matching_config_name<'a>(
-    target_name: &str,
-    configs: &'a [LaunchConfig],
-) -> Option<&'a LaunchConfig> {
-    let target_name_lower = target_name.to_lowercase();
-    configs
-        .iter()
-        .find(|&config| config.name.to_lowercase() == target_name_lower)
 }
 
 /// Extract the `path` query parameter, expanding a leading `~` to the
@@ -785,7 +687,7 @@ fn validate_custom_uri(url: &Url) -> Result<UriHost> {
 
     // Check if this host is allowed to have arbitrary paths.
     let host_allows_arbitrary_path = match host {
-        UriHost::Action | UriHost::Launch | UriHost::Settings => true,
+        UriHost::Action | UriHost::Settings => true,
         // Auth and Home only allow the desktop redirect path
         UriHost::Auth | UriHost::Home => false,
     };

@@ -65,7 +65,6 @@ pub enum SaveOutcome {
 }
 
 pub mod file_tree;
-pub mod footer;
 mod icon;
 mod material_icons;
 

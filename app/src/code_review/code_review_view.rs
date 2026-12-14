@@ -130,7 +130,6 @@ use warpui::{
     ModelHandle, WeakViewHandle,
 };
 
-use crate::code::footer::CodeFooterView;
 use crate::ui_components::{
     blended_colors::{neutral_2, neutral_3},
     buttons::icon_button_with_color,
@@ -721,7 +720,6 @@ pub struct CodeReviewView {
     /// Whether the view is currently open (subscribed to diff state model).
     is_open: bool,
     /// Tab config skill footer for code review (when editing tab config TOML).
-    code_review_footer: Option<ViewHandle<CodeFooterView>>,
     /// Active git-operation dialog overlay (commit / push / publish), if open.
     git_dialog: Option<ViewHandle<GitDialog>>,
 }
@@ -803,8 +801,6 @@ impl CodeReviewView {
         self.is_open = false;
 
         ctx.unsubscribe_to_model(&self.diff_state_model);
-
-        self.code_review_footer = None;
 
         self.diff_state_model.update(ctx, |model, ctx| {
             model.set_code_review_metadata_refresh_enabled(false, ctx);
@@ -1194,7 +1190,6 @@ impl CodeReviewView {
             #[cfg(not(target_family = "wasm"))]
             open_repository_button,
             is_open: false,
-            code_review_footer: None,
             git_dialog: None,
         };
         view.set_active_repo_comment_model(comment_batch_model, ctx);
@@ -4066,27 +4061,12 @@ impl CodeReviewView {
         // The view handles its own resizable logic internally
         let bottom_section = ChildView::new(&self.comment_list_view).finish();
 
-        // Global LSP footer (below comment list)
-        // Only show the footer if there are changes and all editors have finished loading.
-        let footer_section = if !state.file_states.is_empty() && self.all_editors_loaded() {
-            self.code_review_footer
-                .as_ref()
-                .map(|footer| ChildView::new(footer).finish())
-        } else {
-            None
-        };
-
         // Wrap all sections in a vertical flex that takes full height
-        let mut col = Flex::column()
+        Flex::column()
             .with_main_axis_size(MainAxisSize::Max)
             .with_child(Shrinkable::new(1., top_section_with_margin).finish())
-            .with_child(bottom_section);
-
-        if let Some(footer) = footer_section {
-            col.add_child(footer);
-        }
-
-        col.finish()
+            .with_child(bottom_section)
+            .finish()
     }
 
     /// Renders the state when there are no changes on the current branch.

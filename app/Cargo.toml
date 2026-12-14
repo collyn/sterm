@@ -553,8 +553,6 @@ default = [
     "open_code_notifications",
     "cli_agent_rich_input",
     "vertical_tabs",
-    "tab_configs",
-    "hoa_onboarding_flow",
     "hoa_remote_control",
     "codex_notifications",
     "trim_trailing_blank_lines",
@@ -797,7 +795,6 @@ open_warp_new_settings_modes = []
 hoa_code_review = []
 vertical_tabs = []
 vertical_tabs_summary_mode = []
-tab_configs = []
 agent_harness = []
 hoa_notifications = []
 open_code_notifications = []
@@ -805,7 +802,6 @@ transfer_control_tool = []
 solo_user_byok = []
 configurable_toolbar = []
 warpify_footer = []
-hoa_onboarding_flow = []
 git_operations_in_code_review = []
 hoa_remote_control = []
 codex_notifications = []

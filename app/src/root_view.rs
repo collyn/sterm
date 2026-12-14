@@ -6,12 +6,10 @@ use crate::auth::{AuthManager, AuthManagerEvent};
 use crate::autoupdate::{AutoupdateState, AutoupdateStateEvent};
 use crate::experiments::{BlockOnboarding, Experiment};
 use crate::interval_timer::IntervalTimer;
-use crate::launch_configs::launch_config;
 use crate::terminal::model::block::SerializedBlockListItem;
 
 use crate::auth::UserAuthenticationError;
 use crate::persistence::ModelEvent;
-use crate::server::telemetry::LaunchConfigUiLocation;
 use crate::settings::QuakeModeSettings;
 use crate::settings_view::flags;
 use crate::settings_view::SettingsSection;
@@ -180,17 +178,6 @@ pub struct OpenFromRestoredArg {
     pub app_state: Option<AppState>,
 }
 
-pub struct OpenLaunchConfigArg {
-    pub launch_config: launch_config::LaunchConfig,
-    pub ui_location: LaunchConfigUiLocation,
-
-    /// Tries to open the launch config into the active window, if any.
-    ///
-    /// Currently, this is only supported by single-window launch configs
-    /// and will open the window tabs into the existing window when true.
-    pub open_in_active_window: bool,
-}
-
 pub struct OpenPath {
     pub path: PathBuf,
 }
@@ -214,7 +201,6 @@ pub fn init(app: &mut AppContext) {
         "root_view:open_new_tab_insert_subshell_command_and_bootstrap_if_supported",
         open_new_tab_insert_subshell_command_and_bootstrap_if_supported,
     );
-    app.add_global_action("root_view:open_launch_config", open_launch_config);
     app.add_global_action("root_view:send_feedback", send_feedback);
     app.add_global_action(
         "root_view:toggle_quake_mode_window",
@@ -334,64 +320,6 @@ fn maybe_register_global_window_shortcuts(
 fn active_workspace(ctx: &mut AppContext) -> Option<ViewHandle<Workspace>> {
     let window_id = ctx.windows().active_window()?;
     WorkspaceRegistry::as_ref(ctx).get(window_id, ctx)
-}
-
-fn open_launch_config(arg: &OpenLaunchConfigArg, ctx: &mut AppContext) {
-    let active_window_workspace = active_workspace(ctx);
-    if arg.launch_config.windows.is_empty() {
-        open_new(&(), ctx);
-    } else if arg.open_in_active_window
-        && arg.launch_config.windows.len() == 1
-        && active_window_workspace.is_some()
-    {
-        active_window_workspace
-            .expect("already checked if there is a workspace for the active window")
-            .update(ctx, |workspace, ctx| {
-                workspace.open_launch_config_window(arg.launch_config.windows[0].clone(), ctx)
-            });
-    } else {
-        let mut active_index = None;
-        for (idx, window_template) in arg.launch_config.windows.iter().enumerate() {
-            if arg
-                .launch_config
-                .active_window_index
-                .map(|window_idx| window_idx == idx)
-                .unwrap_or(false)
-            {
-                active_index = Some(idx);
-            } else {
-                open_new_with_workspace_source(
-                    NewWorkspaceSource::FromTemplate {
-                        window_template: window_template.clone(),
-                    },
-                    ctx,
-                );
-            }
-        }
-
-        if let Some(idx) = active_index {
-            let window_template = arg
-                .launch_config
-                .windows
-                .get(idx)
-                .expect("Window should exist at idx");
-
-            open_new_with_workspace_source(
-                NewWorkspaceSource::FromTemplate {
-                    window_template: window_template.clone(),
-                },
-                ctx,
-            );
-        }
-    }
-
-    send_telemetry_from_app_ctx!(
-        TelemetryEvent::OpenLaunchConfig {
-            ui_location: crate::server::telemetry::LaunchConfigUiLocation::Uri,
-            open_in_active_window: arg.open_in_active_window,
-        },
-        ctx
-    );
 }
 
 fn send_feedback(_: &(), ctx: &mut AppContext) {
@@ -1079,9 +1007,6 @@ pub enum NewWorkspaceSource {
     Empty {
         previous_active_window: Option<WindowId>,
         shell: Option<AvailableShell>,
-    },
-    FromTemplate {
-        window_template: launch_config::WindowTemplate,
     },
     Restored {
         window_snapshot: WindowSnapshot,

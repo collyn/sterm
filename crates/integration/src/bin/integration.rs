@@ -200,7 +200,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_function_completions);
     register_test!(test_builtin_completions);
     register_test!(test_keyword_completions);
-    register_test!(test_with_launch_config);
     register_test!(test_command_xray_hover);
     register_test!(test_command_xray_for_partial_command);
     register_test!(test_ctrl_r_multi_cursor);
@@ -220,7 +219,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     #[cfg(target_os = "macos")]
     register_test!(test_preview_config_dir_migration);
     register_test!(test_launch_warp_with_theme_in_warp_config);
-    register_test!(test_add_launch_config_to_warp_config);
     register_test!(test_cmd_enter);
     register_test!(test_alias_expansion_has_limit);
     register_test!(test_command_corrections);
@@ -230,13 +228,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_git_prompt);
     register_test!(test_terminal_announces_capabilities_to_shell);
     register_test!(test_open_new_tab_with_specific_shell_from_new_session_menu);
-    register_test!(test_open_launch_config_from_add_tab_menu_legacy);
-    register_test!(test_open_launch_config_with_custom_size);
-    register_test!(test_launch_config_single_child_branch);
-    register_test!(test_open_launch_config_in_active_window);
-    register_test!(test_with_launch_config_with_active_tab_index);
-    register_test!(test_with_launch_config_with_active_pane);
-    register_test!(test_with_launch_config_with_no_active_pane);
     register_test!(test_find_query_not_evaluated_on_terminal_mode_change);
     register_test!(test_bash_bootstraps_with_prompt_command_array);
     register_test!(test_bash_bootstraps_with_prompt_command_array_that_sets_ps1);

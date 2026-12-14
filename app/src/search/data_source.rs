@@ -33,10 +33,6 @@ lazy_static! {
         primary_text: "sessions:",
         aliases: vec![]
     };
-    static ref LAUNCH_CONFIG_FILTER_ATOM: FilterAtom = FilterAtom {
-        primary_text: "launch_configs:",
-        aliases: vec![]
-    };
     static ref AI_PROMPTS_FILTER_ATOM: FilterAtom = FilterAtom {
         primary_text: "ai_history:",
         aliases: vec![]
@@ -127,9 +123,6 @@ pub enum QueryFilter {
     /// Filter results for open sessions.
     Sessions,
 
-    /// Filter results for launch configurations.
-    LaunchConfigurations,
-
     /// Filter results for files.
     Files,
 
@@ -155,9 +148,6 @@ impl QueryFilter {
             QueryFilter::NaturalLanguage => crate::t!("search-filter-placeholder-natural-language"),
             QueryFilter::Actions => crate::t!("search-filter-placeholder-actions"),
             QueryFilter::Sessions => crate::t!("search-filter-placeholder-sessions"),
-            QueryFilter::LaunchConfigurations => {
-                crate::t!("search-filter-placeholder-launch-configurations")
-            }
 
             QueryFilter::Files => crate::t!("search-filter-placeholder-files"),
             QueryFilter::Commands => crate::t!("search-filter-placeholder-commands"),
@@ -172,7 +162,6 @@ impl QueryFilter {
             QueryFilter::NaturalLanguage => &NATURAL_LANGUAGE_FILTER_ATOM,
             QueryFilter::Actions => &ACTIONS_FILTER_ATOM,
             QueryFilter::Sessions => &SESSIONS_FILTER_ATOM,
-            QueryFilter::LaunchConfigurations => &LAUNCH_CONFIG_FILTER_ATOM,
             QueryFilter::Files => &FILES_FILTER_ATOM,
             QueryFilter::Commands => &COMMANDS_FILTER_ATOM,
             QueryFilter::Blocks => &BLOCKS_FILTER_ATOM,
@@ -187,9 +176,6 @@ impl QueryFilter {
             QueryFilter::NaturalLanguage => crate::t!("search-filter-display-natural-language"),
             QueryFilter::Actions => crate::t!("search-filter-display-actions"),
             QueryFilter::Sessions => crate::t!("search-filter-display-sessions"),
-            QueryFilter::LaunchConfigurations => {
-                crate::t!("search-filter-display-launch-configurations")
-            }
 
             QueryFilter::Files => crate::t!("search-filter-display-files"),
             QueryFilter::Commands => crate::t!("search-filter-display-commands"),
@@ -210,7 +196,6 @@ impl QueryFilter {
             }
             QueryFilter::Actions => None,
             QueryFilter::Sessions => Some("bundled/svg/terminal-input.svg"),
-            QueryFilter::LaunchConfigurations => Some("bundled/svg/navigation.svg"),
             QueryFilter::Files => Some("bundled/svg/completion-file.svg"),
             QueryFilter::Commands => Some("bundled/svg/terminal.svg"),
             QueryFilter::Blocks => Some("bundled/svg/block.svg"),

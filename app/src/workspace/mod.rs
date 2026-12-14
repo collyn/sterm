@@ -7,7 +7,6 @@ pub(crate) mod cross_window_tab_drag;
 mod global_actions;
 pub mod header_toolbar_editor;
 pub mod header_toolbar_item;
-pub mod hoa_onboarding;
 mod home;
 mod lightbox_view;
 mod native_modal;
@@ -28,7 +27,6 @@ use crate::pane_group::TabBarHoverIndex;
 use crate::server::telemetry::PaletteSource;
 use crate::settings_view::{self, flags, SettingsSection};
 use crate::tab::uses_vertical_tabs;
-use crate::tab_configs;
 
 use crate::channel::ChannelState;
 
@@ -64,7 +62,7 @@ use crate::workspace::view::{
     LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME, LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
     NEW_TAB_BINDING_NAME, NEW_TERMINAL_TAB_BINDING_NAME, OPEN_GLOBAL_SEARCH_BINDING_NAME,
     TOGGLE_NOTIFICATION_MAILBOX_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
-    TOGGLE_RIGHT_PANEL_BINDING_NAME, TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME,
+    TOGGLE_RIGHT_PANEL_BINDING_NAME,
     TOGGLE_VERTICAL_TABS_PANEL_BINDING_NAME,
 };
 pub use one_time_modal_model::OneTimeModalModel;
@@ -80,9 +78,6 @@ pub fn init(app: &mut AppContext) {
     modal::init(app);
     native_modal::init(app);
     lightbox_view::init(app);
-    crate::tab_configs::remove_confirmation_dialog::init(app);
-    hoa_onboarding::init(app);
-    tab_configs::session_config_modal::init(app);
     view::zap_launch_modal::init(app);
     view::global_search::view::GlobalSearchView::init(app);
     view::right_panel::RightPanelView::init(app);
@@ -101,19 +96,6 @@ pub fn init(app: &mut AppContext) {
         WorkspaceAction::DumpDebugInfo,
         id!("Workspace"),
     )]);
-    app.register_fixed_bindings([
-        FixedBinding::new(
-            "escape",
-            WorkspaceAction::DismissSessionConfigTabConfigChip,
-            id!("Workspace") & id!(flags::SESSION_CONFIG_TAB_CONFIG_CHIP_OPEN),
-        ),
-        FixedBinding::new(
-            "enter",
-            WorkspaceAction::DismissSessionConfigTabConfigChip,
-            id!("Workspace") & id!(flags::SESSION_CONFIG_TAB_CONFIG_CHIP_OPEN),
-        ),
-    ]);
-
     if ChannelState::enable_debug_features() {
         // 根据平台选择本地 crash 描述对应的 fluent key
         let crash_description = if cfg!(target_os = "macos") {
@@ -162,12 +144,6 @@ pub fn init(app: &mut AppContext) {
                     "workspace:use_local_opencode_warp_plugin",
                     crate::t!("keybinding-desc-workspace-use-local-opencode-warp-plugin"),
                     WorkspaceAction::UseLocalOpenCodeWarpPlugin,
-                )
-                .with_context_predicate(id!("Workspace")),
-                EditableBinding::new(
-                    "workspace:open_session_config_modal",
-                    crate::t!("keybinding-desc-workspace-open-session-config-modal"),
-                    WorkspaceAction::ShowSessionConfigModal,
                 )
                 .with_context_predicate(id!("Workspace")),
             ]);
@@ -261,15 +237,6 @@ pub fn init(app: &mut AppContext) {
             )
             .with_group(bindings::BindingGroup::Settings.as_str()),
         ]);
-    }
-
-    if ContextFlag::LaunchConfigurations.is_enabled() {
-        app.register_fixed_bindings([FixedBinding::custom(
-            CustomAction::SaveCurrentConfig,
-            WorkspaceAction::OpenLaunchConfigSaveModal,
-            crate::t!("keybinding-desc-workspace-save-launch-config"),
-            id!("Workspace"),
-        )]);
     }
 
     if ChannelState::channel() == Channel::Integration {
@@ -401,14 +368,6 @@ pub fn init(app: &mut AppContext) {
         )
         .with_context_predicate(id!("Workspace"))
         .with_group(bindings::BindingGroup::Settings.as_str()),
-        EditableBinding::new(
-            TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME,
-            crate::t!("keybinding-desc-workspace-toggle-tab-configs-menu"),
-            WorkspaceAction::ToggleTabConfigsMenu,
-        )
-        .with_context_predicate(id!("Workspace"))
-        .with_mac_key_binding("cmd-ctrl-t")
-        .with_linux_or_windows_key_binding("ctrl-alt-shift-T"),
         EditableBinding::new(
             "workspace:activate_first_tab",
             crate::t!("keybinding-desc-workspace-activate-1st-tab"),
@@ -827,17 +786,6 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(id!("Workspace"))
         .with_custom_action(CustomAction::NavigationPalette),
         EditableBinding::new(
-            "workspace:toggle_launch_config_palette",
-            crate::t!("keybinding-desc-workspace-toggle-launch-config-palette"),
-            WorkspaceAction::TogglePalette {
-                mode: PaletteMode::LaunchConfig,
-                source: PaletteSource::Keybinding,
-            },
-        )
-        .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::LaunchConfigPalette)
-        .with_enabled(|| ContextFlag::LaunchConfigurations.is_enabled()),
-        EditableBinding::new(
             "workspace:toggle_files_palette",
             crate::t!("keybinding-desc-workspace-toggle-files-palette"),
             WorkspaceAction::TogglePalette {
@@ -847,14 +795,6 @@ pub fn init(app: &mut AppContext) {
         )
         .with_context_predicate(id!("Workspace"))
         .with_custom_action(CustomAction::FilesPalette),
-        EditableBinding::new(
-            "workspace:open_launch_config_save_modal",
-            crate::t!("keybinding-desc-workspace-save-launch-config"),
-            WorkspaceAction::OpenLaunchConfigSaveModal,
-        )
-        .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::SaveCurrentConfig)
-        .with_enabled(|| ContextFlag::LaunchConfigurations.is_enabled()),
     ]);
 
     if FeatureFlag::Autoupdate.is_enabled() {

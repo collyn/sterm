@@ -58,7 +58,7 @@ use crate::util::file::external_editor::Editor;
 use crate::util::file::external_editor::EditorSettings;
 use crate::util::openable_file_type::FileTarget;
 #[cfg(feature = "local_fs")]
-use crate::util::openable_file_type::{resolve_file_target_with_editor_choice, EditorLayout};
+use crate::util::openable_file_type::EditorLayout;
 
 #[cfg(not(target_family = "wasm"))]
 use crate::terminal::cli_agent_sessions::plugin_manager::{plugin_manager_for, PluginModalKind};
@@ -72,9 +72,6 @@ use crate::workspace::view::zap_launch_modal::{ZapLaunchModal, ZapLaunchModalEve
 use serde_json;
 use warpui::notification::NotificationSendError;
 
-use super::hoa_onboarding::{
-    mark_hoa_onboarding_completed, HoaOnboardingFlow, HoaOnboardingFlowEvent, HoaOnboardingStep,
-};
 use super::lightbox_view::{LightboxParams, LightboxView, LightboxViewEvent};
 use super::util;
 use super::WorkspaceRegistry;
@@ -88,7 +85,6 @@ use crate::auth::{AuthView, AuthViewEvent, AuthViewVariant};
 use crate::code::editor_management::CodeManager;
 use crate::code::editor_management::CodeSource;
 use crate::code_review::telemetry_event::CodeReviewPaneEntrypoint;
-use crate::launch_configs::launch_config::WindowTemplate;
 use crate::pane_group::{CodeReviewPanelArg, PaneGroup, PaneId, TerminalPaneId};
 use crate::quit_warning::UnsavedStateSummary;
 use crate::search::command_palette::view::NavigationMode;
@@ -134,10 +130,9 @@ use crate::banner::BannerState;
 use crate::changelog_model::{ChangelogModel, ChangelogRequestType, Event as ChangelogEvent};
 use crate::context_chips::ChipRuntimeCapabilities;
 use crate::menu::{
-    Event as MenuEvent, Menu, MenuItem, MenuItemFields, MenuSelectionSource,
+    Event as MenuEvent, Menu, MenuItem, MenuItemFields,
     DEFAULT_WIDTH as MENU_DEFAULT_WIDTH,
 };
-use crate::modal::{Modal, ModalEvent, ModalViewState};
 use crate::network::{NetworkStatus, NetworkStatusEvent};
 #[cfg(feature = "local_fs")]
 use crate::pane_group::FilePane;
@@ -158,12 +153,10 @@ use crate::resource_center::{
     mark_feature_used_and_write_to_user_defaults, skip_tips_and_write_to_user_defaults,
     ResourceCenterEvent, ResourceCenterPage, ResourceCenterView, Tip, TipAction, TipsCompleted,
 };
-use crate::root_view::{NewWorkspaceSource, OpenLaunchConfigArg};
+use crate::root_view::NewWorkspaceSource;
 use crate::search::command_search::searcher::{AcceptedHistoryItem, CommandSearchItemAction};
 use crate::search::command_search::view::{CommandSearchEvent, CommandSearchView};
-use crate::server::telemetry::{
-    AddTabWithShellSource, CloseTarget, FileTreeSource, LaunchConfigUiLocation,
-};
+use crate::server::telemetry::{AddTabWithShellSource, CloseTarget, FileTreeSource};
 use crate::server_time::ServerTime;
 use crate::session_management::{SessionNavigationData, SessionSource};
 use crate::settings::{
@@ -211,12 +204,6 @@ use crate::themes::theme_deletion_modal::{ThemeDeletionModal, ThemeDeletionModal
 use crate::tips::{TipsEvent, TipsView};
 use crate::ui_components::buttons::{combo_inner_button, icon_button_with_color};
 use crate::undo_close::UndoCloseStack;
-#[cfg(feature = "local_fs")]
-use crate::user_config::{
-    ensure_default_worktree_config, find_unused_tab_config_path, find_unused_toml_path,
-    find_unused_worktree_config_path, materialize_default_worktree_config, sanitize_toml_base_name,
-    tab_configs_dir,
-};
 use crate::user_config::{WarpConfig, WarpConfigUpdateEvent};
 use crate::util::bindings::{keybinding_name_to_display_string, keybinding_name_to_keystroke};
 use crate::util::links;
@@ -224,9 +211,6 @@ use crate::util::traffic_lights::{traffic_light_data, TrafficLightMouseStates, T
 use crate::util::truncation::truncate_from_end;
 #[cfg(target_family = "wasm")]
 use crate::view_components::action_button::ActionButton;
-use crate::view_components::callout_bubble::{
-    render_callout_bubble, CalloutArrowDirection, CalloutArrowPosition, CalloutBubbleConfig,
-};
 use crate::view_components::{DismissibleToast, DismissibleToastStack, ToastLink};
 use crate::window_settings::{WindowSettings, WindowSettingsChangedEvent, ZoomLevel};
 use crate::workspace::action::CommandSearchOptions;
@@ -240,8 +224,7 @@ use crate::{send_telemetry_from_ctx, GlobalResourceHandles};
 use itertools::Itertools;
 use parking_lot::FairMutex;
 use pathfinder_geometry::rect::RectF;
-use repo_metadata::repositories::DetectedRepositories;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 #[cfg(feature = "local_fs")]
 use std::convert::TryFrom;
 use std::time::Duration;
@@ -249,7 +232,7 @@ use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 use warp_core::context_flag::ContextFlag;
 use warp_core::semantic_selection::SemanticSelection;
-use warp_util::path::{user_friendly_path, LineAndColumnArg};
+use warp_util::path::LineAndColumnArg;
 use warpui::fonts::Weight;
 use warpui::modals::{AlertDialogWithCallbacks, AppModalCallback};
 
@@ -267,7 +250,7 @@ use warpui::{elements::MouseStateHandle, fonts::Properties};
 use crate::{autoupdate, channel::ChannelState};
 
 use crate::editor::{
-    EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
+    EditorView, Event as EditorEvent, SingleLineEditorOptions,
     TextOptions,
 };
 use crate::persistence::ModelEvent;
@@ -289,27 +272,12 @@ use super::tab_settings::{
 use super::util::{
     PaneViewLocator, TabMovement, WelcomeTipsViewState, WorkspaceMouseStates, WorkspaceState,
 };
-use crate::launch_configs::save_modal::{LaunchConfigModalEvent, LaunchConfigSaveModal};
-use crate::tab_configs::action_sidecar::SidecarItemKind;
-use crate::tab_configs::remove_confirmation_dialog::{
-    RemoveTabConfigConfirmationDialog, RemoveTabConfigConfirmationEvent,
-};
-use crate::tab_configs::session_config_modal::{SessionConfigModal, SessionConfigModalEvent};
-use crate::tab_configs::telemetry::{
-    ExistingTabConfigOpenMode, GuidedModalSessionType, TabConfigsTelemetryEvent,
-};
-#[cfg(feature = "local_fs")]
-use crate::tab_configs::telemetry::{NewWorktreeConfigOpenSource, WorktreeBranchNamingMode};
-use crate::tab_configs::{
-    NewWorktreeModal, NewWorktreeModalEvent, TabConfigParamsModal, TabConfigParamsModalEvent,
-};
-
 use crate::code::editor::{add_color, remove_color};
 use crate::palette::PaletteMode;
 use crate::search::command_palette::view::{Event as CommandPaletteEvent, View as CommandPalette};
 use crate::server::telemetry::{NotificationsTurnedOnSource, PaletteSource, TabRenameEvent};
 use crate::tab::{
-    tab_position_id, uses_vertical_tabs, NewSessionMenuItem, PaneNameMenuTarget, SelectedTabColor,
+    tab_position_id, uses_vertical_tabs, PaneNameMenuTarget, SelectedTabColor,
     TabBarState, TabComponent, TabData, TabTelemetryAction, TAB_BAR_BORDER_HEIGHT,
 };
 use crate::terminal::view::ssh_file_upload::FileUploadId;
@@ -331,9 +299,8 @@ use std::path::PathBuf;
 use std::process;
 use std::sync::{mpsc, Mutex};
 use std::{cmp::Ordering, sync::Arc};
-use warp_core::ui::theme::{color::internal_colors, phenomenon::PhenomenonStyle, Fill};
+use warp_core::ui::theme::{color::internal_colors, Fill};
 use warp_core::ui::{color::coloru_with_opacity, Icon};
-use warp_editor::editor::NavigationKey;
 use warpui::keymap::Context;
 use warpui::notification::{RequestPermissionsOutcome, UserNotification};
 use warpui::platform::{
@@ -347,7 +314,7 @@ use warpui::{
     },
     elements::{
         Align, Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
-        CrossAxisAlignment, Dismiss, Element, Empty, Expanded, Fill as ElementFill, Flex,
+        CrossAxisAlignment, Dismiss, Element, Empty, Expanded, Flex,
         Highlight, Hoverable, MainAxisAlignment, MainAxisSize, OffsetPositioning, ParentAnchor,
         ParentElement, ParentOffsetBounds, PositionedElementAnchor, PositionedElementOffsetBounds,
         Radius, SavePosition, Shrinkable, Stack, Text,
@@ -356,7 +323,7 @@ use warpui::{
     AppContext, Entity, TypedActionView, UpdateView, View, ViewContext, ViewHandle,
 };
 use warpui::{
-    EntityId, FocusContext, ModelHandle, SingletonEntity, UpdateModel, ViewAsRef, WeakViewHandle,
+    EntityId, FocusContext, ModelHandle, SingletonEntity, ViewAsRef, WeakViewHandle,
     WindowId,
 };
 
@@ -423,15 +390,6 @@ const TOGGLE_RESOURCE_CENTER_KEYBINDING_NAME: &str = "workspace:toggle_resource_
 
 /// Shared position ID for the new-session sidecar overlay. Used for both the
 /// `SavePosition` wrapper and the safe-zone rect lookup.
-const NEW_SESSION_SIDECAR_POSITION_ID: &str = "new_session_sidecar";
-const NEW_SESSION_SIDECAR_WIDTH: f32 = 300.;
-const NEW_SESSION_SIDECAR_SEARCH_BOX_HEIGHT: f32 = 32.;
-const NEW_SESSION_SIDECAR_SEARCH_BOX_HORIZONTAL_PADDING: f32 = 12.;
-const NEW_SESSION_SIDECAR_SEARCH_BOX_VERTICAL_PADDING: f32 = 6.;
-const NEW_SESSION_SIDECAR_FOOTER_HORIZONTAL_PADDING: f32 = 16.;
-const NEW_SESSION_SIDECAR_FOOTER_VERTICAL_PADDING: f32 = 8.;
-const SESSION_CONFIG_TAB_CONFIG_CHIP_TEXT: &str = "Access your tab configs here.";
-const SESSION_CONFIG_TAB_CONFIG_CHIP_WIDTH: f32 = 206.;
 const SHOW_SETTINGS_KEYBINDING_NAME: &str = "workspace:show_settings";
 pub const TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME: &str = "workspace:toggle_command_palette";
 
@@ -450,7 +408,6 @@ pub(crate) const OPEN_GLOBAL_SEARCH_BINDING_NAME: &str = "workspace:open_global_
 pub(crate) const NEW_TAB_BINDING_NAME: &str = "workspace:new_tab";
 pub(crate) const NEW_TERMINAL_TAB_BINDING_NAME: &str = "workspace:new_terminal_tab";
 pub(crate) const NEW_AGENT_TAB_BINDING_NAME: &str = "workspace:new_agent_tab";
-pub(crate) const TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME: &str = "workspace:toggle_tab_configs_menu";
 
 // Editable left panel toolbelt keybindings.
 pub(crate) const LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME: &str =
@@ -489,12 +446,6 @@ lazy_static! {
     static ref PANEL_CORNER_RADIUS: CornerRadius = CornerRadius::with_all(Radius::Pixels(8.));
     static ref PANEL_HEADER_CORNER_RADIUS: CornerRadius =
         CornerRadius::with_top(Radius::Pixels(8.));
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum TabConfigsMenuOpenSource {
-    KeyboardShortcut,
-    Pointer,
 }
 
 /// This enumerates the different kinds of banners we show to the user.
@@ -600,13 +551,7 @@ type RemoteUploadId = (TerminalPaneId, FileUploadId);
 type WorkspaceMenuHandles = (
     ViewHandle<Menu<WorkspaceAction>>,
     ViewHandle<Menu<WorkspaceAction>>,
-    ViewHandle<Menu<NewSessionSidecarSelection>>,
 );
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum NewSessionSidecarSelection {
-    OpenWorktreeRepo { repo_path: String },
-}
 
 #[derive(Debug, Default)]
 struct FileUploadSessions {
@@ -692,12 +637,6 @@ struct ModalWithTab<V> {
     /// closes so we can clear the custom tab title.
     tab_pane_group_id: Option<EntityId>,
 }
-/// Context saved when the session config modal triggers `open_tab_config` and
-/// the tab config has params (worktree). The params modal opens asynchronously,
-/// so we store what we need to finish the tab replacement when it completes.
-struct PendingSessionConfigReplacement {
-    old_pane_group_id: EntityId,
-}
 /// Snapshot of a tab used to move it between workspaces or into a new window.
 /// Built by `Workspace::tab_transfer_info_at_index` and consumed by
 /// `insert_transferred_tab_at_index`. Captures the pane group handle, visual
@@ -753,13 +692,6 @@ pub struct Workspace {
     welcome_tips_view_state: WelcomeTipsViewState,
     welcome_tips_view: ViewHandle<TipsView>,
     model_event_sender: Option<mpsc::SyncSender<ModelEvent>>,
-    launch_config_save_modal: ModalViewState<LaunchConfigSaveModal>,
-    tab_config_params_modal: ModalViewState<Modal<TabConfigParamsModal>>,
-    session_config_modal: ModalViewState<Modal<SessionConfigModal>>,
-    pending_session_config_replacement: Option<PendingSessionConfigReplacement>,
-    pending_session_config_tab_config_chip: bool,
-    show_session_config_tab_config_chip: bool,
-    new_worktree_modal: ModalViewState<Modal<NewWorktreeModal>>,
     close_session_confirmation_dialog: ViewHandle<CloseSessionConfirmationDialog>,
     resource_center_view: ViewHandle<ResourceCenterView>,
     command_search_view: ViewHandle<CommandSearchView>,
@@ -814,10 +746,8 @@ pub struct Workspace {
     right_panel_view: ViewHandle<RightPanelView>,
     working_directories_model: ModelHandle<pane_group::WorkingDirectoriesModel>,
     lightbox_view: Option<ViewHandle<LightboxView>>,
-    hoa_onboarding_flow: Option<ViewHandle<HoaOnboardingFlow>>,
     /// Pinned position for the vertical tabs callout so it doesn't move when
     /// the user toggles between vertical and horizontal tabs.
-    hoa_vtabs_callout_pinned_position: Option<Vector2F>,
     /// When true, this workspace was created to receive a transferred PaneGroup.
     /// The placeholder tab will be replaced when adopt_transferred_pane_group is called.
     pending_pane_group_transfer: bool,
@@ -829,18 +759,6 @@ pub struct Workspace {
     /// for a multi-tab cross-window drag. Reduces chrome (e.g. hides traffic
     /// lights). Cleared when the preview is promoted or hands off its tab.
     is_tab_drag_preview: bool,
-    /// Sidecar menu for submenu-parent items (Terminal, New worktree config) in the
-    /// new-session dropdown. Shown as a positioned overlay next to the hovered
-    /// parent item, following the model picker sidecar pattern.
-    new_session_sidecar_menu: ViewHandle<Menu<NewSessionSidecarSelection>>,
-    show_new_session_sidecar: bool,
-    worktree_sidecar_active: bool,
-    worktree_sidecar_search_editor: ViewHandle<EditorView>,
-    worktree_sidecar_search_query: String,
-    new_session_sidecar_add_repo_mouse_state: MouseStateHandle,
-    tab_config_action_sidecar_item: Option<SidecarItemKind>,
-    tab_config_action_sidecar_mouse_states: crate::tab_configs::action_sidecar::SidecarMouseStates,
-    remove_tab_config_confirmation_dialog: ViewHandle<RemoveTabConfigConfirmationDialog>,
 }
 
 impl Workspace {
@@ -869,147 +787,13 @@ impl Workspace {
         }
     }
 
-    /// Clears the worktree sidecar state and hides the sidecar.
-    fn clear_worktree_sidecar_state(&mut self, ctx: &mut ViewContext<Self>) {
-        self.show_new_session_sidecar = false;
-        self.worktree_sidecar_active = false;
-        self.worktree_sidecar_search_query.clear();
-        self.worktree_sidecar_search_editor
-            .update(ctx, |editor, ctx| {
-                editor.clear_buffer(ctx);
-            });
-        self.new_session_sidecar_menu.update(ctx, |menu, view_ctx| {
-            menu.clear_pinned_header_builder();
-            menu.clear_pinned_footer_builder();
-            menu.set_content_padding_overrides(None, None);
-            menu.reset_selection(view_ctx);
-        });
-    }
-
     fn close_new_session_dropdown_menu(&mut self, ctx: &mut ViewContext<Self>) {
         self.show_new_session_dropdown_menu = None;
-        self.tab_config_action_sidecar_item = None;
-        self.clear_worktree_sidecar_state(ctx);
         self.new_session_dropdown_menu.update(ctx, |menu, _| {
             menu.set_safe_zone_target(None);
             menu.set_submenu_being_shown_for_item_index(None);
         });
         ctx.notify();
-    }
-
-    fn select_first_worktree_sidecar_repo(&mut self, ctx: &mut ViewContext<Self>) {
-        self.new_session_sidecar_menu.update(ctx, |menu, view_ctx| {
-            if menu.items_len() > 1 {
-                menu.set_selected_by_index(1, view_ctx);
-            } else {
-                menu.reset_selection(view_ctx);
-            }
-        });
-    }
-
-    fn reset_worktree_sidecar_repo_selection(&mut self, ctx: &mut ViewContext<Self>) {
-        self.new_session_sidecar_menu.update(ctx, |menu, view_ctx| {
-            menu.reset_selection(view_ctx);
-        });
-    }
-
-    fn navigate_worktree_sidecar_selection(
-        &mut self,
-        select_next: bool,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.new_session_sidecar_menu.update(ctx, |menu, view_ctx| {
-            let items_len = menu.items_len();
-            if items_len <= 1 {
-                return;
-            }
-
-            match menu.selected_index() {
-                Some(_) if select_next => menu.select_next(view_ctx),
-                Some(_) => menu.select_previous(view_ctx),
-                None if select_next => menu.set_selected_by_index(1, view_ctx),
-                None => menu.set_selected_by_index(items_len.saturating_sub(1), view_ctx),
-            }
-        });
-    }
-
-    fn confirm_worktree_sidecar_selection(&mut self, ctx: &mut ViewContext<Self>) {
-        let selected_selection = self.new_session_sidecar_menu.update(ctx, |menu, view_ctx| {
-            if menu.items_len() <= 1 {
-                return None;
-            }
-
-            if menu.selected_index().is_none() {
-                menu.set_selected_by_index(1, view_ctx);
-            }
-
-            menu.selected_item().and_then(|item| match item {
-                MenuItem::Item(fields) => fields.on_select_action().cloned(),
-                _ => None,
-            })
-        });
-
-        if let Some(selection) = selected_selection {
-            self.execute_new_session_sidecar_selection(selection, ctx);
-            self.close_new_session_dropdown_menu(ctx);
-        }
-    }
-
-    fn sync_new_session_sidecar_selection_to_hover(&mut self, ctx: &mut ViewContext<Self>) {
-        self.new_session_sidecar_menu.update(ctx, |menu, view_ctx| {
-            let Some(hovered_index) = menu.hovered_index() else {
-                return;
-            };
-            let hovered_item_has_action = menu
-                .items()
-                .get(hovered_index)
-                .and_then(MenuItem::item_on_select_action)
-                .is_some();
-
-            if hovered_item_has_action && menu.selected_index() != Some(hovered_index) {
-                menu.set_selected_by_index(hovered_index, view_ctx);
-            }
-        });
-    }
-
-    fn build_worktree_sidecar_search_input(ctx: &mut ViewContext<Self>) -> ViewHandle<EditorView> {
-        let editor = ctx.add_typed_action_view(|ctx| {
-            let appearance = Appearance::as_ref(ctx);
-            let mut editor = EditorView::single_line(
-                SingleLineEditorOptions {
-                    text: TextOptions::ui_text(Some(appearance.ui_font_size()), appearance),
-                    select_all_on_focus: true,
-                    clear_selections_on_blur: true,
-                    propagate_and_no_op_vertical_navigation_keys:
-                        PropagateAndNoOpNavigationKeys::Always,
-                    ..Default::default()
-                },
-                ctx,
-            );
-            editor.set_placeholder_text(crate::t!("workspace-search-repos-placeholder"), ctx);
-            editor
-        });
-        ctx.subscribe_to_view(&editor, |me, editor_view, event, ctx| match event {
-            EditorEvent::Edited(_) => {
-                me.worktree_sidecar_search_query = editor_view.as_ref(ctx).buffer_text(ctx);
-                me.refresh_worktree_sidecar_if_active(ctx);
-                ctx.notify();
-            }
-            EditorEvent::Escape => {
-                me.close_new_session_dropdown_menu(ctx);
-            }
-            EditorEvent::Navigate(NavigationKey::Up) => {
-                me.navigate_worktree_sidecar_selection(false, ctx);
-            }
-            EditorEvent::Navigate(NavigationKey::Down) => {
-                me.navigate_worktree_sidecar_selection(true, ctx);
-            }
-            EditorEvent::Enter => {
-                me.confirm_worktree_sidecar_selection(ctx);
-            }
-            _ => {}
-        });
-        editor
     }
 
     fn vertical_tabs_search_input(ctx: &mut ViewContext<Self>) -> ViewHandle<EditorView> {
@@ -1358,283 +1142,7 @@ impl Workspace {
             me.handle_new_session_menu_event(event, ctx);
         });
 
-        let new_session_sidecar = ctx.add_typed_action_view(|_ctx| {
-            let mut menu = Menu::new()
-                .without_item_action_dispatch()
-                .with_width(NEW_SESSION_SIDECAR_WIDTH)
-                .with_menu_variant(crate::menu::MenuVariant::scrollable());
-            menu.set_height(400.);
-            menu
-        });
-        ctx.subscribe_to_view(&new_session_sidecar, move |me, _, event, ctx| {
-            me.handle_new_session_sidecar_event(event, ctx);
-        });
-
-        (tab_right_click_menu, new_session_menu, new_session_sidecar)
-    }
-
-    fn build_launch_config_save_modal(
-        ctx: &mut ViewContext<Self>,
-    ) -> ModalViewState<LaunchConfigSaveModal> {
-        let launch_config_save_modal = ctx.add_typed_action_view(LaunchConfigSaveModal::new);
-        ctx.subscribe_to_view(&launch_config_save_modal, move |me, _, event, ctx| {
-            me.handle_launch_config_save_modal_event(event, ctx);
-        });
-
-        ModalViewState::new(launch_config_save_modal)
-    }
-
-    fn build_tab_config_params_modal(
-        ctx: &mut ViewContext<Self>,
-    ) -> ModalViewState<Modal<TabConfigParamsModal>> {
-        let body = ctx.add_typed_action_view(TabConfigParamsModal::new);
-        // Subscribe to body events before moving `body` into the Modal closure.
-        ctx.subscribe_to_view(&body, |me, _, event, ctx| {
-            me.handle_tab_config_params_modal_body_event(event, ctx);
-        });
-        let modal = ctx.add_typed_action_view(|ctx| {
-            Modal::new(None, body, ctx)
-                .with_modal_style(UiComponentStyles {
-                    width: Some(460.),
-                    height: Some(480.),
-                    ..Default::default()
-                })
-                .with_body_style(UiComponentStyles {
-                    padding: Some(Coords::uniform(0.)),
-                    height: Some(480.),
-                    background: Some(ElementFill::None),
-                    ..Default::default()
-                })
-                .with_dismiss_on_click()
-        });
-        ctx.subscribe_to_view(&modal, |me, _, event, ctx| {
-            me.handle_tab_config_params_modal_event(event, ctx);
-        });
-        ModalViewState::new(modal)
-    }
-
-    fn build_session_config_modal(
-        ctx: &mut ViewContext<Self>,
-    ) -> ModalViewState<Modal<SessionConfigModal>> {
-        let body = ctx.add_typed_action_view(SessionConfigModal::new);
-        ctx.subscribe_to_view(&body, |me, _, event, ctx| {
-            me.handle_session_config_modal_event(event, ctx);
-        });
-        let modal = ctx.add_typed_action_view(|ctx| {
-            Modal::new(None, body, ctx)
-                .close_modal_button_disabled()
-                .with_modal_style(UiComponentStyles {
-                    width: Some(424.),
-                    ..Default::default()
-                })
-                .with_background_opacity(0)
-                .with_body_style(UiComponentStyles {
-                    padding: Some(Coords::uniform(0.)),
-                    ..Default::default()
-                })
-                .with_header_style(UiComponentStyles {
-                    height: Some(0.),
-                    padding: Some(Coords::uniform(0.)),
-                    ..Default::default()
-                })
-        });
-        ctx.subscribe_to_view(&modal, |me, _, event, ctx| {
-            if matches!(event, ModalEvent::Close) {
-                me.close_session_config_modal(ctx);
-            }
-        });
-        ModalViewState::new(modal)
-    }
-
-    fn build_new_worktree_modal(
-        ctx: &mut ViewContext<Self>,
-    ) -> ModalViewState<Modal<NewWorktreeModal>> {
-        let body = ctx.add_typed_action_view(NewWorktreeModal::new);
-        ctx.subscribe_to_view(&body, |me, _, event, ctx| {
-            me.handle_new_worktree_modal_body_event(event, ctx);
-        });
-        let modal = ctx.add_typed_action_view(|ctx| {
-            // We intentionally pass `None` for the title so the Modal renders
-            // no built-in header — the body view renders its own header to
-            // match the Figma mock exactly (bold title + X close + ESC badge).
-            Modal::new(None, body, ctx)
-                .with_modal_style(UiComponentStyles {
-                    width: Some(460.),
-                    height: Some(480.),
-                    ..Default::default()
-                })
-                .with_body_style(UiComponentStyles {
-                    padding: Some(Coords {
-                        top: 0.,
-                        bottom: 0.,
-                        left: 0.,
-                        right: 0.,
-                    }),
-                    height: Some(480.),
-                    background: Some(ElementFill::None),
-                    ..Default::default()
-                })
-        });
-        ctx.subscribe_to_view(&modal, |me, _, event, ctx| {
-            me.handle_new_worktree_modal_event(event, ctx);
-        });
-        ModalViewState::new(modal)
-    }
-
-    fn build_remove_tab_config_confirmation_dialog(
-        ctx: &mut ViewContext<Self>,
-    ) -> ViewHandle<RemoveTabConfigConfirmationDialog> {
-        let dialog = ctx.add_typed_action_view(RemoveTabConfigConfirmationDialog::new);
-        ctx.subscribe_to_view(&dialog, |me, _, event, ctx| {
-            me.handle_remove_tab_config_confirmation_event(event, ctx);
-        });
-        dialog
-    }
-
-    #[cfg(feature = "local_fs")]
-    fn handle_remove_tab_config_confirmation_event(
-        &mut self,
-        event: &RemoveTabConfigConfirmationEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match event {
-            RemoveTabConfigConfirmationEvent::Confirm { path } => {
-                // If the removed config was the default, revert to Terminal.
-                let ai_settings = AISettings::as_ref(ctx);
-                let is_removed_default = ai_settings.default_session_mode(ctx)
-                    == DefaultSessionMode::TabConfig
-                    && ai_settings.default_tab_config_path() == path.to_string_lossy();
-                if is_removed_default {
-                    AISettings::handle(ctx).update(ctx, |settings, ctx| {
-                        report_if_error!(settings
-                            .default_session_mode_internal
-                            .set_value(DefaultSessionMode::Terminal, ctx));
-                        report_if_error!(settings
-                            .default_tab_config_path
-                            .set_value(String::new(), ctx));
-                    });
-                }
-                if let Err(e) = std::fs::remove_file(path) {
-                    log::warn!("Failed to remove tab config file: {e:?}");
-                    self.toast_stack.update(ctx, |toast_stack, ctx| {
-                        toast_stack.add_ephemeral_toast(
-                            DismissibleToast::error(format!("Failed to remove tab config: {e}")),
-                            ctx,
-                        );
-                    });
-                } else {
-                    WarpConfig::handle(ctx).update(ctx, |warp_config, ctx| {
-                        warp_config.remove_tab_config_by_path(path, ctx);
-                    });
-                }
-                self.current_workspace_state
-                    .is_remove_tab_config_dialog_open = false;
-                ctx.notify();
-            }
-            RemoveTabConfigConfirmationEvent::Cancel => {
-                self.current_workspace_state
-                    .is_remove_tab_config_dialog_open = false;
-                ctx.notify();
-            }
-        }
-    }
-
-    #[cfg(not(feature = "local_fs"))]
-    fn handle_remove_tab_config_confirmation_event(
-        &mut self,
-        _event: &RemoveTabConfigConfirmationEvent,
-        _ctx: &mut ViewContext<Self>,
-    ) {
-        log::error!("Cannot delete a tab config from the web");
-    }
-
-    fn handle_session_config_modal_event(
-        &mut self,
-        event: &SessionConfigModalEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match event {
-            SessionConfigModalEvent::Completed(selection) => {
-                send_telemetry_from_ctx!(
-                    TabConfigsTelemetryEvent::GuidedModalSubmitted {
-                        session_type: GuidedModalSessionType::from(&selection.session_type),
-                        enable_worktree: selection.enable_worktree,
-                        autogenerate_worktree_branch_name: selection
-                            .autogenerate_worktree_branch_name,
-                    },
-                    ctx
-                );
-                self.close_session_config_modal(ctx);
-                self.handle_session_config_completed(selection, ctx);
-
-                // Show the chip only when no params modal followed.
-                if !self.current_workspace_state.is_tab_config_params_modal_open {
-                    self.promote_session_config_tab_config_chip(ctx);
-                }
-            }
-            SessionConfigModalEvent::Dismissed => {
-                // No tab config was created, so don't show the chip.
-                self.pending_session_config_tab_config_chip = false;
-                self.close_session_config_modal(ctx);
-            }
-        }
-    }
-
-    #[cfg(feature = "local_fs")]
-    fn handle_session_config_completed(
-        &mut self,
-        selection: &crate::tab_configs::session_config::SessionConfigSelection,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        use crate::tab_configs::session_config::{build_tab_config, write_tab_config};
-
-        // Build a TabConfig.
-        let config = build_tab_config(
-            &selection.session_type,
-            &selection.directory,
-            selection.enable_worktree,
-            selection.autogenerate_worktree_branch_name,
-        );
-
-        let old_pane_group_id = self.active_tab_pane_group().id();
-        let has_params = !config.params.is_empty();
-
-        // Save and open the tab config. The user's `default_session_mode`
-        // is intentionally left untouched: creating a tab config should not
-        // change the global default for new tabs.
-        // Agent view entry for Oz is handled by PaneMode::Agent in the tab config,
-        // so no manual enter_agent_view call is needed.
-        let dir = crate::user_config::tab_configs_dir();
-        if let Err(e) = write_tab_config(&config, &dir, "startup_config") {
-            log::warn!("Failed to write startup tab config: {e:?}");
-        }
-
-        if has_params {
-            // When the config has params (worktree), open_tab_config shows the
-            // params modal instead of creating the tab immediately.
-            // Store the replacement context so we can finish when the modal completes.
-            self.pending_session_config_replacement =
-                Some(PendingSessionConfigReplacement { old_pane_group_id });
-            self.open_tab_config(config, ctx);
-        } else {
-            let worktree_branch_name = self.maybe_generate_worktree_name(&config);
-            let param_values = config.default_param_values();
-            self.open_tab_config_with_params(
-                config,
-                param_values,
-                worktree_branch_name.as_deref(),
-                ctx,
-            );
-            self.remove_tab_by_pane_group_id(old_pane_group_id, ctx);
-        }
-    }
-
-    #[cfg(not(feature = "local_fs"))]
-    fn handle_session_config_completed(
-        &mut self,
-        _selection: &crate::tab_configs::session_config::SessionConfigSelection,
-        _ctx: &mut ViewContext<Self>,
-    ) {
+        (tab_right_click_menu, new_session_menu)
     }
 
     /// Opens the vertical tabs panel if the setting was enabled.
@@ -1645,198 +1153,6 @@ impl Workspace {
             self.sync_window_button_visibility(ctx);
             ctx.notify();
         }
-    }
-
-    fn show_hoa_onboarding_flow(&mut self, ctx: &mut ViewContext<Self>) {
-        // Mark as completed immediately so the flow is never shown again,
-        // even if the user quits mid-flow.
-        mark_hoa_onboarding_completed(ctx);
-
-        // Enable vertical tabs and open the panel so Step 2 has something to anchor to.
-        TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-            let _ = settings.use_vertical_tabs.set_value(true, ctx);
-        });
-        self.vertical_tabs_panel_open = true;
-        self.sync_window_button_visibility(ctx);
-
-        // The pinned position is captured lazily on the first step change
-        // (when the user advances past the welcome banner). At that point the
-        // vertical tabs panel has been rendered for several frames and the save
-        // position is accurate.
-        self.hoa_vtabs_callout_pinned_position = None;
-
-        let flow = ctx.add_typed_action_view(HoaOnboardingFlow::new);
-        ctx.subscribe_to_view(&flow, |me, _, event, ctx| match event {
-            HoaOnboardingFlowEvent::StepChanged | HoaOnboardingFlowEvent::TabLayoutToggled => {
-                if me.hoa_vtabs_callout_pinned_position.is_none() {
-                    me.hoa_vtabs_callout_pinned_position = ctx
-                        .element_position_by_id(VERTICAL_TABS_PANEL_POSITION_ID)
-                        .map(|rect| vec2f(rect.max_x(), rect.min_y() + 8.));
-                }
-                if let Some(flow) = &me.hoa_onboarding_flow {
-                    ctx.focus(flow);
-                }
-                ctx.notify();
-            }
-            _ => me.handle_hoa_onboarding_event(event, ctx),
-        });
-        self.hoa_onboarding_flow = Some(flow.clone());
-        ctx.focus(&flow);
-        ctx.notify();
-    }
-
-    fn handle_hoa_onboarding_event(
-        &mut self,
-        event: &HoaOnboardingFlowEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        OneTimeModalModel::handle(ctx).update(ctx, |model, ctx| {
-            model.mark_hoa_onboarding_dismissed(ctx);
-        });
-
-        match event {
-            HoaOnboardingFlowEvent::Completed(Some(selection)) => {
-                self.hoa_onboarding_flow = None;
-                self.handle_session_config_completed(selection, ctx);
-            }
-            HoaOnboardingFlowEvent::Completed(None) | HoaOnboardingFlowEvent::Dismissed => {
-                self.hoa_onboarding_flow = None;
-            }
-            HoaOnboardingFlowEvent::StepChanged | HoaOnboardingFlowEvent::TabLayoutToggled => {
-                return;
-            }
-        }
-
-        self.focus_active_tab(ctx);
-        ctx.notify();
-    }
-
-    pub(crate) fn show_session_config_modal(&mut self, ctx: &mut ViewContext<Self>) {
-        // Configure the modal to hide Oz when AI is disabled.
-        let show_oz = AISettings::as_ref(ctx).is_any_ai_enabled(ctx);
-        self.session_config_modal.view.update(ctx, |modal, ctx| {
-            modal.body().update(ctx, |body, ctx| {
-                body.configure(show_oz);
-                ctx.notify();
-            });
-        });
-
-        self.session_config_modal.open();
-        self.current_workspace_state.is_session_config_modal_open = true;
-        self.pending_session_config_tab_config_chip = false;
-        self.show_session_config_tab_config_chip = false;
-        ctx.focus(&self.session_config_modal.view);
-        send_telemetry_from_ctx!(TabConfigsTelemetryEvent::GuidedModalOpened, ctx);
-        ctx.notify();
-    }
-
-    fn close_session_config_modal(&mut self, ctx: &mut ViewContext<Self>) {
-        self.session_config_modal.close();
-        self.current_workspace_state.is_session_config_modal_open = false;
-        // Don't promote pending → show here. The caller is responsible for
-        // calling `promote_session_config_tab_config_chip` once all
-        // intermediate modals (e.g. params modal) have closed.
-        self.focus_active_tab(ctx);
-        ctx.notify();
-    }
-
-    /// Promotes the pending tab-config chip to visible. This must be called
-    /// only after **all** intermediate modals (session config modal, params
-    /// modal) are closed. The chip is non-blocking: the user can still
-    /// interact with the terminal and must click the chip's close button or
-    /// press Escape/Enter to dismiss it.
-    fn promote_session_config_tab_config_chip(&mut self, ctx: &mut ViewContext<Self>) {
-        if self.pending_session_config_tab_config_chip {
-            self.show_session_config_tab_config_chip = true;
-            self.pending_session_config_tab_config_chip = false;
-            ctx.notify();
-        }
-    }
-
-    fn should_show_session_config_tab_config_chip(&self) -> bool {
-        self.show_session_config_tab_config_chip
-            && !self.current_workspace_state.is_session_config_modal_open
-            && !self.current_workspace_state.is_tab_config_params_modal_open
-    }
-
-    fn dismiss_session_config_tab_config_chip(&mut self, ctx: &mut ViewContext<Self>) {
-        self.pending_session_config_tab_config_chip = false;
-        self.show_session_config_tab_config_chip = false;
-        ctx.notify();
-    }
-
-    fn render_session_config_tab_config_chip(
-        &self,
-        use_vertical: bool,
-        appearance: &Appearance,
-    ) -> Box<dyn Element> {
-        let close_button = Hoverable::new(
-            self.mouse_states
-                .session_config_tab_config_chip_close
-                .clone(),
-            |hover_state| {
-                let icon = ConstrainedBox::new(
-                    icons::Icon::X
-                        .to_warpui_icon(Fill::Solid(PhenomenonStyle::modal_close_button_text()))
-                        .finish(),
-                )
-                .with_width(16.)
-                .with_height(16.)
-                .finish();
-
-                let mut button = Container::new(icon)
-                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
-                if hover_state.is_hovered() {
-                    button =
-                        button.with_background_color(PhenomenonStyle::modal_close_button_hover());
-                }
-                button.finish()
-            },
-        )
-        .with_cursor(Cursor::PointingHand)
-        .on_click(|ctx, _, _| {
-            ctx.dispatch_typed_action(WorkspaceAction::DismissSessionConfigTabConfigChip);
-        })
-        .finish();
-
-        let text = Text::new_inline(
-            SESSION_CONFIG_TAB_CONFIG_CHIP_TEXT.to_string(),
-            appearance.ui_font_family(),
-            12.,
-        )
-        .with_color(PhenomenonStyle::body_text())
-        .with_selectable(false)
-        .finish();
-
-        let content = Flex::row()
-            .with_main_axis_size(MainAxisSize::Min)
-            .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_spacing(4.)
-            .with_child(text)
-            .with_child(close_button)
-            .finish();
-        let chip_content = Container::new(content)
-            .with_padding_left(16.)
-            .with_padding_right(12.)
-            .with_padding_top(12.)
-            .with_padding_bottom(12.)
-            .finish();
-
-        let (arrow_direction, arrow_position) = if use_vertical {
-            (CalloutArrowDirection::Left, CalloutArrowPosition::Center)
-        } else {
-            (CalloutArrowDirection::Up, CalloutArrowPosition::Center)
-        };
-
-        render_callout_bubble(
-            chip_content,
-            &CalloutBubbleConfig {
-                width: SESSION_CONFIG_TAB_CONFIG_CHIP_WIDTH,
-                arrow_direction,
-                arrow_position,
-            },
-            appearance,
-        )
     }
 
     fn subscribe_to_workspace_toast_stack(
@@ -1872,65 +1188,6 @@ impl Workspace {
                 _ => {}
             },
         );
-    }
-
-    /// Subscribes to `WarpConfigUpdateEvent::TabConfigErrors` and shows a persistent
-    /// error toast for each tab config file that failed to parse.  Uses `object_id`
-    /// keyed by file path so that re-saving the same file auto-dismisses the stale
-    /// toast.
-    fn subscribe_to_tab_config_errors(
-        toast_stack: ViewHandle<DismissibleToastStack<WorkspaceAction>>,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        ctx.subscribe_to_model(&WarpConfig::handle(ctx), move |_me, _, event, ctx| {
-            match event {
-                WarpConfigUpdateEvent::TabConfigs => {
-                    // On every tab config reload, dismiss error toasts for
-                    // files that now parse successfully.  The model has already
-                    // been updated with the current error set before this event
-                    // fires, so we just need to clear stale toasts.
-                    //
-                    // `TabConfigErrors` is only emitted when errors exist, so
-                    // when all files are fixed we only get `TabConfigs` — this
-                    // branch handles that case by prefix-dismissing all
-                    // tab-config-error toasts and letting `TabConfigErrors`
-                    // re-add any that still apply.
-                    toast_stack.update(ctx, |toast_stack, ctx| {
-                        toast_stack.dismiss_toasts_by_prefix("tab_config_error:", ctx);
-                    });
-                }
-                WarpConfigUpdateEvent::TabConfigErrors(errors) => {
-                    let home_dir = dirs::home_dir();
-                    for error in errors {
-                        let object_id = format!("tab_config_error:{}", error.file_path.display());
-                        let raw_path = error.file_path.display().to_string();
-                        let friendly_path = user_friendly_path(
-                            &raw_path,
-                            home_dir.as_ref().and_then(|h| h.to_str()),
-                        );
-                        let message = format!(
-                            "Failed to load tab config {friendly_path}: {}",
-                            error.error_message
-                        );
-                        let path = error.file_path.clone();
-                        let toast = DismissibleToast::error(message)
-                            .with_object_id(object_id.clone())
-                            .with_link(
-                                ToastLink::new(crate::t!("common-open-file")).with_onclick_action(
-                                    WorkspaceAction::OpenTabConfigErrorFile {
-                                        path,
-                                        toast_object_id: object_id,
-                                    },
-                                ),
-                            );
-                        toast_stack.update(ctx, |toast_stack, ctx| {
-                            toast_stack.add_persistent_toast(toast, ctx);
-                        });
-                    }
-                }
-                _ => {}
-            }
-        });
     }
 
     /// Subscribes to `WarpConfigUpdateEvent::SettingsErrors` and
@@ -2011,8 +1268,7 @@ impl Workspace {
         terminal::platform::init().expect("Terminal platform initialized");
 
         let tab_bar_overflow_menu = Self::build_tab_bar_overflow_menu(ctx);
-        let (tab_right_click_menu, new_session_dropdown_menu, new_session_sidecar_menu) =
-            Self::build_menus(ctx);
+        let (tab_right_click_menu, new_session_dropdown_menu) = Self::build_menus(ctx);
 
         // Subscribe to network changes
         ctx.subscribe_to_model(
@@ -2084,12 +1340,8 @@ impl Workspace {
             me.handle_zap_launch_modal_event(event, ctx);
         });
 
-        let launch_config_save_modal = Self::build_launch_config_save_modal(ctx);
 
-        let tab_config_params_modal = Self::build_tab_config_params_modal(ctx);
-        let new_worktree_modal = Self::build_new_worktree_modal(ctx);
 
-        let session_config_modal = Self::build_session_config_modal(ctx);
 
         let close_session_confirmation_dialog = Self::build_close_session_confirmation_dialog(ctx);
         let command_search_view = ctx.add_typed_action_view(CommandSearchView::new);
@@ -2275,7 +1527,6 @@ impl Workspace {
         let prompt_editor_modal = Self::build_prompt_editor_modal(ctx);
 
         Self::subscribe_to_workspace_toast_stack(toast_stack.clone(), ctx);
-        Self::subscribe_to_tab_config_errors(toast_stack.clone(), ctx);
         Self::subscribe_to_settings_errors(ctx);
         let user_menu = ctx.add_typed_action_view(|_| {
             Menu::new()
@@ -2320,8 +1571,6 @@ impl Workspace {
                 if model_ref.target_window_id() == Some(ctx.window_id()) {
                     if model_ref.is_zap_launch_modal_open() {
                         me.focus_zap_launch_modal(ctx);
-                    } else if model_ref.is_hoa_onboarding_open() {
-                        me.show_hoa_onboarding_flow(ctx);
                     }
                 }
             }
@@ -2359,13 +1608,6 @@ impl Workspace {
             current_workspace_state: Default::default(),
             previous_workspace_state: None,
             model_event_sender,
-            launch_config_save_modal,
-            tab_config_params_modal,
-            session_config_modal,
-            pending_session_config_replacement: None,
-            pending_session_config_tab_config_chip: false,
-            show_session_config_tab_config_chip: false,
-            new_worktree_modal,
             close_session_confirmation_dialog,
             resource_center_view,
             command_search_view,
@@ -2414,21 +1656,9 @@ impl Workspace {
             tab_fixed_width: None,
             zap_launch_modal: zap_launch_view,
             lightbox_view: None,
-            hoa_onboarding_flow: None,
-            hoa_vtabs_callout_pinned_position: None,
             pending_pane_group_transfer: false,
             suppress_detach_panes_on_window_close: false,
             is_tab_drag_preview: false,
-            new_session_sidecar_menu,
-            show_new_session_sidecar: false,
-            worktree_sidecar_active: false,
-            worktree_sidecar_search_editor: Self::build_worktree_sidecar_search_input(ctx),
-            worktree_sidecar_search_query: String::new(),
-            new_session_sidecar_add_repo_mouse_state: Default::default(),
-            tab_config_action_sidecar_item: None,
-            tab_config_action_sidecar_mouse_states: Default::default(),
-            remove_tab_config_confirmation_dialog:
-                Self::build_remove_tab_config_confirmation_dialog(ctx),
         };
 
         ws.configure_new_workspace(workspace_setting, ctx);
@@ -2537,11 +1767,7 @@ impl Workspace {
             }
             TabSettingsChangedEvent::UseVerticalTabs { .. } => {
                 let vertical_tabs_enabled = *TabSettings::as_ref(ctx).use_vertical_tabs;
-                // During HOA onboarding, keep the vertical tabs panel open
-                // regardless of the setting so the callout stays anchored.
-                if self.hoa_onboarding_flow.is_none() {
-                    self.vertical_tabs_panel_open = vertical_tabs_enabled;
-                }
+                self.vertical_tabs_panel_open = vertical_tabs_enabled;
 
                 if vertical_tabs_enabled {
                     Self::ensure_tabs_panel_in_config(ctx);
@@ -2624,43 +1850,6 @@ impl Workspace {
         }
     }
 
-    /// Opens a launch config window into the workspace.
-    pub fn open_launch_config_window(
-        &mut self,
-        window: WindowTemplate,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        let start_index = self.tabs.len();
-
-        window
-            .tabs
-            .iter()
-            .enumerate()
-            .for_each(|(tab_index, tab_template)| {
-                self.add_tab_with_pane_layout(
-                    PanesLayout::Template(tab_template.layout.clone()),
-                    Arc::new(HashMap::new()),
-                    tab_template.title.clone(),
-                    ctx,
-                );
-                self.tabs[start_index + tab_index].selected_color = tab_template
-                    .color
-                    .map_or(SelectedTabColor::Unset, SelectedTabColor::Color);
-            });
-
-        if !window.tabs.is_empty() {
-            // Focus the active tab from the launch config.
-
-            let mut index = start_index + window.active_tab_index.unwrap_or_default();
-
-            if index >= self.tab_count() {
-                index = start_index;
-            }
-
-            self.activate_tab_internal(index, ctx);
-        }
-    }
-
     fn configure_new_workspace(
         &mut self,
         workspace_setting: NewWorkspaceSource,
@@ -2728,10 +1917,6 @@ impl Workspace {
                 }
 
                 self.activate_tab_internal(active_tab_index, ctx);
-                self.check_and_trigger_onboarding(ctx);
-            }
-            NewWorkspaceSource::FromTemplate { window_template } => {
-                self.open_launch_config_window(window_template, ctx);
                 self.check_and_trigger_onboarding(ctx);
             }
             NewWorkspaceSource::Session { options } => {
@@ -2842,7 +2027,6 @@ impl Workspace {
                 ..
             } => *vertical_tabs_panel_open,
             NewWorkspaceSource::Empty { .. }
-            | NewWorkspaceSource::FromTemplate { .. }
             | NewWorkspaceSource::Session { .. }
             | NewWorkspaceSource::NotebookFromFilePath { .. } => should_default_open,
         }
@@ -4472,7 +3656,7 @@ impl Workspace {
     /// Builds the unified new-session menu items
     /// tab bar chevron and the vertical tab bar `+` button.
     ///
-    /// Order: Terminal → User tab configs → separator → Agent → Coding Agents → separator → Docker → Worktree config → New tab config → separator → Reopen closed session.
+    /// Order: Terminal → separator → Coding Agents → separator → Reopen closed session.
     fn unified_new_session_menu_items(
         &self,
         ctx: &mut ViewContext<Self>,
@@ -4482,7 +3666,6 @@ impl Workspace {
         let _is_any_ai_enabled = AISettings::as_ref(ctx).is_any_ai_enabled(ctx);
         let ai_settings = AISettings::as_ref(ctx);
         let effective_default = ai_settings.default_session_mode(ctx);
-        let default_tab_config_path = ai_settings.default_tab_config_path().to_string();
         let shortcut_label = keybinding_name_to_display_string(NEW_TAB_BINDING_NAME, ctx);
         let reopen_closed_session_shortcut_label =
             keybinding_name_to_display_string("app:reopen_closed_session", ctx);
@@ -4545,51 +3728,6 @@ impl Workspace {
             }
         }
 
-        // 2. User tab configs
-        if FeatureFlag::TabConfigs.is_enabled() {
-            let tab_configs = WarpConfig::as_ref(ctx).tab_configs().to_vec();
-
-            let mut name_totals: HashMap<String, usize> = HashMap::new();
-            for config in &tab_configs {
-                *name_totals.entry(config.name.clone()).or_default() += 1;
-            }
-            let mut name_seen: HashMap<String, usize> = HashMap::new();
-
-            for tab_config in tab_configs {
-                let is_worktree = tab_config.is_worktree();
-                let icon = if is_worktree {
-                    icons::Icon::Dataflow02
-                } else {
-                    icons::Icon::LayoutAlt01
-                };
-                let is_default_config = effective_default == DefaultSessionMode::TabConfig
-                    && tab_config
-                        .source_path
-                        .as_ref()
-                        .is_some_and(|p| p.to_string_lossy() == default_tab_config_path);
-
-                let display_name = if name_totals.get(&tab_config.name).copied().unwrap_or(0) > 1 {
-                    let seen = name_seen.entry(tab_config.name.clone()).or_default();
-                    *seen += 1;
-                    if *seen == 1 {
-                        tab_config.name.clone()
-                    } else {
-                        format!("{} ({})", tab_config.name, *seen - 1)
-                    }
-                } else {
-                    tab_config.name.clone()
-                };
-
-                let mut item = MenuItemFields::new(display_name)
-                    .with_on_select_action(WorkspaceAction::SelectTabConfig(tab_config))
-                    .with_icon(icon);
-                if is_default_config {
-                    item = item.with_key_shortcut_label(shortcut_label.clone());
-                }
-                menu_items.push(item.into_item());
-            }
-        }
-
         // 3. Separator before coding agents
         menu_items.push(MenuItem::Separator);
 
@@ -4610,25 +3748,6 @@ impl Workspace {
             }
         }
 
-        // 8. Separator + worktree config entry + new tab config
-        if FeatureFlag::TabConfigs.is_enabled() {
-            menu_items.push(MenuItem::Separator);
-            menu_items.push(
-                MenuItemFields::new_submenu(crate::t!("workspace-new-worktree-config"))
-                    .with_icon(icons::Icon::Dataflow02)
-                    .into_item(),
-            );
-
-            menu_items.push(
-                MenuItemFields::new(crate::t!("workspace-new-tab-config"))
-                    .with_on_select_action(WorkspaceAction::SelectNewSessionMenuItem(
-                        NewSessionMenuItem::CreateNewTabConfig,
-                    ))
-                    .with_icon(icons::Icon::Plus)
-                    .into_item(),
-            );
-        }
-
         menu_items.push(MenuItem::Separator);
         menu_items.push(
             MenuItemFields::new(crate::t!("workspace-reopen-closed-session"))
@@ -4641,11 +3760,10 @@ impl Workspace {
         menu_items
     }
 
-    fn open_tab_configs_menu(
+    fn open_new_session_menu(
         &mut self,
         position: Vector2F,
         is_vertical_tabs: bool,
-        open_source: TabConfigsMenuOpenSource,
         ctx: &mut ViewContext<Self>,
     ) {
         let menu_items = self.unified_new_session_menu_items(ctx);
@@ -4657,14 +3775,7 @@ impl Workspace {
                 context_menu.set_width(MENU_DEFAULT_WIDTH);
             }
             context_menu.set_items(menu_items, view_ctx);
-            match open_source {
-                TabConfigsMenuOpenSource::KeyboardShortcut => {
-                    context_menu.set_selected_by_index(0, view_ctx);
-                }
-                TabConfigsMenuOpenSource::Pointer => {
-                    context_menu.reset_selection(view_ctx);
-                }
-            }
+            context_menu.reset_selection(view_ctx);
         });
         self.show_new_session_dropdown_menu = Some(position);
         ctx.focus(&self.new_session_dropdown_menu);
@@ -4676,41 +3787,7 @@ impl Workspace {
         position: Vector2F,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.open_tab_configs_menu(position, false, TabConfigsMenuOpenSource::Pointer, ctx);
-    }
-
-    fn toggle_tab_configs_menu(&mut self, ctx: &mut ViewContext<Self>) {
-        let use_vertical_tabs =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs;
-        if self.show_new_session_dropdown_menu.is_some() {
-            self.close_new_session_dropdown_menu(ctx);
-            return;
-        }
-
-        if use_vertical_tabs {
-            if !self.vertical_tabs_panel_open {
-                self.vertical_tabs_panel_open = true;
-                self.sync_window_button_visibility(ctx);
-            }
-            self.open_tab_configs_menu(
-                Vector2F::zero(),
-                true,
-                TabConfigsMenuOpenSource::KeyboardShortcut,
-                ctx,
-            );
-            return;
-        }
-
-        let position = ctx
-            .element_position_by_id_at_last_frame(self.window_id, NEW_TAB_BUTTON_POSITION_ID)
-            .map(|position| position.lower_left())
-            .unwrap_or_else(Vector2F::zero);
-        self.open_tab_configs_menu(
-            position,
-            false,
-            TabConfigsMenuOpenSource::KeyboardShortcut,
-            ctx,
-        );
+        self.open_new_session_menu(position, false, ctx);
     }
 
     pub fn toggle_new_session_dropdown_menu(
@@ -4724,186 +3801,8 @@ impl Workspace {
             return;
         }
 
-        self.open_tab_configs_menu(
-            position,
-            is_vertical_tabs,
-            TabConfigsMenuOpenSource::Pointer,
-            ctx,
-        );
+        self.open_new_session_menu(position, is_vertical_tabs, ctx);
     }
-
-    fn open_launch_config_from_menu(
-        &mut self,
-        new_session_menu_item: NewSessionMenuItem,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match new_session_menu_item {
-            NewSessionMenuItem::OpenLaunchConfig(launch_config) => ctx.dispatch_global_action(
-                "root_view:open_launch_config",
-                OpenLaunchConfigArg {
-                    launch_config,
-                    ui_location: LaunchConfigUiLocation::TabMenu,
-                    open_in_active_window: false,
-                },
-            ),
-            NewSessionMenuItem::OpenLaunchConfigDocs => ctx.open_url(""),
-            #[cfg(feature = "local_fs")]
-            NewSessionMenuItem::CreateNewTabConfig => {
-                self.create_and_open_new_tab_config(ctx);
-            }
-            #[cfg(not(feature = "local_fs"))]
-            NewSessionMenuItem::CreateNewTabConfig => {}
-        }
-    }
-
-    /// Opens a tab config after the user has filled in (or confirmed) param values.
-    fn open_tab_config_with_params(
-        &mut self,
-        tab_config: crate::tab_configs::TabConfig,
-        param_values: HashMap<String, String>,
-        worktree_branch_name: Option<&str>,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        let tab_color = tab_config.color;
-        let (rendered_title, pane_template) =
-            crate::tab_configs::render_tab_config(&tab_config, &param_values, worktree_branch_name);
-        self.add_tab_with_pane_layout(
-            PanesLayout::Template(pane_template),
-            Arc::new(HashMap::new()),
-            rendered_title,
-            ctx,
-        );
-        if let Some(tab) = self.tabs.get_mut(self.active_tab_index) {
-            // Apply tab color if specified, matching the launch config pattern.
-            if let Some(color) = tab_color {
-                tab.selected_color = SelectedTabColor::Color(color);
-            }
-        }
-    }
-
-    /// Opens a tab config, showing the param-fill modal when the config has parameters,
-    /// or opening the tab directly when there are no parameters.
-    fn open_tab_config(
-        &mut self,
-        tab_config: crate::tab_configs::TabConfig,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if tab_config.params.is_empty() {
-            let is_worktree_config = tab_config.is_worktree();
-            let worktree_branch_name = self.maybe_generate_worktree_name(&tab_config);
-            let param_values = tab_config.default_param_values();
-            self.open_tab_config_with_params(
-                tab_config,
-                param_values,
-                worktree_branch_name.as_deref(),
-                ctx,
-            );
-            send_telemetry_from_ctx!(
-                TabConfigsTelemetryEvent::ExistingConfigOpened {
-                    open_mode: ExistingTabConfigOpenMode::Direct,
-                    is_worktree_config,
-                },
-                ctx
-            );
-        } else {
-            // Pass the active terminal's cwd to seed the branch picker's git lookup.
-            let cwd = self
-                .active_session_view(ctx)
-                .and_then(|view| view.as_ref(ctx).pwd())
-                .map(PathBuf::from);
-
-            let modal_title = format!("Open: {}", tab_config.name);
-            self.tab_config_params_modal.view.update(ctx, |modal, ctx| {
-                modal.body().update(ctx, |body, ctx| {
-                    body.set_title(modal_title);
-                    body.on_open(tab_config, cwd, ctx);
-                });
-            });
-            self.tab_config_params_modal.open();
-            self.current_workspace_state.is_tab_config_params_modal_open = true;
-            ctx.notify();
-        }
-    }
-
-    /// Writes the default tab config template to an unused path in `~/.warp/tab_configs/`
-    /// and opens it respecting the user's configured editor setting.
-    #[cfg(feature = "local_fs")]
-    fn create_and_open_new_tab_config(&mut self, ctx: &mut ViewContext<Self>) {
-        let dir = tab_configs_dir();
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            log::warn!("Failed to create tab_configs dir: {e:?}");
-            return;
-        }
-        let path = find_unused_tab_config_path(&dir);
-        const TEMPLATE: &str =
-            include_str!("../../resources/tab_configs/new_tab_config_template.toml");
-        if let Err(e) = std::fs::write(&path, TEMPLATE) {
-            log::warn!("Failed to write new tab config template: {e:?}");
-            return;
-        }
-        let settings = EditorSettings::as_ref(ctx);
-        let target = resolve_file_target_with_editor_choice(
-            &path,
-            *settings.open_code_panels_file_editor,
-            *settings.prefer_markdown_viewer,
-            *settings.open_file_layout,
-            None,
-        );
-        send_telemetry_from_ctx!(TabConfigsTelemetryEvent::MenuCreateNewTabConfigClicked, ctx);
-        self.open_file_with_target(
-            path.clone(),
-            target,
-            None,
-            CodeSource::Link {
-                path,
-                range_start: None,
-                range_end: None,
-            },
-            ctx,
-        );
-    }
-
-    /// Snapshots the given tab's pane layout and writes it as a new tab config
-    /// TOML to `~/.warp/tab_configs/`, then opens the file in the user's editor.
-    #[cfg(feature = "local_fs")]
-    fn save_current_tab_as_new_config(&mut self, tab_index: usize, ctx: &mut ViewContext<Self>) {
-        use crate::tab_configs::session_config::{tab_config_from_pane_snapshot, write_tab_config};
-
-        let tab = &self.tabs[tab_index];
-        let snapshot = tab.pane_group.as_ref(ctx).snapshot(ctx);
-        let custom_title = tab.pane_group.as_ref(ctx).custom_title(ctx);
-        let color = tab.color();
-        let config = tab_config_from_pane_snapshot(&snapshot, custom_title, color);
-
-        let dir = tab_configs_dir();
-        match write_tab_config(&config, &dir, "my_tab_config") {
-            Ok(path) => {
-                let settings = EditorSettings::as_ref(ctx);
-                let target = resolve_file_target_with_editor_choice(
-                    &path,
-                    *settings.open_code_panels_file_editor,
-                    *settings.prefer_markdown_viewer,
-                    *settings.open_file_layout,
-                    None,
-                );
-                self.open_file_with_target(
-                    path.clone(),
-                    target,
-                    None,
-                    CodeSource::Link {
-                        path,
-                        range_start: None,
-                        range_end: None,
-                    },
-                    ctx,
-                );
-            }
-            Err(e) => log::warn!("Failed to save tab config: {e:?}"),
-        }
-    }
-
-    #[cfg(not(feature = "local_fs"))]
-    fn save_current_tab_as_new_config(&mut self, _tab_index: usize, _ctx: &mut ViewContext<Self>) {}
 
     pub fn toggle_tab_right_click_menu(
         &mut self,
@@ -6058,30 +4957,6 @@ impl Workspace {
         items
     }
 
-    fn selected_new_session_sidecar_selection(
-        &self,
-        ctx: &AppContext,
-    ) -> Option<NewSessionSidecarSelection> {
-        self.new_session_sidecar_menu.read(ctx, |menu, _| {
-            menu.selected_item().and_then(|item| match item {
-                MenuItem::Item(fields) => fields.on_select_action().cloned(),
-                _ => None,
-            })
-        })
-    }
-
-    fn execute_new_session_sidecar_selection(
-        &mut self,
-        selection: NewSessionSidecarSelection,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match selection {
-            NewSessionSidecarSelection::OpenWorktreeRepo { repo_path } => {
-                self.open_worktree_in_repo(repo_path, ctx);
-            }
-        }
-    }
-
     fn toggle_user_menu(&mut self, ctx: &mut ViewContext<Self>) {
         self.is_user_menu_open = !self.is_user_menu_open;
         if self.is_user_menu_open {
@@ -6155,375 +5030,8 @@ impl Workspace {
             MenuEvent::Close { .. } => {
                 self.close_new_session_dropdown_menu(ctx);
             }
-            MenuEvent::ItemHovered => {
-                self.update_new_session_sidecar(ctx);
-            }
-            MenuEvent::ItemSelected => {
-                self.update_new_session_sidecar(ctx);
-            }
+            MenuEvent::ItemHovered | MenuEvent::ItemSelected => {}
         }
-    }
-
-    fn handle_new_session_sidecar_event(&mut self, event: &MenuEvent, ctx: &mut ViewContext<Self>) {
-        match event {
-            MenuEvent::Close { via_select_item } => {
-                let selection = if *via_select_item {
-                    self.selected_new_session_sidecar_selection(ctx)
-                } else {
-                    None
-                };
-                log::info!(
-                    "New-session sidecar closed: worktree_active={}, via_select_item={via_select_item}",
-                    self.worktree_sidecar_active
-                );
-                if let Some(selection) = selection {
-                    self.execute_new_session_sidecar_selection(selection, ctx);
-                }
-                if *via_select_item {
-                    // Item clicked in sidecar — also close the main menu.
-                    self.show_new_session_dropdown_menu = None;
-                }
-                self.clear_worktree_sidecar_state(ctx);
-                self.new_session_dropdown_menu.update(ctx, |menu, _| {
-                    menu.set_safe_zone_target(None);
-                    menu.set_submenu_being_shown_for_item_index(None);
-                });
-                ctx.notify();
-            }
-            MenuEvent::ItemSelected => {}
-            MenuEvent::ItemHovered => {
-                self.sync_new_session_sidecar_selection_to_hover(ctx);
-            }
-        }
-    }
-
-    fn should_include_worktree_sidecar_repo(repo_path: &Path, ctx: &AppContext) -> bool {
-        // This performs one repo-metadata lookup per persisted workspace while the
-        // sidecar items are rebuilt. That's acceptable for now given the expected
-        // repo counts here, and it keeps linked-worktree filtering scoped to the
-        // only UI that currently needs it.
-        let Some(repository) =
-            DetectedRepositories::as_ref(ctx).get_watched_repo_for_path(repo_path, ctx)
-        else {
-            return true;
-        };
-        // Linked worktrees (and submodules) have an external gitdir; exclude
-        // them so only primary repository checkouts appear in the list.
-
-        repository.as_ref(ctx).external_git_directory().is_none()
-    }
-
-    fn build_worktree_sidecar_items(&self) -> Vec<MenuItem<NewSessionSidecarSelection>> {
-        let search_editor = self.worktree_sidecar_search_editor.clone();
-        let search_item = MenuItemFields::new_with_custom_label(
-            Arc::new(move |_, _, appearance, _| {
-                let theme = appearance.theme();
-                let search_icon = ConstrainedBox::new(
-                    icons::Icon::SearchSmall
-                        .to_warpui_icon(theme.sub_text_color(theme.surface_2()))
-                        .finish(),
-                )
-                .with_width(16.)
-                .with_height(16.)
-                .finish();
-                let search_row = Flex::row()
-                    .with_child(Container::new(search_icon).with_margin_right(8.).finish())
-                    .with_child(
-                        Shrinkable::new(1., ChildView::new(&search_editor).finish()).finish(),
-                    )
-                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                    .with_main_axis_size(MainAxisSize::Max)
-                    .finish();
-
-                ConstrainedBox::new(
-                    Container::new(search_row)
-                        .with_padding_left(NEW_SESSION_SIDECAR_SEARCH_BOX_HORIZONTAL_PADDING)
-                        .with_padding_right(NEW_SESSION_SIDECAR_SEARCH_BOX_HORIZONTAL_PADDING)
-                        .with_padding_top(NEW_SESSION_SIDECAR_SEARCH_BOX_VERTICAL_PADDING)
-                        .with_padding_bottom(NEW_SESSION_SIDECAR_SEARCH_BOX_VERTICAL_PADDING)
-                        .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
-                        .with_corner_radius(CornerRadius::with_top(Radius::Pixels(4.)))
-                        .finish(),
-                )
-                .with_height(NEW_SESSION_SIDECAR_SEARCH_BOX_HEIGHT)
-                .finish()
-            }),
-            Some(crate::t!("workspace-search-repos-placeholder")),
-        )
-        .with_no_interaction_on_hover()
-        .no_highlight_on_hover()
-        .with_padding_override(0., 0.)
-        .into_item();
-        let query = self.worktree_sidecar_search_query.trim().to_lowercase();
-        // PersistedWorkspace 已下线,不再从「近期仓库」拉列表;
-        // _query 在这里只为保持变量使用语义,实际 items 总为空。
-        let _ = query;
-        let items = vec![search_item];
-        items
-    }
-
-    fn configure_worktree_new_session_sidecar(
-        &mut self,
-        hovered_index: usize,
-        auto_select_first_repo: bool,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        let items = self.build_worktree_sidecar_items();
-        let repo_count = items.len().saturating_sub(1);
-        log::info!(
-            "Configuring worktree sidecar: hovered_index={hovered_index}, query={:?}, repo_count={repo_count}",
-            self.worktree_sidecar_search_query
-        );
-        let add_repo_mouse_state = self.new_session_sidecar_add_repo_mouse_state.clone();
-
-        self.new_session_sidecar_menu.update(ctx, |menu, view_ctx| {
-            menu.set_items(items, view_ctx);
-            menu.clear_pinned_header_builder();
-            menu.set_content_padding_overrides(Some(0.), None);
-            menu.set_pinned_footer_builder(move |app| {
-                let appearance = Appearance::as_ref(app);
-                let theme = appearance.theme();
-                let font_family = appearance.ui_font_family();
-                let font_size = appearance.ui_font_size();
-                let border_fill = theme.outline();
-                let mouse_state = add_repo_mouse_state.clone();
-                Hoverable::new(mouse_state, move |state| {
-                    let bg = if state.is_hovered() {
-                        theme.accent_button_color()
-                    } else {
-                        theme.surface_2()
-                    };
-                    let text_color = theme.main_text_color(bg);
-                    ConstrainedBox::new(
-                        Container::new(
-                            Flex::row()
-                                .with_main_axis_size(MainAxisSize::Max)
-                                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                                .with_child(
-                                    Text::new_inline(
-                                        crate::t!("workspace-add-new-repo"),
-                                        font_family,
-                                        font_size,
-                                    )
-                                    .with_color(text_color.into())
-                                    .finish(),
-                                )
-                                .finish(),
-                        )
-                        .with_padding_left(NEW_SESSION_SIDECAR_FOOTER_HORIZONTAL_PADDING)
-                        .with_padding_right(NEW_SESSION_SIDECAR_FOOTER_HORIZONTAL_PADDING)
-                        .with_padding_top(NEW_SESSION_SIDECAR_FOOTER_VERTICAL_PADDING)
-                        .with_padding_bottom(NEW_SESSION_SIDECAR_FOOTER_VERTICAL_PADDING)
-                        .with_background(bg)
-                        .with_border(Border::top(1.).with_border_fill(border_fill))
-                        .with_corner_radius(CornerRadius::with_bottom(Radius::Pixels(5.)))
-                        .finish(),
-                    )
-                    .with_width(NEW_SESSION_SIDECAR_WIDTH)
-                    .finish()
-                })
-                .with_cursor(Cursor::PointingHand)
-                .on_click(|ctx: &mut warpui::elements::EventContext, _, _| {
-                    // PersistedWorkspace 已下线,这里不再弹「添加仓库」选择器,
-                    // 仅关闭当前菜单。UI 按钮临时保留,后续可考虑理调。
-                    ctx.dispatch_typed_action(crate::menu::MenuAction::Close(true));
-                })
-                .finish()
-            });
-        });
-        if auto_select_first_repo {
-            self.select_first_worktree_sidecar_repo(ctx);
-        } else {
-            self.reset_worktree_sidecar_repo_selection(ctx);
-        }
-
-        self.worktree_sidecar_active = true;
-        self.show_new_session_sidecar = true;
-        let sidecar_rect = ctx
-            .element_position_by_id_at_last_frame(self.window_id, NEW_SESSION_SIDECAR_POSITION_ID);
-        log::info!(
-            "Worktree sidecar safe-zone target from previous frame available: {}",
-            sidecar_rect.is_some()
-        );
-        self.new_session_dropdown_menu.update(ctx, |menu, _| {
-            menu.set_safe_zone_target(sidecar_rect);
-            menu.set_submenu_being_shown_for_item_index(Some(hovered_index));
-        });
-        ctx.focus(&self.worktree_sidecar_search_editor);
-    }
-
-    fn configure_action_sidecar_for_hovered_item(
-        &mut self,
-        label: &str,
-        hovered_index: usize,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        // Determine the SidecarItemKind from the hovered menu item's label and action.
-        let hovered_action = self.new_session_dropdown_menu.read(ctx, |menu, _| {
-            menu.items().get(hovered_index).and_then(|item| match item {
-                MenuItem::Item(fields) => fields.on_select_action().cloned(),
-                _ => None,
-            })
-        });
-
-        let item_kind = match &hovered_action {
-            Some(WorkspaceAction::SelectTabConfig(config)) => SidecarItemKind::UserTabConfig {
-                config: config.clone(),
-            },
-            Some(WorkspaceAction::AddTerminalTab { .. }) => SidecarItemKind::BuiltIn {
-                name: label.to_string(),
-                default_mode: DefaultSessionMode::Terminal,
-                shell: None,
-            },
-            Some(WorkspaceAction::AddTabWithShell { shell, .. }) => SidecarItemKind::BuiltIn {
-                name: label.to_string(),
-                default_mode: DefaultSessionMode::Terminal,
-                shell: Some(shell.clone()),
-            },
-            Some(WorkspaceAction::AddSpecificAgentTab(agent)) => SidecarItemKind::BuiltIn {
-                name: agent.display_name().to_string(),
-                default_mode: DefaultSessionMode::Agent,
-                shell: None,
-            },
-            _ => {
-                // Hovered item has no associated sidecar. Clear any stale
-                // sidecar state left over from a previously-hovered item so
-                // the menu doesn't keep rendering that item as the
-                // submenu-parent highlight.
-                self.tab_config_action_sidecar_item = None;
-                self.new_session_dropdown_menu.update(ctx, |menu, _| {
-                    menu.set_safe_zone_target(None);
-                    menu.set_submenu_being_shown_for_item_index(None);
-                });
-                return;
-            }
-        };
-
-        self.tab_config_action_sidecar_item = Some(item_kind);
-
-        let sidecar_rect = ctx
-            .element_position_by_id_at_last_frame(self.window_id, NEW_SESSION_SIDECAR_POSITION_ID);
-        self.new_session_dropdown_menu.update(ctx, |menu, _| {
-            menu.set_safe_zone_target(sidecar_rect);
-            menu.set_submenu_being_shown_for_item_index(Some(hovered_index));
-        });
-    }
-
-    /// Returns `true` when a sidecar of the given width should render on the left
-    /// of the menu (because it would overflow the window on the right).
-    fn should_render_sidecar_left(
-        &self,
-        anchor_label: &str,
-        sidecar_width: f32,
-        app: &AppContext,
-    ) -> bool {
-        let Some(window) = app.windows().platform_window(self.window_id) else {
-            return false;
-        };
-        let Some(anchor_rect) =
-            app.element_position_by_id_at_last_frame(self.window_id, anchor_label)
-        else {
-            return false;
-        };
-
-        let gap = 4.0;
-
-        let would_overflow_right = anchor_rect.max_x() + gap + sidecar_width >= window.size().x();
-        let would_overflow_left = anchor_rect.min_x() - gap - sidecar_width < 0.0;
-
-        match (would_overflow_left, would_overflow_right) {
-            (true, false) => false, // Only right fits
-            (false, true) => true,  // Only left fits
-            _ => false,             // Default to right
-        }
-    }
-
-    fn refresh_worktree_sidecar_if_active(&mut self, ctx: &mut ViewContext<Self>) {
-        if !self.worktree_sidecar_active {
-            return;
-        }
-        let Some(hovered_index) = self
-            .new_session_dropdown_menu
-            .read(ctx, |menu, _| menu.hovered_index())
-        else {
-            return;
-        };
-        self.configure_worktree_new_session_sidecar(hovered_index, true, ctx);
-    }
-
-    /// Updates the sidecar menu based on which item is hovered in the main
-    /// new-session dropdown. If the hovered item is a submenu parent (Terminal
-    /// or New worktree config), populates the sidecar with the appropriate items.
-    fn update_new_session_sidecar(&mut self, ctx: &mut ViewContext<Self>) {
-        // Use hovered_index (not selected_index) as the source of truth.
-        // hovered_row_index accurately tracks the mouse position and survives
-        // reset_selection (which only clears selected_row/item indices).
-        // selected_index can get stuck on a submenu parent when
-        // UnhoverSubmenuParent resets the selection.
-        let hovered_index = self
-            .new_session_dropdown_menu
-            .read(ctx, |menu, _| menu.hovered_index());
-
-        // If hovered is None the mouse has left the menu (possibly onto the
-        // sidecar) or is on a non-hoverable element. Keep current state.
-        let Some(hovered_index) = hovered_index else {
-            return;
-        };
-
-        // Check what the hovered item is by reading its label.
-        let hovered_label = self.new_session_dropdown_menu.read(ctx, |menu, _| {
-            menu.items().get(hovered_index).and_then(|item| match item {
-                MenuItem::Item(fields) => Some(fields.label().to_string()),
-                _ => None,
-            })
-        });
-
-        // Separator or non-labeled item — hide sidecar.
-        let Some(label) = hovered_label else {
-            if self.show_new_session_sidecar {
-                self.show_new_session_sidecar = false;
-                self.new_session_dropdown_menu.update(ctx, |menu, _| {
-                    menu.set_safe_zone_target(None);
-                    menu.set_submenu_being_shown_for_item_index(None);
-                });
-                ctx.notify();
-            }
-            return;
-        };
-
-        match label.as_str() {
-            label if label == crate::t!("workspace-new-worktree-config") => {
-                self.tab_config_action_sidecar_item = None;
-                let auto_select_first_repo = self.new_session_dropdown_menu.read(ctx, |menu, _| {
-                    menu.last_selection_source() != Some(MenuSelectionSource::Pointer)
-                });
-                self.configure_worktree_new_session_sidecar(
-                    hovered_index,
-                    auto_select_first_repo,
-                    ctx,
-                );
-            }
-            // Items that don't get any sidecar.
-            label if label == crate::t!("workspace-new-tab-config") => {
-                self.tab_config_action_sidecar_item = None;
-                if self.show_new_session_sidecar {
-                    self.show_new_session_sidecar = false;
-                    self.worktree_sidecar_active = false;
-                    self.new_session_dropdown_menu.update(ctx, |menu, _| {
-                        menu.set_safe_zone_target(None);
-                        menu.set_submenu_being_shown_for_item_index(None);
-                    });
-                }
-            }
-            // All other actionable items get the action sidecar.
-            _ => {
-                self.show_new_session_sidecar = false;
-                self.worktree_sidecar_active = false;
-                self.configure_action_sidecar_for_hovered_item(&label, hovered_index, ctx);
-            }
-        }
-
-        ctx.notify();
     }
 
     fn handle_tab_bar_overflow_menu_event(
@@ -6534,117 +5042,6 @@ impl Workspace {
         if let MenuEvent::Close { via_select_item: _ } = event {
             self.close_tab_bar_overflow_menu(ctx)
         }
-    }
-
-    fn handle_launch_config_save_modal_event(
-        &mut self,
-        event: &LaunchConfigModalEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match event {
-            LaunchConfigModalEvent::Close => {
-                self.current_workspace_state
-                    .is_launch_config_save_modal_open = false;
-                self.launch_config_save_modal.close();
-                ctx.notify();
-            }
-            LaunchConfigModalEvent::SuccessfullySavedConfig(launch_config) => {
-                ctx.update_model(&WarpConfig::handle(ctx), move |warp_config, ctx| {
-                    warp_config.append_launch_config(launch_config, ctx);
-                });
-                ctx.notify();
-            }
-            #[cfg(feature = "local_fs")]
-            LaunchConfigModalEvent::OpenFileWithTarget {
-                path,
-                target,
-                line_col,
-            } => {
-                self.open_file_with_target(
-                    path.clone(),
-                    target.clone(),
-                    *line_col,
-                    CodeSource::Link {
-                        path: path.clone(),
-                        range_start: None,
-                        range_end: None,
-                    },
-                    ctx,
-                );
-            }
-        }
-    }
-
-    fn handle_tab_config_params_modal_event(
-        &mut self,
-        event: &ModalEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match event {
-            ModalEvent::Close => {
-                self.cancel_tab_config_params_modal(ctx);
-            }
-        }
-    }
-
-    /// Cleans up pending state and closes the tab-config params modal without
-    /// creating a tab config. Used when the modal is dismissed or cancelled.
-    fn cancel_tab_config_params_modal(&mut self, ctx: &mut ViewContext<Self>) {
-        self.pending_session_config_replacement = None;
-        self.pending_session_config_tab_config_chip = false;
-        self.close_tab_config_params_modal(ctx);
-    }
-
-    fn handle_tab_config_params_modal_body_event(
-        &mut self,
-        event: &TabConfigParamsModalEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match event {
-            TabConfigParamsModalEvent::Submit { config, params } => {
-                let should_track_existing_config_open =
-                    self.pending_session_config_replacement.is_none();
-                let worktree_name = self.maybe_generate_worktree_name(config);
-                self.open_tab_config_with_params(
-                    config.as_ref().clone(),
-                    params.clone(),
-                    worktree_name.as_deref(),
-                    ctx,
-                );
-                if should_track_existing_config_open {
-                    send_telemetry_from_ctx!(
-                        TabConfigsTelemetryEvent::ExistingConfigOpened {
-                            open_mode: ExistingTabConfigOpenMode::ParamsModal,
-                            is_worktree_config: config.is_worktree(),
-                        },
-                        ctx
-                    );
-                }
-                self.close_tab_config_params_modal(ctx);
-                self.complete_pending_session_config_replacement(ctx);
-
-                // Params modal is now closed; show the chip if it was pending.
-                self.promote_session_config_tab_config_chip(ctx);
-            }
-            TabConfigParamsModalEvent::Close => {
-                self.cancel_tab_config_params_modal(ctx);
-            }
-            TabConfigParamsModalEvent::PickNewRepo { param_index } => {
-                ctx.dispatch_typed_action_deferred(WorkspaceAction::OpenTabConfigRepoPicker {
-                    param_index: *param_index,
-                });
-            }
-        }
-    }
-
-    /// Finishes the tab replacement that was deferred while the params modal
-    /// was open (worktree flow from the session config modal).
-    fn complete_pending_session_config_replacement(&mut self, ctx: &mut ViewContext<Self>) {
-        let Some(pending) = self.pending_session_config_replacement.take() else {
-            return;
-        };
-
-        self.remove_tab_by_pane_group_id(pending.old_pane_group_id, ctx);
     }
 
     /// Removes the tab whose pane group matches `pane_group_id`, if it exists
@@ -6665,314 +5062,6 @@ impl Workspace {
             self.remove_tab(index, false, true, ctx);
         }
     }
-
-    /// Opens a native folder picker and, when the user selects a folder, upserts it
-    /// into `PersistedWorkspace` and notifies the modal's repo picker at `param_index`.
-    fn open_repo_picker_for_tab_config_modal(
-        &mut self,
-        param_index: usize,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        let modal_view = self.tab_config_params_modal.view.clone();
-        ctx.open_file_picker(
-            move |result, ctx| {
-                let Ok(paths) = result else { return };
-                let Some(path) = paths.into_iter().next() else {
-                    return;
-                };
-                let path_buf: PathBuf = path.clone().into();
-                // PersistedWorkspace 已下线,不再写入「近期仓库」列表。
-                // Refresh the repo picker and pre-select the new path.
-                modal_view.update(ctx, |modal, ctx| {
-                    modal.body().update(ctx, |body, ctx| {
-                        body.on_new_repo_selected(path_buf, param_index, ctx);
-                    });
-                });
-            },
-            warpui::platform::FilePickerConfiguration::new().folders_only(),
-        );
-    }
-
-    fn close_tab_config_params_modal(&mut self, ctx: &mut ViewContext<Self>) {
-        self.current_workspace_state.is_tab_config_params_modal_open = false;
-        self.tab_config_params_modal.close();
-        self.tab_config_params_modal.view.update(ctx, |modal, ctx| {
-            modal.body().update(ctx, |body, ctx| {
-                body.on_close(ctx);
-            });
-        });
-        ctx.notify();
-    }
-
-    fn handle_new_worktree_modal_event(&mut self, event: &ModalEvent, ctx: &mut ViewContext<Self>) {
-        match event {
-            ModalEvent::Close => self.close_new_worktree_modal(ctx),
-        }
-    }
-
-    fn handle_new_worktree_modal_body_event(
-        &mut self,
-        event: &NewWorktreeModalEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match event {
-            NewWorktreeModalEvent::Close => self.close_new_worktree_modal(ctx),
-            NewWorktreeModalEvent::Submit {
-                repo,
-                branch,
-                worktree_branch_name,
-            } => {
-                self.handle_new_worktree_submit(repo, branch, worktree_branch_name.as_deref(), ctx);
-                self.close_new_worktree_modal(ctx);
-            }
-            NewWorktreeModalEvent::PickNewRepo => {
-                ctx.dispatch_typed_action_deferred(WorkspaceAction::OpenNewWorktreeRepoPicker);
-            }
-        }
-    }
-
-    fn close_new_worktree_modal(&mut self, ctx: &mut ViewContext<Self>) {
-        self.current_workspace_state.is_new_worktree_modal_open = false;
-        self.new_worktree_modal.close();
-        self.new_worktree_modal.view.update(ctx, |modal, ctx| {
-            modal.body().update(ctx, |body, ctx| {
-                body.on_close(ctx);
-            });
-        });
-        ctx.notify();
-    }
-
-    /// Checks whether the tab config references the special-cased
-    /// `autogenerated_branch_name` template var. If so, fetches existing
-    /// branches and generates a unique themed name.
-    fn maybe_generate_worktree_name(
-        &self,
-        config: &crate::tab_configs::TabConfig,
-    ) -> Option<String> {
-        if !config.uses_autogenerated_branch_name() {
-            return None;
-        }
-        let pane = config
-            .panes
-            .iter()
-            .find(|pane| pane.directory.is_some())
-            .or_else(|| config.panes.first())?;
-
-        let repo_path = pane.directory.as_deref().map(Path::new);
-        let branches = repo_path
-            .map(crate::util::git::list_local_branches_sync)
-            .unwrap_or_default();
-        let branch_refs: HashSet<&str> = branches.iter().map(|s| s.as_str()).collect();
-        Some(warp_util::worktree_names::generate_worktree_branch_name(
-            &branch_refs,
-        ))
-    }
-
-    /// Generates a worktree tab config TOML, writes it to `~/.warp/tab_configs/`,
-    /// and opens the resulting config as a new tab.
-    ///
-    /// When `worktree_branch_name` is `None` (autogenerate), the TOML stores
-    /// commands with `{autogenerated_branch_name}` template variables that get
-    /// substituted with a fresh name on every open.
-    /// When `Some(name)` (manual naming), the commands are baked in and a
-    /// `worktree_branch_name` param is added so re-opens show the params modal.
-    #[cfg(feature = "local_fs")]
-    fn handle_new_worktree_submit(
-        &mut self,
-        repo: &str,
-        base_branch: &str,
-        worktree_branch_name: Option<&str>,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        let repo_display_name = Path::new(repo)
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| repo.to_string());
-        let config_name = match worktree_branch_name {
-            Some(name) if !name.is_empty() => {
-                format!("New worktree: {repo_display_name}, {name}")
-            }
-            _ if !base_branch.is_empty() => {
-                format!("New worktree: {repo_display_name}, {base_branch}")
-            }
-            _ => format!("New worktree: {repo_display_name}"),
-        };
-
-        let filename_hint = if let Some(name) = worktree_branch_name {
-            name.to_string()
-        } else {
-            let branches = crate::util::git::list_local_branches_sync(Path::new(repo));
-            let branch_refs: HashSet<&str> = branches.iter().map(|s| s.as_str()).collect();
-            warp_util::worktree_names::generate_worktree_branch_name(&branch_refs)
-        };
-
-        let toml_content = crate::tab_configs::build_worktree_config_toml(
-            &config_name,
-            repo,
-            base_branch,
-            worktree_branch_name,
-        );
-
-        let dir = tab_configs_dir();
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            log::warn!("Failed to create tab_configs dir: {e:?}");
-            return;
-        }
-
-        let path = find_unused_worktree_config_path(&dir, &filename_hint);
-        if let Err(e) = std::fs::write(&path, &toml_content) {
-            log::warn!("Failed to write worktree tab config: {e:?}");
-            return;
-        }
-
-        match toml::from_str::<crate::tab_configs::TabConfig>(&toml_content) {
-            Ok(tab_config) => {
-                let naming_mode = if worktree_branch_name.is_some() {
-                    WorktreeBranchNamingMode::Manual
-                } else {
-                    WorktreeBranchNamingMode::Auto
-                };
-                if let Some(name) = worktree_branch_name {
-                    // First open with manual name — bypass the params modal.
-                    let mut param_values = HashMap::new();
-                    param_values.insert("worktree_branch_name".to_string(), name.to_string());
-                    self.open_tab_config_with_params(tab_config, param_values, None, ctx);
-                } else {
-                    // Autogenerate — open with the name we just generated.
-                    let param_values = tab_config.default_param_values();
-                    self.open_tab_config_with_params(
-                        tab_config,
-                        param_values,
-                        Some(&filename_hint),
-                        ctx,
-                    );
-                }
-                send_telemetry_from_ctx!(
-                    TabConfigsTelemetryEvent::NewWorktreeConfigOpened {
-                        source: NewWorktreeConfigOpenSource::NewWorktreeModal,
-                        naming_mode,
-                    },
-                    ctx
-                );
-            }
-            Err(e) => {
-                log::warn!("Failed to parse generated worktree config: {e:?}");
-            }
-        }
-    }
-
-    #[cfg(not(feature = "local_fs"))]
-    fn handle_new_worktree_submit(
-        &mut self,
-        _repo: &str,
-        _base_branch: &str,
-        _worktree_branch_name: Option<&str>,
-        _ctx: &mut ViewContext<Self>,
-    ) {
-    }
-
-    fn open_repo_picker_for_new_worktree_modal(&mut self, ctx: &mut ViewContext<Self>) {
-        let modal_view = self.new_worktree_modal.view.clone();
-        ctx.open_file_picker(
-            move |result, ctx| {
-                let Ok(paths) = result else { return };
-                let Some(path) = paths.into_iter().next() else {
-                    return;
-                };
-                let path_buf: PathBuf = path.clone().into();
-                // PersistedWorkspace 已下线,不再写入「近期仓库」列表。
-                modal_view.update(ctx, |modal, ctx| {
-                    modal.body().update(ctx, |body, ctx| {
-                        body.on_new_repo_selected(path_buf, ctx);
-                    });
-                });
-            },
-            warpui::platform::FilePickerConfiguration::new().folders_only(),
-        );
-    }
-
-    /// Opens a worktree in the given repo using the default worktree tab config,
-    /// saving the materialized config to `~/.warp/tab_configs/` first.
-    /// The branch name is auto-generated.
-    #[cfg(feature = "local_fs")]
-    fn open_worktree_in_repo(&mut self, repo_path: String, ctx: &mut ViewContext<Self>) {
-        log::info!("open_worktree_in_repo requested: repo_path={repo_path:?}");
-        let config_path = ensure_default_worktree_config();
-        log::info!("Reading default worktree config from {config_path:?}");
-        let template_toml = match std::fs::read_to_string(&config_path) {
-            Ok(s) => s,
-            Err(e) => {
-                log::warn!("Failed to read default worktree config from {config_path:?}: {e:?}");
-                return;
-            }
-        };
-        let branches = crate::util::git::list_local_branches_sync(Path::new(&repo_path));
-        let branch_refs: HashSet<&str> = branches.iter().map(|s| s.as_str()).collect();
-        let branch_name = warp_util::worktree_names::generate_worktree_branch_name(&branch_refs);
-        let repo_display_name = Path::new(&repo_path)
-            .file_name()
-            .map(|name| name.to_string_lossy().to_string())
-            .unwrap_or_else(|| repo_path.clone());
-        let config_name = format!("Worktree: {repo_display_name}");
-        // Use the user's default session mode to decide pane type.
-        let pane_type = if AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
-            && AISettings::as_ref(ctx).default_session_mode(ctx) == DefaultSessionMode::Agent
-        {
-            "agent"
-        } else {
-            "terminal"
-        };
-        log::info!(
-            "Materializing default worktree config: repo_path={repo_path:?}, branch_name={branch_name:?}, pane_type={pane_type}"
-        );
-
-        let (toml_content, tab_config) = match materialize_default_worktree_config(
-            &template_toml,
-            &config_name,
-            &repo_path,
-            pane_type,
-        ) {
-            Ok(materialized) => materialized,
-            Err(e) => {
-                log::warn!(
-                    "Failed to materialize default worktree config from {config_path:?}: {e}"
-                );
-                return;
-            }
-        };
-
-        let dir = tab_configs_dir();
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            log::warn!("Failed to create tab_configs dir: {e:?}");
-            return;
-        }
-
-        let saved_config_path =
-            find_unused_toml_path(&dir, &sanitize_toml_base_name(&repo_display_name));
-        if let Err(e) = std::fs::write(&saved_config_path, &toml_content) {
-            log::warn!("Failed to write worktree tab config to {saved_config_path:?}: {e:?}");
-            return;
-        }
-
-        log::info!(
-            "Saved default worktree config to {saved_config_path:?}: config_name={:?}",
-            tab_config.name
-        );
-
-        let param_values = tab_config.default_param_values();
-        log::info!("Opening tab from saved worktree config");
-        self.open_tab_config_with_params(tab_config, param_values, Some(&branch_name), ctx);
-        send_telemetry_from_ctx!(
-            TabConfigsTelemetryEvent::NewWorktreeConfigOpened {
-                source: NewWorktreeConfigOpenSource::Submenu,
-                naming_mode: WorktreeBranchNamingMode::Auto,
-            },
-            ctx
-        );
-    }
-
-    #[cfg(not(feature = "local_fs"))]
-    fn open_worktree_in_repo(&mut self, _repo_path: String, _ctx: &mut ViewContext<Self>) {}
 
     fn handle_welcome_tips_event(&mut self, event: &TipsEvent, ctx: &mut ViewContext<Self>) {
         match event {
@@ -7412,31 +5501,6 @@ impl Workspace {
             width: right_panel_width.unwrap_or(DEFAULT_RIGHT_PANEL_WIDTH) as usize,
             is_maximized,
         })
-    }
-
-    pub fn open_launch_config_save_modal(&mut self, ctx: &mut ViewContext<Self>) {
-        self.close_palette(true, None, ctx); // close palettes if any are open
-        self.launch_config_save_modal.open();
-        self.current_workspace_state
-            .is_launch_config_save_modal_open = true;
-
-        self.launch_config_save_modal.view.update(ctx, |view, ctx| {
-            view.set_snapshot_source(ctx);
-            view.reset_editor(ctx); // placeholder and clear editor
-            ctx.notify();
-        });
-
-        self.tips_completed.update(ctx, |tips_completed, ctx| {
-            mark_feature_used_and_write_to_user_defaults(
-                Tip::Action(TipAction::SaveNewLaunchConfig),
-                tips_completed,
-                ctx,
-            );
-            ctx.notify();
-        });
-
-        ctx.focus(&self.launch_config_save_modal.view);
-        ctx.notify();
     }
 
     pub fn cycle_prev_session(&mut self, ctx: &mut ViewContext<Self>) {
@@ -8429,13 +6493,6 @@ impl Workspace {
             return ShowTabBar::Stacked;
         }
 
-        // Always show the tab bar during HoA onboarding so that callouts
-        // pointing at tabs/inbox render correctly even when the user has
-        // "show tab bar on hover" enabled.
-        if self.hoa_onboarding_flow.is_some() || self.should_show_session_config_tab_config_chip() {
-            return ShowTabBar::Stacked;
-        }
-
         if !FeatureFlag::FullScreenZenMode.is_enabled() {
             return ShowTabBar::default();
         }
@@ -8713,13 +6770,6 @@ impl Workspace {
         self.set_navigation_palette_session_source(source, ctx);
     }
 
-    fn open_launch_config_palette(&mut self, ctx: &mut ViewContext<Self>) {
-        self.palette.update(ctx, |view, ctx| {
-            view.reset(ctx);
-            view.set_active_query_filter(QueryFilter::LaunchConfigurations, ctx);
-        });
-    }
-
     fn close_palette(
         &mut self,
         focus_active_tab: bool,
@@ -8804,7 +6854,6 @@ impl Workspace {
                 } => self.open_ctrl_tab_palette(shift_pressed_initially, ctx),
                 _ => self.open_navigation_palette(ctx),
             },
-            PaletteMode::LaunchConfig => self.open_launch_config_palette(ctx),
             PaletteMode::Files => self.open_files_palette(ctx),
         }
 
@@ -11615,10 +9664,7 @@ impl Workspace {
         appearance: &Appearance,
         ctx: &AppContext,
     ) -> Box<dyn Element> {
-        let is_inbox_active = self.current_workspace_state.is_notification_mailbox_open
-            || self.hoa_onboarding_flow.as_ref().is_some_and(|flow| {
-                flow.as_ref(ctx).step() == HoaOnboardingStep::AgentInboxCallout
-            });
+        let is_inbox_active = self.current_workspace_state.is_notification_mailbox_open;
         let mailbox_button = self
             .render_tab_bar_icon_button(
                 appearance,
@@ -11867,8 +9913,6 @@ impl Workspace {
         let new_tab_tool_tip_sublabel_text =
             keybinding_name_to_display_string(NEW_TAB_BINDING_NAME, ctx);
         let tab_configs_tool_tip_label_text = crate::t!("workspace-tab-configs-tooltip");
-        let tab_configs_tool_tip_sublabel_text =
-            keybinding_name_to_display_string(TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME, ctx);
         let appearance = Appearance::as_ref(ctx);
 
         if !FeatureFlag::ShellSelector.is_enabled() {
@@ -11947,7 +9991,7 @@ impl Workspace {
             .with_tooltip(self.render_tab_bar_icon_button_tooltip(
                 appearance,
                 tab_configs_tool_tip_label_text.clone(),
-                tab_configs_tool_tip_sublabel_text.clone(),
+                None,
             ))
             .build()
             .on_click(move |ctx, app, _| {
@@ -13311,11 +11355,6 @@ impl Workspace {
         if *tab_settings.use_vertical_tabs.value() {
             context.set.insert(flags::USE_VERTICAL_TABS_FLAG);
         }
-        if self.should_show_session_config_tab_config_chip() {
-            context
-                .set
-                .insert(flags::SESSION_CONFIG_TAB_CONFIG_CHIP_OPEN);
-        }
 
         if tab_settings
             .workspace_decoration_visibility
@@ -13652,7 +11691,6 @@ impl TypedActionView for Workspace {
             ActivateTab(index) => self.activate_tab(*index, ctx),
             ActivateTabByNumber(num) => self.activate_tab(num.saturating_sub(1), ctx),
             ActivatePrevTab => self.activate_prev_tab(ctx),
-            OpenLaunchConfigSaveModal => self.open_launch_config_save_modal(ctx),
             ActivateNextTab => self.activate_next_tab(ctx),
             ActivateLastTab => self.activate_last_tab(ctx),
             CyclePrevSession => self.cycle_prev_session(ctx),
@@ -13693,23 +11731,6 @@ impl TypedActionView for Workspace {
             AddDefaultTab => {
                 let effective_mode = AISettings::as_ref(ctx).default_session_mode(ctx);
                 match effective_mode {
-                    DefaultSessionMode::TabConfig => {
-                        let ai_settings = AISettings::as_ref(ctx);
-                        if let Some(config) = ai_settings.resolved_default_tab_config(ctx) {
-                            self.open_tab_config(config, ctx);
-                        } else {
-                            // Config missing or deleted — clear and fall through to Terminal.
-                            AISettings::handle(ctx).update(ctx, |settings, ctx| {
-                                report_if_error!(settings
-                                    .default_session_mode_internal
-                                    .set_value(DefaultSessionMode::Terminal, ctx));
-                                report_if_error!(settings
-                                    .default_tab_config_path
-                                    .set_value(String::new(), ctx));
-                            });
-                            self.add_terminal_tab(false, ctx);
-                        }
-                    }
                     DefaultSessionMode::DockerSandbox => {
                         self.add_docker_sandbox_tab(ctx);
                     }
@@ -13741,140 +11762,13 @@ impl TypedActionView for Workspace {
                 self.add_tab_with_shell(shell.clone(), *source, ctx)
             }
             OpenNewSessionMenu { position } => self.open_new_session_dropdown_menu(*position, ctx),
-            ToggleTabConfigsMenu => self.toggle_tab_configs_menu(ctx),
-            ShowSessionConfigModal => self.show_session_config_modal(ctx),
-            DismissSessionConfigTabConfigChip => {
-                self.dismiss_session_config_tab_config_chip(ctx);
-            }
-            #[cfg(debug_assertions)]
-            SaveCurrentTabAsNewConfig(tab_index) => {
-                self.save_current_tab_as_new_config(*tab_index, ctx)
-            }
             ToggleNewSessionMenu {
                 position,
                 is_vertical_tabs,
             } => self.toggle_new_session_dropdown_menu(*position, *is_vertical_tabs, ctx),
-            SelectNewSessionMenuItem(new_session_menu_item) => {
-                self.open_launch_config_from_menu(new_session_menu_item.clone(), ctx)
-            }
-            SelectTabConfig(tab_config) => {
-                self.open_tab_config(tab_config.clone(), ctx);
-            }
-            OpenNewWorktreeModal => {
-                let cwd = self
-                    .active_session_view(ctx)
-                    .and_then(|view| view.as_ref(ctx).pwd())
-                    .map(PathBuf::from);
-                self.new_worktree_modal.view.update(ctx, |modal, ctx| {
-                    modal.body().update(ctx, |body, ctx| {
-                        body.on_open(cwd, ctx);
-                    });
-                });
-                self.new_worktree_modal.open();
-                self.current_workspace_state.is_new_worktree_modal_open = true;
-                ctx.notify();
-            }
-            OpenNewWorktreeRepoPicker => {
-                self.open_repo_picker_for_new_worktree_modal(ctx);
-            }
-            OpenTabConfigErrorFile {
-                #[cfg_attr(not(feature = "local_fs"), allow(unused_variables))]
-                path,
-                toast_object_id,
-            } => {
-                #[cfg(feature = "local_fs")]
-                {
-                    let settings = EditorSettings::as_ref(ctx);
-                    let target = resolve_file_target_with_editor_choice(
-                        path,
-                        *settings.open_code_panels_file_editor,
-                        *settings.prefer_markdown_viewer,
-                        *settings.open_file_layout,
-                        None,
-                    );
-                    self.open_file_with_target(
-                        path.clone(),
-                        target,
-                        None,
-                        CodeSource::Link {
-                            path: path.clone(),
-                            range_start: None,
-                            range_end: None,
-                        },
-                        ctx,
-                    );
-                }
-                self.dismiss_older_toasts(toast_object_id, ctx);
-            }
-            TabConfigSidecarMakeDefault {
-                mode,
-                tab_config_path,
-                #[cfg_attr(not(feature = "local_tty"), allow(unused_variables))]
-                shell,
-            } => {
-                AISettings::handle(ctx).update(ctx, |settings, ctx| {
-                    report_if_error!(settings.default_session_mode_internal.set_value(*mode, ctx));
-                    if let Some(path) = tab_config_path {
-                        report_if_error!(settings
-                            .default_tab_config_path
-                            .set_value(path.to_string_lossy().into_owned(), ctx));
-                    }
-                });
-                #[cfg(feature = "local_tty")]
-                if let Some(shell) = shell {
-                    use crate::terminal::available_shells::AvailableShells;
-                    AvailableShells::handle(ctx).update(ctx, |model, ctx| {
-                        let _ = model.set_user_preferred_shell(shell.clone(), ctx);
-                    });
-                }
-                self.close_new_session_dropdown_menu(ctx);
-            }
-            TabConfigSidecarEditConfig {
-                #[cfg_attr(not(feature = "local_fs"), allow(unused_variables))]
-                path,
-            } => {
-                #[cfg(feature = "local_fs")]
-                {
-                    let settings = EditorSettings::as_ref(ctx);
-                    let target = resolve_file_target_with_editor_choice(
-                        path,
-                        *settings.open_code_panels_file_editor,
-                        *settings.prefer_markdown_viewer,
-                        *settings.open_file_layout,
-                        None,
-                    );
-                    self.open_file_with_target(
-                        path.clone(),
-                        target,
-                        None,
-                        CodeSource::Link {
-                            path: path.clone(),
-                            range_start: None,
-                            range_end: None,
-                        },
-                        ctx,
-                    );
-                }
-                self.close_new_session_dropdown_menu(ctx);
-            }
-            TabConfigSidecarRemoveConfig { name, path } => {
-                self.remove_tab_config_confirmation_dialog
-                    .update(ctx, |dialog, ctx| {
-                        dialog.set_config(name.clone(), path.clone());
-                        ctx.notify();
-                    });
-                self.close_new_session_dropdown_menu(ctx);
-                self.current_workspace_state
-                    .is_remove_tab_config_dialog_open = true;
-                ctx.focus(&self.remove_tab_config_confirmation_dialog);
-                ctx.notify();
-            }
             OpenSettingsFile => {
                 let path = crate::settings::user_preferences_toml_file_path();
                 self.add_tab_for_code_file(path, None, ctx);
-            }
-            OpenWorktreeInRepo { repo_path } => {
-                self.open_worktree_in_repo(repo_path.clone(), ctx);
             }
             AutoupdateFailureLink => self.open_autoupdate_failure_link(ctx),
             ApplyUpdate => self.apply_update(ctx),
@@ -14440,9 +12334,6 @@ impl TypedActionView for Workspace {
             }
             OpenRepository { path } => {
                 self.open_repository(path.as_deref(), ctx);
-            }
-            OpenTabConfigRepoPicker { param_index } => {
-                self.open_repo_picker_for_tab_config_modal(*param_index, ctx);
             }
             NewCodeFile => {
                 self.add_tab_for_new_code_file(ctx);
@@ -15181,132 +13072,6 @@ impl View for Workspace {
                 );
             }
 
-            // Sidecar menu for submenu parents (New worktree config).
-            if self.show_new_session_sidecar {
-                let anchor_label = self.new_session_dropdown_menu.read(app, |menu, _| {
-                    menu.hovered_index().and_then(|idx| {
-                        menu.items().get(idx).and_then(|item| match item {
-                            MenuItem::Item(fields) => Some(fields.label().to_string()),
-                            _ => None,
-                        })
-                    })
-                });
-
-                if let Some(anchor_label) = anchor_label {
-                    let sidecar_element = SavePosition::new(
-                        ChildView::new(&self.new_session_sidecar_menu).finish(),
-                        NEW_SESSION_SIDECAR_POSITION_ID,
-                    )
-                    .finish();
-
-                    let render_left = self.should_render_sidecar_left(
-                        &anchor_label,
-                        NEW_SESSION_SIDECAR_WIDTH,
-                        app,
-                    );
-                    let (offset, parent_anchor, child_anchor) = if render_left {
-                        (
-                            vec2f(-4., 0.),
-                            PositionedElementAnchor::TopLeft,
-                            ChildAnchor::TopRight,
-                        )
-                    } else {
-                        (
-                            vec2f(4., 0.),
-                            PositionedElementAnchor::TopRight,
-                            ChildAnchor::TopLeft,
-                        )
-                    };
-
-                    stack.add_positioned_overlay_child(
-                        sidecar_element,
-                        OffsetPositioning::offset_from_save_position_element(
-                            anchor_label,
-                            offset,
-                            PositionedElementOffsetBounds::WindowByPosition,
-                            parent_anchor,
-                            child_anchor,
-                        ),
-                    );
-                }
-            }
-
-            // Action sidecar for actionable items (Terminal, Agent, Ambient Agent, tab configs).
-            if let Some(sidecar_item) = &self.tab_config_action_sidecar_item {
-                let anchor_label = self.new_session_dropdown_menu.read(app, |menu, _| {
-                    menu.hovered_index().and_then(|idx| {
-                        menu.items().get(idx).and_then(|item| match item {
-                            MenuItem::Item(fields) => Some(fields.label().to_string()),
-                            _ => None,
-                        })
-                    })
-                });
-
-                if let Some(anchor_label) = anchor_label {
-                    let is_already_default = {
-                        let ai_settings = AISettings::as_ref(app);
-                        let current_mode = ai_settings.default_session_mode(app);
-                        let current_path = ai_settings.default_tab_config_path();
-                        match sidecar_item {
-                            SidecarItemKind::BuiltIn {
-                                default_mode,
-                                shell,
-                                ..
-                            } => {
-                                current_mode == *default_mode
-                                    && *default_mode != DefaultSessionMode::TabConfig
-                                    && shell.is_none()
-                            }
-                            SidecarItemKind::UserTabConfig { config } => {
-                                current_mode == DefaultSessionMode::TabConfig
-                                    && config
-                                        .source_path
-                                        .as_ref()
-                                        .is_some_and(|p| p.to_string_lossy() == current_path)
-                            }
-                        }
-                    };
-                    let sidecar_content = crate::tab_configs::action_sidecar::render_action_sidecar(
-                        sidecar_item,
-                        &self.tab_config_action_sidecar_mouse_states,
-                        is_already_default,
-                        app,
-                    );
-                    let sidecar_element =
-                        SavePosition::new(sidecar_content, NEW_SESSION_SIDECAR_POSITION_ID)
-                            .finish();
-
-                    let render_left = self.should_render_sidecar_left(
-                        &anchor_label,
-                        crate::tab_configs::action_sidecar::SIDECAR_WIDTH,
-                        app,
-                    );
-                    let (offset, parent_anchor, child_anchor) = if render_left {
-                        (
-                            vec2f(-4., 0.),
-                            PositionedElementAnchor::TopLeft,
-                            ChildAnchor::TopRight,
-                        )
-                    } else {
-                        (
-                            vec2f(4., 0.),
-                            PositionedElementAnchor::TopRight,
-                            ChildAnchor::TopLeft,
-                        )
-                    };
-
-                    stack.add_positioned_overlay_child(
-                        sidecar_element,
-                        OffsetPositioning::offset_from_save_position_element(
-                            anchor_label,
-                            offset,
-                            PositionedElementOffsetBounds::WindowByPosition,
-                            parent_anchor,
-                            child_anchor,
-                        ),
-                    );
-                }
-            }
         }
 
         if self.current_workspace_state.is_command_search_open {
@@ -15373,58 +13138,6 @@ impl View for Workspace {
             stack.add_child(ChildView::new(&self.theme_deletion_modal).finish());
         }
 
-        if self.launch_config_save_modal.is_open() {
-            stack.add_child(self.launch_config_save_modal.render());
-        }
-
-        if self.tab_config_params_modal.is_open() {
-            stack.add_child(self.tab_config_params_modal.render());
-        }
-
-        if self.session_config_modal.is_open() {
-            stack.add_child(self.session_config_modal.render());
-        }
-
-        if self.should_show_session_config_tab_config_chip() {
-            let use_vertical = FeatureFlag::VerticalTabs.is_enabled()
-                && *TabSettings::as_ref(app).use_vertical_tabs
-                && self.vertical_tabs_panel_open;
-            let chip =
-                self.render_session_config_tab_config_chip(use_vertical, Appearance::as_ref(app));
-            if use_vertical {
-                stack.add_positioned_overlay_child(
-                    chip,
-                    OffsetPositioning::offset_from_save_position_element(
-                        vertical_tabs::VERTICAL_TABS_ADD_TAB_POSITION_ID,
-                        vec2f(8., -20.),
-                        PositionedElementOffsetBounds::WindowByPosition,
-                        PositionedElementAnchor::MiddleRight,
-                        ChildAnchor::TopLeft,
-                    ),
-                );
-            } else {
-                let anchor_id = if FeatureFlag::ShellSelector.is_enabled() {
-                    NEW_SESSION_MENU_BUTTON_POSITION_ID
-                } else {
-                    NEW_TAB_BUTTON_POSITION_ID
-                };
-                stack.add_positioned_overlay_child(
-                    chip,
-                    OffsetPositioning::offset_from_save_position_element(
-                        anchor_id,
-                        vec2f(0., 8.),
-                        PositionedElementOffsetBounds::WindowByPosition,
-                        PositionedElementAnchor::BottomMiddle,
-                        ChildAnchor::TopMiddle,
-                    ),
-                );
-            }
-        }
-
-        if self.new_worktree_modal.is_open() {
-            stack.add_child(self.new_worktree_modal.render());
-        }
-
         if self.current_workspace_state.is_prompt_editor_open {
             stack.add_child(ChildView::new(&self.prompt_editor_modal).finish());
         }
@@ -15438,122 +13151,6 @@ impl View for Workspace {
 
         if should_show_modal && one_time_modal_model.is_zap_launch_modal_open() {
             stack.add_child(ChildView::new(&self.zap_launch_modal).finish());
-        }
-
-        if let Some(hoa_flow) = &self.hoa_onboarding_flow {
-            let step = hoa_flow.as_ref(app).step();
-
-            // Block all mouse events from reaching the workspace underneath.
-            // The onboarding flow elements are rendered on top and receive events normally.
-            stack.add_child(
-                Dismiss::new(Empty::new().finish())
-                    .prevent_interaction_with_other_elements()
-                    .finish(),
-            );
-
-            match step {
-                HoaOnboardingStep::WelcomeBanner => {
-                    stack.add_child(ChildView::new(hoa_flow).finish());
-                }
-                HoaOnboardingStep::VerticalTabsCallout => {
-                    if let Some(pinned) = self.hoa_vtabs_callout_pinned_position {
-                        let use_vertical = *TabSettings::as_ref(app).use_vertical_tabs;
-                        // The pinned position is the bubble body's top-left when
-                        // using a Left arrow. With Left arrow, the element origin
-                        // is at (0, 0) and the body starts at (~21, 0) due to the
-                        // arrow width. With Up arrow, the body starts at (0, ~21).
-                        // To keep the body in the same window position:
-                        // - Left arrow: element origin = pinned (arrow is to the left)
-                        // - Up arrow: shift left by ~21 (no arrow width) and up by ~21 (arrow height)
-                        let offset = if use_vertical {
-                            pinned
-                        } else {
-                            // Left arrow: body at (21, 0) from origin.
-                            // Up arrow: body at (0, 21) from origin.
-                            // To keep body fixed: origin.x += 21, origin.y -= 21.
-                            vec2f(pinned.x() + 21., pinned.y() - 21.)
-                        };
-                        stack.add_positioned_child(
-                            ChildView::new(hoa_flow).finish(),
-                            OffsetPositioning::offset_from_parent(
-                                offset,
-                                ParentOffsetBounds::WindowByPosition,
-                                ParentAnchor::TopLeft,
-                                ChildAnchor::TopLeft,
-                            ),
-                        );
-                    } else {
-                        stack.add_positioned_child(
-                            ChildView::new(hoa_flow).finish(),
-                            OffsetPositioning::offset_from_save_position_element(
-                                VERTICAL_TABS_PANEL_POSITION_ID,
-                                vec2f(0., 8.),
-                                PositionedElementOffsetBounds::WindowByPosition,
-                                PositionedElementAnchor::TopRight,
-                                ChildAnchor::TopLeft,
-                            ),
-                        );
-                    }
-                }
-                HoaOnboardingStep::AgentInboxCallout => {
-                    // Up arrow with End(24.) = arrow center ~36px from right edge.
-                    // The save position wraps the icon + left margin. The icon is
-                    // ~14px wide near the right edge. Shift right by ~22px so the
-                    // arrow center lands on the icon center.
-                    stack.add_positioned_child(
-                        ChildView::new(hoa_flow).finish(),
-                        OffsetPositioning::offset_from_save_position_element(
-                            NOTIFICATIONS_MAILBOX_POSITION_ID,
-                            vec2f(24., 4.),
-                            PositionedElementOffsetBounds::WindowByPosition,
-                            PositionedElementAnchor::BottomRight,
-                            ChildAnchor::TopRight,
-                        ),
-                    );
-                }
-                HoaOnboardingStep::TabConfig => {
-                    let use_vertical = *TabSettings::as_ref(app).use_vertical_tabs;
-                    if use_vertical {
-                        // Left arrow: anchor to the vertical tabs panel.
-                        if let Some(pinned) = self.hoa_vtabs_callout_pinned_position {
-                            stack.add_positioned_child(
-                                ChildView::new(hoa_flow).finish(),
-                                OffsetPositioning::offset_from_parent(
-                                    pinned,
-                                    ParentOffsetBounds::WindowByPosition,
-                                    ParentAnchor::TopLeft,
-                                    ChildAnchor::TopLeft,
-                                ),
-                            );
-                        } else {
-                            stack.add_positioned_child(
-                                ChildView::new(hoa_flow).finish(),
-                                OffsetPositioning::offset_from_save_position_element(
-                                    VERTICAL_TABS_PANEL_POSITION_ID,
-                                    vec2f(0., 8.),
-                                    PositionedElementOffsetBounds::WindowByPosition,
-                                    PositionedElementAnchor::TopRight,
-                                    ChildAnchor::TopLeft,
-                                ),
-                            );
-                        }
-                    } else {
-                        // Up arrow centered: anchor the callout's top-center
-                        // to the + button's bottom-center so the arrow points
-                        // at the button.
-                        stack.add_positioned_child(
-                            ChildView::new(hoa_flow).finish(),
-                            OffsetPositioning::offset_from_save_position_element(
-                                NEW_SESSION_MENU_BUTTON_POSITION_ID,
-                                vec2f(0., 8.),
-                                PositionedElementOffsetBounds::WindowByPosition,
-                                PositionedElementAnchor::BottomMiddle,
-                                ChildAnchor::TopMiddle,
-                            ),
-                        );
-                    }
-                }
-            }
         }
 
         if let Some(lightbox_view) = &self.lightbox_view {
@@ -15578,21 +13175,6 @@ impl View for Workspace {
         if self.current_workspace_state.is_native_quit_modal_open {
             stack.add_positioned_overlay_child(
                 ChildView::new(&self.native_modal).finish(),
-                OffsetPositioning::offset_from_parent(
-                    Vector2F::zero(),
-                    ParentOffsetBounds::WindowByPosition,
-                    ParentAnchor::Center,
-                    ChildAnchor::Center,
-                ),
-            );
-        }
-
-        if self
-            .current_workspace_state
-            .is_remove_tab_config_dialog_open
-        {
-            stack.add_positioned_overlay_child(
-                ChildView::new(&self.remove_tab_config_confirmation_dialog).finish(),
                 OffsetPositioning::offset_from_parent(
                     Vector2F::zero(),
                     ParentOffsetBounds::WindowByPosition,

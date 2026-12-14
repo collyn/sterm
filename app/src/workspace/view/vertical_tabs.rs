@@ -31,11 +31,9 @@ use crate::terminal::TerminalView;
 use crate::themes::theme::Fill as ThemeFill;
 use crate::ui_components::buttons::combo_inner_button;
 use crate::ui_components::icons::Icon as UiIcon;
-use crate::util::bindings::keybinding_name_to_display_string;
 use crate::util::color::Opacity;
 use crate::workspace::action::WorkspaceAction;
 use crate::workspace::cross_window_tab_drag::CrossWindowTabDrag;
-use crate::workspace::hoa_onboarding::HoaOnboardingStep;
 use crate::workspace::tab_settings::{
     TabSettings, VerticalTabsCompactSubtitle, VerticalTabsDisplayGranularity,
     VerticalTabsPrimaryInfo, VerticalTabsTabItemMode, VerticalTabsViewMode,
@@ -1199,7 +1197,7 @@ fn render_control_bar(
         .finish();
 
     let settings_button = render_settings_button(state, appearance);
-    let new_tab_button = render_new_tab_button(state, workspace, appearance, app);
+    let new_tab_button = render_new_tab_button(state, workspace, appearance);
 
     Container::new(
         Flex::row()
@@ -1325,19 +1323,12 @@ fn render_new_tab_button(
     state: &VerticalTabsPanelState,
     workspace: &Workspace,
     appearance: &Appearance,
-    app: &AppContext,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
     let sub_text = theme.sub_text_color(theme.background());
     let main_text = theme.main_text_color(theme.background());
     let ui_builder = appearance.ui_builder().clone();
-    let tab_configs_keybinding =
-        keybinding_name_to_display_string(super::TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME, app);
-    let is_active = workspace.show_new_session_dropdown_menu.is_some()
-        || workspace
-            .hoa_onboarding_flow
-            .as_ref()
-            .is_some_and(|flow| flow.as_ref(app).step() == HoaOnboardingStep::TabConfig);
+    let is_active = workspace.show_new_session_dropdown_menu.is_some();
 
     Hoverable::new(state.new_tab_hover_state.clone(), move |hover_state| {
         let plus_button = combo_inner_button(
@@ -1367,17 +1358,10 @@ fn render_new_tab_button(
         let button = SavePosition::new(plus_button, VERTICAL_TABS_ADD_TAB_POSITION_ID).finish();
 
         let contents = if hover_state.is_hovered() {
-            let tooltip = if let Some(sublabel) = tab_configs_keybinding.clone() {
-                ui_builder
-                    .tool_tip_with_sublabel(crate::t!("workspace-tab-configs-tooltip"), sublabel)
-                    .build()
-                    .finish()
-            } else {
-                ui_builder
-                    .tool_tip(crate::t!("workspace-tab-configs-tooltip"))
-                    .build()
-                    .finish()
-            };
+            let tooltip = ui_builder
+                .tool_tip(crate::t!("workspace-tab-configs-tooltip"))
+                .build()
+                .finish();
             let mut stack = Stack::new().with_child(button);
             stack.add_positioned_overlay_child(
                 tooltip,

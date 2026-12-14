@@ -4,8 +4,6 @@ use std::fs::File;
 use crate::default_terminal::DefaultTerminal;
 use crate::features::{runtime_flags_menu_items, FeatureFlag};
 use crate::report_if_error;
-use crate::root_view::OpenLaunchConfigArg;
-use crate::server::telemetry::LaunchConfigUiLocation;
 use crate::settings::{
     AISettings, BlockVisibilitySettings, DebugSettings, DefaultSessionMode, SelectionSettings,
 };
@@ -318,7 +316,6 @@ fn make_new_view_menu(ctx: &AppContext) -> Menu {
         MenuItem::Separator,
         updateable_custom_item_without_checkmark(CustomAction::CommandPalette, ctx),
         updateable_custom_item_without_checkmark(CustomAction::NavigationPalette, ctx),
-        updateable_custom_item_without_checkmark(CustomAction::LaunchConfigPalette, ctx),
         updateable_custom_item_without_checkmark(CustomAction::FilesPalette, ctx),
         updateable_custom_item_without_checkmark(CustomAction::ToggleProjectExplorer, ctx),
         updateable_custom_item_without_checkmark(CustomAction::ToggleGlobalSearch, ctx),
@@ -794,44 +791,6 @@ fn make_new_help_menu() -> Menu {
     )
 }
 
-fn make_launch_config_menu_items(ctx: &mut AppContext) -> Vec<MenuItem> {
-    let mut launch_config_menu_items = vec![];
-
-    let launch_configs = WarpConfig::handle(ctx).as_ref(ctx).launch_configs();
-    for config in launch_configs {
-        launch_config_menu_items.push(MenuItem::Custom(CustomMenuItem::new(
-            &config.name,
-            enclose!((config) move |ctx| {
-                ctx.dispatch_global_action(
-                    "root_view:open_launch_config",
-                    &OpenLaunchConfigArg {
-                        launch_config: config.clone(),
-                        ui_location: LaunchConfigUiLocation::AppMenu,
-                        open_in_active_window: false,
-                    }
-                );
-                ctx.dispatch_global_action("workspace:save_app", &());
-            }),
-            no_updates,
-            None,
-        )));
-    }
-
-    if !launch_config_menu_items.is_empty() {
-        launch_config_menu_items.push(MenuItem::Separator);
-    }
-
-    // TODO(vorporeal): use non_updateable_custom_item() here instead
-    launch_config_menu_items.push(MenuItem::Custom(CustomMenuItem::new(
-        &crate::t!("app-menu-save-new"),
-        custom_action_dispatcher(CustomAction::SaveCurrentConfig),
-        no_updates,
-        custom_shortcut(CustomAction::SaveCurrentConfig),
-    )));
-
-    launch_config_menu_items
-}
-
 fn make_new_elements_menu_items(ctx: &AppContext) -> Vec<MenuItem> {
     // Dynamically assign the workspace:new_tab keystroke (cmd-t) to whichever item
     // matches the user's "Default mode for new sessions" setting. The non-default item
@@ -886,17 +845,6 @@ fn make_new_elements_menu_items(ctx: &AppContext) -> Vec<MenuItem> {
             changes
         },
         Some(Keystroke::parse("cmd-shift-T").expect("Valid keystroke")),
-    )));
-
-    new_elements_menu.push(MenuItem::Custom(CustomMenuItem::new_with_submenu(
-        &crate::t!("app-menu-launch-configurations"),
-        |_| (),
-        |_props, ctx| MenuItemPropertyChanges {
-            submenu: Some(Some(make_launch_config_menu_items(ctx))),
-            ..Default::default()
-        },
-        None,
-        vec![],
     )));
 
     new_elements_menu

@@ -7,7 +7,6 @@ use crate::search::search_bar::SelectionUpdate;
 use crate::search::search_bar::{SearchBar, SearchBarEvent, SearchBarState, SearchResultOrdering};
 use crate::search::QueryFilter;
 use crate::send_telemetry_from_ctx;
-use crate::server::telemetry::LaunchConfigUiLocation;
 use crate::server::telemetry::TelemetryEvent;
 use crate::settings::CtrlTabBehavior;
 use crate::terminal::keys_settings::KeysSettings;
@@ -32,7 +31,6 @@ use std::sync::Arc;
 
 use crate::features::FeatureFlag;
 use crate::palette::PaletteMode;
-use crate::root_view::OpenLaunchConfigArg;
 use crate::search::command_palette::data_sources::DataSourceStore;
 use crate::session_management::SessionSource;
 use crate::workspace::WorkspaceAction;
@@ -381,7 +379,6 @@ impl View {
             (mode, active_query_filter),
             (PaletteMode::Command, QueryFilter::Actions)
                 | (PaletteMode::Navigation, QueryFilter::Sessions)
-                | (PaletteMode::LaunchConfig, QueryFilter::LaunchConfigurations)
                 | (PaletteMode::Files, QueryFilter::Files)
         )
     }
@@ -716,14 +713,6 @@ impl View {
             if let Some(action) = &binding.action {
                 match action.as_any().downcast_ref::<WorkspaceAction>() {
                     Some(WorkspaceAction::TogglePalette {
-                        mode: PaletteMode::LaunchConfig,
-                        source: _,
-                    }) => {
-                        self.reset(ctx);
-                        self.set_active_query_filter(QueryFilter::LaunchConfigurations, ctx);
-                        return;
-                    }
-                    Some(WorkspaceAction::TogglePalette {
                         mode: PaletteMode::Navigation,
                         source: _,
                     }) => {
@@ -771,19 +760,6 @@ impl View {
                 }
 
                 send_telemetry_from_ctx!(TelemetryEvent::SelectNavigationPaletteItem, ctx);
-            }
-            CommandPaletteItemAction::OpenLaunchConfiguration {
-                open_in_active_window,
-                config,
-            } => {
-                ctx.dispatch_global_action(
-                    "root_view:open_launch_config",
-                    OpenLaunchConfigArg {
-                        open_in_active_window,
-                        launch_config: config.deref().clone(),
-                        ui_location: LaunchConfigUiLocation::CommandPalette,
-                    },
-                );
             }
             CommandPaletteItemAction::NewSession { source } => {
                 self.dispatch_typed_action_on_view(source.action().deref(), ctx);

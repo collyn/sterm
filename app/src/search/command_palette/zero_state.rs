@@ -1,6 +1,5 @@
 mod items;
 pub use items::Items;
-use warp_core::context_flag::ContextFlag;
 use warp_core::features::FeatureFlag;
 
 use crate::appearance::Appearance;
@@ -81,10 +80,6 @@ impl ZeroState {
         }
 
         valid_filters.extend([QueryFilter::Actions, QueryFilter::Sessions]);
-
-        if ContextFlag::LaunchConfigurations.is_enabled() {
-            valid_filters.push(QueryFilter::LaunchConfigurations);
-        }
 
         valid_filters.into_iter()
     }

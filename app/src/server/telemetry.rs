@@ -15,7 +15,6 @@ use warpui::rendering::ThinStrokes;
 use crate::auth::LoginGatedFeature;
 #[cfg(feature = "local_fs")]
 use crate::code::editor_management::CodeSource;
-use crate::launch_configs::save_modal::SaveState;
 use crate::palette::PaletteMode;
 use crate::pane_group::PaneDragDropLocation;
 use crate::prompt::editor_modal::OpenSource as PromptEditorOpenSource;
@@ -401,14 +400,6 @@ pub enum SaveAsWorkflowModalSource {
     Input,
     WarpAIWorkflowCard,
     WarpAIPanel,
-}
-
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub enum LaunchConfigUiLocation {
-    CommandPalette,
-    AppMenu,
-    TabMenu,
-    Uri,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -1077,15 +1068,6 @@ pub enum TelemetryEvent {
     ShowInFileExplorer,
     CommandXRayTriggered {
         trigger: CommandXRayTrigger,
-    },
-    OpenLaunchConfigSaveModal,
-    SaveLaunchConfig {
-        state: SaveState,
-    },
-    OpenLaunchConfigFile,
-    OpenLaunchConfig {
-        ui_location: LaunchConfigUiLocation,
-        open_in_active_window: bool,
     },
     ToggleApprovalsModal,
     CommandCorrection {
@@ -2123,7 +2105,6 @@ impl TelemetryEvent {
             }
             TelemetryEvent::OpenChangelogLink { url } => Some(json!({ "url": url })),
             TelemetryEvent::CommandXRayTriggered { trigger } => Some(json!({ "trigger": trigger })),
-            TelemetryEvent::SaveLaunchConfig { state } => Some(json!({ "state": state })),
             TelemetryEvent::CommandCorrection { event } => Some(json!({ "event": event })),
             TelemetryEvent::SetLineHeight { new_value } => Some(json!({ "new_value": new_value })),
             TelemetryEvent::CommandSearchOpened { has_initial_query } => {
@@ -2273,12 +2254,6 @@ impl TelemetryEvent {
             } => Some(json!({
                 "triggered_by_rc_file_snippet": triggered_by_rc_file_snippet
             })),
-            TelemetryEvent::OpenLaunchConfig {
-                ui_location,
-                open_in_active_window,
-            } => Some(
-                json!({ "ui_location": ui_location, "open_in_active_window": open_in_active_window }),
-            ),
             TelemetryEvent::ToggleWarpAI { opened } => Some(json!({ "opened": opened })),
             TelemetryEvent::ToggleSecretRedaction { enabled } => {
                 Some(json!({ "enabled": enabled }))
@@ -2632,8 +2607,6 @@ impl TelemetryEvent {
             | TelemetryEvent::JumpToBookmark
             | TelemetryEvent::JumpToBottomofBlockButtonClicked
             | TelemetryEvent::ShowInFileExplorer
-            | TelemetryEvent::OpenLaunchConfigSaveModal
-            | TelemetryEvent::OpenLaunchConfigFile
             | TelemetryEvent::ToggleApprovalsModal
             | TelemetryEvent::ResourceCenterOpened
             | TelemetryEvent::ResourceCenterTipsCompleted
@@ -3092,10 +3065,6 @@ impl TelemetryEvent {
             | TelemetryEvent::OpenChangelogLink { .. }
             | TelemetryEvent::ShowInFileExplorer
             | TelemetryEvent::CommandXRayTriggered { .. }
-            | TelemetryEvent::OpenLaunchConfigSaveModal
-            | TelemetryEvent::SaveLaunchConfig { .. }
-            | TelemetryEvent::OpenLaunchConfigFile
-            | TelemetryEvent::OpenLaunchConfig { .. }
             | TelemetryEvent::ToggleApprovalsModal
             | TelemetryEvent::CommandCorrection { .. }
             | TelemetryEvent::SetLineHeight { .. }

@@ -1509,16 +1509,3 @@ impl From<SplitDirection> for app_state::SplitDirection {
         }
     }
 }
-
-impl From<crate::launch_configs::launch_config::SplitDirection> for SplitDirection {
-    fn from(direction: crate::launch_configs::launch_config::SplitDirection) -> Self {
-        match direction {
-            crate::launch_configs::launch_config::SplitDirection::Horizontal => {
-                SplitDirection::Horizontal
-            }
-            crate::launch_configs::launch_config::SplitDirection::Vertical => {
-                SplitDirection::Vertical
-            }
-        }
-    }
-}

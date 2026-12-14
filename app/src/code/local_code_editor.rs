@@ -5,7 +5,7 @@
 //
 // LSP 全栈下线后,本文件不再承载任何 LSP / hover / goto-definition /
 // find-references / 诊断装饰相关逻辑;只保留文件 load/save、diff 接受/拒绝、
-// 选区上下文 tooltip、版本冲突横幅、TabConfig footer 等本地能力。
+// 选区上下文 tooltip、版本冲突横幅等本地能力。
 use std::{
     ops::Range,
     path::{Path, PathBuf},
@@ -44,7 +44,6 @@ use crate::{
 };
 use crate::{
     code::{
-        footer::{CodeFooterView, CodeFooterViewEvent},
         global_buffer_model::{BufferState, GlobalBufferModel},
         SaveOutcome,
     },
@@ -121,10 +120,6 @@ pub enum LocalCodeEditorEvent {
     ViewportUpdated,
     /// Emitted when the render state layout has been updated.
     LayoutInvalidated,
-    /// TabConfig footer 上点击「/update-tab-config」后递到上层处理。
-    RunTabConfigSkill {
-        path: PathBuf,
-    },
     DelayedRenderingFlushed,
 }
 
@@ -181,8 +176,6 @@ pub struct LocalCodeEditorView {
     conflict_banner_mouse_states: ConflictResolutionBannerMouseStates,
     /// Default directory to use for save dialogs when creating new files
     default_directory: Option<PathBuf>,
-    /// Footer for displaying TabConfig actions. Only created for tab config TOML files.
-    footer: Option<ViewHandle<CodeFooterView>>,
     /// Pending scroll position to apply after the file is loaded. This is used when
     /// `set_pending_scroll` is called before the file content has finished loading
     /// (e.g., in the GlobalBuffer path where content loads asynchronously).
@@ -264,7 +257,6 @@ impl LocalCodeEditorView {
             base_content_version: None,
             conflict_banner_mouse_states: Default::default(),
             default_directory: None,
-            footer: None,
             pending_scroll_on_load: None,
         };
 
@@ -513,25 +505,6 @@ impl LocalCodeEditorView {
             terminal_target_fn,
         });
         self
-    }
-
-    /// Adds the TabConfig footer to the editor view if the file is a tab config TOML.
-    /// LSP 下线后,普通源码文件不再渲染 footer。
-    pub(crate) fn add_footer(&mut self, ctx: &mut ViewContext<Self>) {
-        let Some(path) = self.file_path() else {
-            return;
-        };
-        if !CodeFooterView::is_tab_config_path(path) {
-            return;
-        }
-        let path_buf = path.to_path_buf();
-        let footer = ctx.add_typed_action_view(|ctx| CodeFooterView::new(path_buf, ctx));
-        ctx.subscribe_to_view(&footer, |_, _, event, ctx| match event {
-            CodeFooterViewEvent::RunTabConfigSkill { path } => {
-                ctx.emit(LocalCodeEditorEvent::RunTabConfigSkill { path: path.clone() });
-            }
-        });
-        self.footer = Some(footer);
     }
 
     /// Unsubscribes from any existing GlobalBufferModel subscription and sets up a
@@ -1065,18 +1038,7 @@ impl View for LocalCodeEditorView {
             }
         }
 
-        if let Some(footer) = &self.footer {
-            let mut col = Flex::column();
-
-            if self.editor.as_ref(app).needs_vertical_constraint() {
-                col.add_child(Shrinkable::new(1., stack.finish()).finish());
-            } else {
-                col.add_child(stack.finish());
-            }
-            col.with_child(ChildView::new(footer).finish()).finish()
-        } else {
-            stack.finish()
-        }
+        stack.finish()
     }
 }
 

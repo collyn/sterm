@@ -9,8 +9,6 @@ use itertools::Itertools;
 use serde::de::DeserializeOwned;
 use walkdir::{DirEntry, WalkDir};
 
-use crate::launch_configs::launch_config::LaunchConfig;
-use crate::tab_configs::{TabConfig, TabConfigError};
 use crate::themes::theme::{ThemeKind, WarpTheme, WarpThemeConfig};
 
 const CONFIG_FILE_SUFFIXES: &[&str] = &[".yaml", ".yml"];
@@ -153,32 +151,6 @@ pub(super) fn parse_single_theme_dir_entry(item: &DirEntry) -> Option<(ThemeKind
 
         (theme_kind, theme)
     })
-}
-
-pub(super) fn parse_multi_launch_config_dir_entry(item: &DirEntry) -> Option<Vec<LaunchConfig>> {
-    parse_multi_item_file(item, |_file_name, config| config)
-}
-
-pub(super) fn parse_tab_config_dir_entry(
-    item: &DirEntry,
-) -> Option<Result<TabConfig, TabConfigError>> {
-    let file_name = get_file_name(item)?;
-    if !is_toml_file(&file_name) {
-        return None;
-    }
-    let parsed = from_toml::<TabConfig>(item.path().into());
-    Some(
-        parsed
-            .map(|mut config| {
-                config.source_path = Some(item.path().into());
-                config
-            })
-            .map_err(|e| TabConfigError {
-                file_name,
-                file_path: item.path().into(),
-                error_message: e.to_string(),
-            }),
-    )
 }
 
 /// Runs the given function on each `DirEntry` within the `Path`. If the path is not a directory,

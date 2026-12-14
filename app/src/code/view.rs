@@ -181,9 +181,6 @@ pub enum CodeViewEvent {
         file_path: PathBuf,
         tab_index: usize,
     },
-    RunTabConfigSkill {
-        path: PathBuf,
-    },
 }
 
 #[derive(Default, Clone)]
@@ -409,7 +406,6 @@ impl CodeView {
                     editor.with_selection_as_context(Box::new(get_context_target_terminal_view));
             }
 
-            editor.add_footer(ctx);
             editor
         })
     }
@@ -461,8 +457,6 @@ impl CodeView {
                 code_editor.set_interaction_state(InteractionState::Selectable, ctx);
             });
 
-            // 与本地 shared-buffer 编辑器一致:补上 footer / 保存冲突 UI。
-            editor.add_footer(ctx);
             editor
         })
     }
@@ -636,9 +630,6 @@ impl CodeView {
             | LocalCodeEditorEvent::RequestOpenComment(_)
             | LocalCodeEditorEvent::DeleteComment { .. } => {
                 // Comment events are handled by CodeReviewView, not CodeView
-            }
-            LocalCodeEditorEvent::RunTabConfigSkill { path } => {
-                ctx.emit(CodeViewEvent::RunTabConfigSkill { path: path.clone() });
             }
             LocalCodeEditorEvent::DelayedRenderingFlushed => (),
         });

@@ -110,14 +110,5 @@ fn maximize_warp_items(ctx: &mut ViewContext<ResourceCenterMainView>) -> Vec<Fea
         ));
     }
 
-    if ContextFlag::LaunchConfigurations.is_enabled() {
-        maximize_warp_items.push(FeatureItem::new(
-            crate::t!("resource-center-launch-configuration-title"),
-            crate::t!("resource-center-launch-configuration-description"),
-            Tip::Action(TipAction::SaveNewLaunchConfig),
-            ctx,
-        ));
-    }
-
     maximize_warp_items
 }

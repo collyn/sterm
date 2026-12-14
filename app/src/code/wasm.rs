@@ -47,9 +47,6 @@ pub enum CodeViewEvent {
         file_path: PathBuf,
         tab_index: usize,
     },
-    RunTabConfigSkill {
-        path: PathBuf,
-    },
 }
 
 #[derive(Debug, Clone)]

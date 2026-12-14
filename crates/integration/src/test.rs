@@ -11,7 +11,6 @@ mod goto_line;
 mod history;
 mod input;
 mod keyboard_protocol;
-mod launch_configs;
 mod notebooks;
 mod pane_restoration;
 #[cfg(target_os = "macos")]
@@ -34,12 +33,10 @@ pub use bootstrapping::*;
 pub use code_review::*;
 pub use ctrl_d::*;
 pub use file_tree::*;
-use float_cmp::assert_approx_eq;
 pub use goto_line::*;
 pub use history::*;
 pub use input::*;
 pub use keyboard_protocol::*;
-pub use launch_configs::*;
 pub use notebooks::*;
 pub use pane_restoration::*;
 #[cfg(target_os = "macos")]

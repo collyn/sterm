@@ -42,9 +42,6 @@ pub enum DefaultSessionMode {
     Agent,
     /// New sessions start in cloud (ambient) agent mode.
     AmbientAgent,
-    /// New sessions open a user-defined tab config.
-    /// The specific config is identified by the companion `default_tab_config_path` setting.
-    TabConfig,
     /// New sessions open in a local Docker sandbox.
     /// Requires the `LocalDockerSandbox` feature flag; falls back to `Terminal` when disabled.
     DockerSandbox,
@@ -67,7 +64,6 @@ impl DefaultSessionMode {
             DefaultSessionMode::Terminal => "Terminal",
             DefaultSessionMode::Agent => "Agent",
             DefaultSessionMode::AmbientAgent => "Ambient Agent",
-            DefaultSessionMode::TabConfig => "Tab Config",
             DefaultSessionMode::DockerSandbox => "Local Docker Sandbox",
         }
     }
@@ -292,18 +288,6 @@ define_settings_group!(AISettings, settings: [
     // effective value, which is gated on AI availability.
     default_session_mode_internal: DefaultSessionMode,
 
-    // The file path of the tab config used when default_session_mode_internal is TabConfig.
-    // Only read when mode is TabConfig; ignored for all other modes.
-    // Machine-local (tab config paths vary per machine), so never synced to cloud.
-    default_tab_config_path: DefaultTabConfigPath {
-        type: String,
-        default: String::new(),
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Never,
-        private: false,
-        toml_path: "general.default_tab_config_path",
-    }
-
     // Controls how agent thinking/reasoning traces are displayed.
     thinking_display_mode: ThinkingDisplayMode,
 
@@ -355,8 +339,8 @@ impl AISettings {
     pub fn default_session_mode(&self, app: &AppContext) -> DefaultSessionMode {
         let mode = *self.default_session_mode_internal.value();
         match mode {
-            // Terminal and TabConfig don't require AI.
-            DefaultSessionMode::Terminal | DefaultSessionMode::TabConfig => mode,
+            // Terminal doesn't require AI.
+            DefaultSessionMode::Terminal => mode,
             // Agent and AmbientAgent require AI to be enabled.
             DefaultSessionMode::Agent | DefaultSessionMode::AmbientAgent => {
                 if self.is_any_ai_enabled(app) {
@@ -375,29 +359,6 @@ impl AISettings {
                 }
             }
         }
-    }
-
-    /// Returns the stored default tab config path (only meaningful when mode is `TabConfig`).
-    pub fn default_tab_config_path(&self) -> &str {
-        &self.default_tab_config_path
-    }
-
-    /// Looks up the `TabConfig` matching the stored `default_tab_config_path`.
-    /// Returns `None` if the path is empty or no loaded config matches.
-    pub fn resolved_default_tab_config(
-        &self,
-        app: &AppContext,
-    ) -> Option<crate::tab_configs::TabConfig> {
-        let path_str = self.default_tab_config_path.as_str();
-        if path_str.is_empty() {
-            return None;
-        }
-        let path = std::path::Path::new(path_str);
-        crate::user_config::WarpConfig::as_ref(app)
-            .tab_configs()
-            .iter()
-            .find(|config| config.source_path.as_deref().is_some_and(|p| p == path))
-            .cloned()
     }
 
     pub fn is_active_ai_enabled(&self, app: &warpui::AppContext) -> bool {

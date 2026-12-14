@@ -8,8 +8,7 @@ use crate::prompt::editor_modal::OpenSource as PromptEditorOpenSource;
 use crate::search;
 use crate::server::telemetry::{AddTabWithShellSource, PaletteSource};
 use crate::settings_view::{SettingsAction as SettingsTabAction, SettingsSection};
-use crate::tab::{NewSessionMenuItem, SelectedTabColor};
-use crate::tab_configs::TabConfig;
+use crate::tab::SelectedTabColor;
 use crate::terminal::available_shells::AvailableShell;
 use crate::terminal::CLIAgent;
 use crate::themes::theme::AnsiColorIdentifier;
@@ -138,12 +137,10 @@ pub enum WorkspaceAction {
     OpenNewSessionMenu {
         position: Vector2F,
     },
-    ToggleTabConfigsMenu,
     ToggleNewSessionMenu {
         position: Vector2F,
         is_vertical_tabs: bool,
     },
-    SelectNewSessionMenuItem(NewSessionMenuItem),
     AutoupdateFailureLink,
     ApplyUpdate,
     // 去中心化分支:`LogOut` 已删除。
@@ -201,8 +198,6 @@ pub enum WorkspaceAction {
         color: AnsiColorIdentifier,
         tab_index: usize,
     },
-    OpenLaunchConfigSaveModal,
-    SelectTabConfig(TabConfig),
     DispatchToSettingsTab(SettingsTabAction),
     ToggleResourceCenter,
     ToggleUserMenu,
@@ -354,11 +349,6 @@ pub enum WorkspaceAction {
     OpenRepository {
         path: Option<String>,
     },
-    /// Open the native folder picker for a repo param in the tab-config modal after the
-    /// current interaction cycle finishes.
-    OpenTabConfigRepoPicker {
-        param_index: usize,
-    },
     /// Open a new blank code file in the current tab
     NewCodeFile,
     NavigatePrevPaneOrPanel,
@@ -395,39 +385,7 @@ pub enum WorkspaceAction {
         index: usize,
         image: lightbox::LightboxImage,
     },
-    ShowSessionConfigModal,
-    DismissSessionConfigTabConfigChip,
-    /// Open the "New worktree" modal for creating a reusable worktree tab config.
-    OpenNewWorktreeModal,
-    /// Open the native folder picker for the repo field in the new-worktree modal.
-    OpenNewWorktreeRepoPicker,
-    /// Create a new worktree in the given repo using the default worktree tab config.
-    /// The branch name is auto-generated.
-    OpenWorktreeInRepo {
-        repo_path: String,
-    },
-    SaveCurrentTabAsNewConfig(usize),
     SyncTrafficLights,
-    /// Opens a tab config file in the editor and dismisses the associated error toast.
-    OpenTabConfigErrorFile {
-        path: PathBuf,
-        toast_object_id: String,
-    },
-    /// Sidecar action: set the hovered item as the Cmd+T default.
-    TabConfigSidecarMakeDefault {
-        mode: crate::settings::ai::DefaultSessionMode,
-        tab_config_path: Option<PathBuf>,
-        shell: Option<AvailableShell>,
-    },
-    /// Sidecar action: open the tab config TOML in the user's editor.
-    TabConfigSidecarEditConfig {
-        path: PathBuf,
-    },
-    /// Sidecar action: show the remove confirmation dialog for a tab config.
-    TabConfigSidecarRemoveConfig {
-        name: String,
-        path: PathBuf,
-    },
     /// Opens the settings.toml file in a code editor pane.
     OpenSettingsFile,
 }
@@ -488,7 +446,6 @@ impl WorkspaceAction {
             | OpenFileInNewTab { .. }
             | NewCodeFile
             | OpenRepository { .. }
-            | SelectTabConfig(_)
             | ToggleVerticalTabsPanel => true, // actions that actually change a state of the state of user's
             // workspace would most likely require a save, so that if the app gets
             // restarted, the user can continue working
@@ -519,13 +476,10 @@ impl WorkspaceAction {
             | ToggleBlockSnackbar
             | ToggleErrorUnderlining
             | ToggleSyntaxHighlighting
-            | OpenLaunchConfigSaveModal
             | ToggleTabRightClickMenu { .. }
             | ToggleVerticalTabsPaneContextMenu { .. }
             | OpenNewSessionMenu { .. }
-            | ToggleTabConfigsMenu
             | ToggleNewSessionMenu { .. }
-            | SelectNewSessionMenuItem(_)
             | ToggleTabBarOverflowMenu
             | CheckForUpdate
             | SetA11yVerbosityLevel(_)
@@ -557,10 +511,6 @@ impl WorkspaceAction {
             | ToggleWelcomeTips
             | CopyTextToClipboard(_)
             | CopyAccessTokenToClipboard
-            | OpenTabConfigRepoPicker { .. }
-            | OpenNewWorktreeModal
-            | OpenNewWorktreeRepoPicker
-            | OpenWorktreeInRepo { .. }
             | Crash
             | Panic
             | DumpHeapProfile
@@ -598,14 +548,7 @@ impl WorkspaceAction {
             | ToggleNotificationMailbox { .. }
             | OpenLightbox { .. }
             | UpdateLightboxImage { .. }
-            | ShowSessionConfigModal
-            | DismissSessionConfigTabConfigChip
-            | SaveCurrentTabAsNewConfig(_)
             | SyncTrafficLights
-            | OpenTabConfigErrorFile { .. }
-            | TabConfigSidecarMakeDefault { .. }
-            | TabConfigSidecarEditConfig { .. }
-            | TabConfigSidecarRemoveConfig { .. }
             | OpenSettingsFile => false,
             #[cfg(debug_assertions)]
             OpenZapLaunchModal

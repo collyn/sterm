@@ -98,7 +98,6 @@ impl FilterChipRenderer for QueryFilter {
             | QueryFilter::NaturalLanguage
             | QueryFilter::Actions
             | QueryFilter::Sessions
-            | QueryFilter::LaunchConfigurations
             | QueryFilter::Files
             | QueryFilter::Commands
             | QueryFilter::Blocks => appearance

@@ -1,4 +1,3 @@
-use crate::launch_configs::launch_config::LaunchConfig;
 use crate::search::command_palette::new_session::{NewSessionOption, NewSessionOptionId};
 use crate::search::mixer::SearchMixer;
 use crate::util::bindings::CommandBinding;
@@ -21,11 +20,6 @@ pub enum CommandPaletteItemAction {
     NavigateToSession {
         pane_view_locator: PaneViewLocator,
         window_id: WindowId,
-    },
-    OpenLaunchConfiguration {
-        config: Arc<LaunchConfig>,
-        /// See [`OpenLaunchConfigArg::open_in_active_window`].
-        open_in_active_window: bool,
     },
     NewSession {
         source: Arc<NewSessionOption>,
@@ -65,9 +59,6 @@ impl CommandPaletteItemAction {
             CommandPaletteItemAction::NewSession { source } => ItemSummary::NewSession {
                 id: source.id().clone(),
             },
-            CommandPaletteItemAction::OpenLaunchConfiguration { .. } => {
-                ItemSummary::LaunchConfiguration
-            }
             CommandPaletteItemAction::OpenFile {
                 path,
                 project_directory,
@@ -118,9 +109,6 @@ pub enum ItemSummary {
     NewSession {
         id: NewSessionOptionId,
     },
-    /// Dummy enum variant for launch configurations until we support showing them in recent section
-    /// of the zero state
-    LaunchConfiguration,
     File {
         path: String,
         project_directory: String,

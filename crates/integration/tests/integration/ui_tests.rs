@@ -70,7 +70,6 @@ integration_tests! {
     test_input_focused_after_executing_command,
     // TODO(alokedesai): Determine why this test doesn't reliably pass on CI.
     #[cfg_attr(target_os="linux", ignore)]
-    test_with_launch_config,
     test_command_xray_hover,
     test_command_xray_for_partial_command,
     test_ctrl_r_multi_cursor,
@@ -97,7 +96,6 @@ integration_tests! {
     #[cfg(target_os="macos")]
     test_preview_config_dir_migration,
     #[ignore = "Flakes in CI"]
-    test_add_launch_config_to_warp_config,
     #[ignore = "Flakes in CI"]
     #[ignore = "Flakes in CI"]
     test_add_theme_to_warp_config,
@@ -111,13 +109,6 @@ integration_tests! {
     test_new_window_inherits_previous_session_directory,
     test_preferred_shell,
     test_open_new_tab_with_specific_shell_from_new_session_menu,
-    test_open_launch_config_from_add_tab_menu_legacy,
-    test_open_launch_config_with_custom_size,
-    test_launch_config_single_child_branch,
-    test_open_launch_config_in_active_window,
-    test_with_launch_config_with_active_tab_index,
-    test_with_launch_config_with_active_pane,
-    test_with_launch_config_with_no_active_pane,
     test_find_query_not_evaluated_on_terminal_mode_change,
     test_custom_open_completions_menu_binding,
     test_ssh_with_shell_override,
