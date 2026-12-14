@@ -1,3 +1,4 @@
+use crate::code::breadcrumbs::{breadcrumb_segments, render_breadcrumbs};
 use crate::code::editor::scroll::ScrollPosition;
 use crate::code::editor::view::CodeEditorRenderOptions;
 use crate::code::editor_management::CodeEditorStatus;
@@ -25,6 +26,7 @@ use crate::{code::EditorTabBarDropTargetData, pane_group::pane::ActionOrigin};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::vec2f;
+use repo_metadata::repositories::DetectedRepositories;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use warp_core::channel::{Channel, ChannelState};
@@ -2123,7 +2125,7 @@ impl View for CodeView {
         "CodeView"
     }
 
-    fn render(&self, _app: &AppContext) -> Box<dyn Element> {
+    fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let tab = self.tab_at(self.active_tab_index);
         let body = if let Some(tab) = tab {
             ChildView::new(&tab.editor_view).finish()
@@ -2131,7 +2133,16 @@ impl View for CodeView {
             Empty::new().finish()
         };
 
-        Container::new(body).with_padding_top(PADDING).finish()
+        let body = Container::new(body).with_padding_top(PADDING).finish();
+        let Some(path) = self.local_path(app) else {
+            return body;
+        };
+        let root = DetectedRepositories::as_ref(app).get_root_for_path(&path);
+        let segments = breadcrumb_segments(&path, root.as_deref());
+        Flex::column()
+            .with_child(render_breadcrumbs(segments, Appearance::as_ref(app)))
+            .with_child(Shrinkable::new(1.0, body).finish())
+            .finish()
     }
 }
 
