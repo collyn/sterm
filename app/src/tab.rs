@@ -913,6 +913,13 @@ impl<'a> TabComponent<'a> {
                         coloru_with_opacity(gradient.get_most_opaque(), opacity).into()
                     }
                 }
+            } else if theme.surfaces().tab_active.is_some() {
+                // Themes with explicit tab colors (e.g. Dark Modern) paint solid tabs.
+                if is_active || is_hovered {
+                    theme.tab_active().into()
+                } else {
+                    theme.tab_inactive().into()
+                }
             } else if is_active {
                 internal_colors::fg_overlay_2(theme).into()
             } else if is_hovered {
@@ -921,7 +928,9 @@ impl<'a> TabComponent<'a> {
                 Fill::None
             };
 
-            let border = if is_active {
+            let border = if let Some(border) = theme.surfaces().border {
+                ThemeFill::Solid(border)
+            } else if is_active {
                 internal_colors::fg_overlay_2(theme)
             } else {
                 internal_colors::fg_overlay_1(theme)

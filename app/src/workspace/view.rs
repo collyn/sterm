@@ -9601,8 +9601,13 @@ impl Workspace {
         .with_height(TAB_BAR_HEIGHT)
         .finish();
 
-        let tab_bar_border =
-            Border::bottom(TAB_BAR_BORDER_HEIGHT).with_border_fill(appearance.theme().outline());
+        let tab_bar_border = Border::bottom(TAB_BAR_BORDER_HEIGHT).with_border_fill(
+            appearance
+                .theme()
+                .surfaces()
+                .border
+                .map_or_else(|| appearance.theme().outline().into(), Fill::Solid),
+        );
 
         let mut tab_bar_container = Container::new(
             EventHandler::new(Clipped::new(self.render_tab_bar_hoverable(bar_contents)).finish())
@@ -9617,7 +9622,9 @@ impl Workspace {
                 .finish(),
         )
         .with_border(tab_bar_border);
-        if FeatureFlag::NewTabStyling.is_enabled() {
+        if let Some(tab_bar) = appearance.theme().surfaces().tab_bar {
+            tab_bar_container = tab_bar_container.with_background(Fill::Solid(tab_bar));
+        } else if FeatureFlag::NewTabStyling.is_enabled() {
             tab_bar_container = tab_bar_container
                 .with_background(internal_colors::fg_overlay_1(appearance.theme()));
         }
@@ -10650,6 +10657,14 @@ impl Workspace {
         contents: Box<dyn Element>,
         corner_radius: CornerRadius,
     ) -> Box<dyn Element> {
+        // Themes that define a side bar color (e.g. Dark Modern) get a flat, borderless panel
+        // like VS Code; the separator line is drawn by `render_panel_separator`.
+        if let Some(side_bar) = appearance.theme().surfaces().side_bar {
+            return Container::new(contents)
+                .with_background(Fill::Solid(side_bar))
+                .finish();
+        }
+
         let mut container = Container::new(contents)
             .with_background(appearance.theme().surface_1().with_opacity(90))
             .with_corner_radius(corner_radius);
@@ -10666,7 +10681,13 @@ impl Workspace {
         let appearance = Appearance::as_ref(app);
         ConstrainedBox::new(
             Rect::new()
-                .with_background_color(appearance.theme().outline().into_solid())
+                .with_background_color(
+                    appearance
+                        .theme()
+                        .surfaces()
+                        .border
+                        .unwrap_or_else(|| appearance.theme().outline().into_solid()),
+                )
                 .finish(),
         )
         .with_width(1.0)
