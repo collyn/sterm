@@ -198,7 +198,6 @@ pub enum WorkspaceAction {
         tab_index: usize,
     },
     DispatchToSettingsTab(SettingsTabAction),
-    ToggleResourceCenter,
     ToggleUserMenu,
     ToggleKeybindingsPage,
     ShowCommandSearch(CommandSearchOptions),
@@ -484,7 +483,6 @@ impl WorkspaceAction {
             | SetA11yVerbosityLevel(_)
             | ToggleNotifications
             | DispatchToSettingsTab { .. }
-            | ToggleResourceCenter
             | ToggleUserMenu
             | ToggleKeybindingsPage
             | ShowCommandSearch(_)

@@ -821,17 +821,6 @@ pub fn init(app: &mut AppContext) {
 
     // 去中心化分支:"Log out" 命令已删除。
 
-    if !FeatureFlag::AvatarInTabBar.is_enabled() {
-        app.register_editable_bindings([EditableBinding::new(
-            "workspace:toggle_resource_center",
-            crate::t!("keybinding-desc-workspace-toggle-resource-center"),
-            WorkspaceAction::ToggleResourceCenter,
-        )
-        .with_group(bindings::BindingGroup::Navigation.as_str())
-        .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::ToggleResourceCenter)]);
-    }
-
     if cfg!(not(target_family = "wasm")) {}
 
     // CLI install/uninstall actions (macOS only)

@@ -983,7 +983,6 @@ pub enum TelemetryEvent {
     SetLineHeight {
         new_value: f32,
     },
-    ResourceCenterOpened,
     ResourceCenterTipsCompleted,
     ResourceCenterTipsSkipped,
     KeybindingsPageOpened,
@@ -2463,7 +2462,6 @@ impl TelemetryEvent {
             | TelemetryEvent::JumpToBottomofBlockButtonClicked
             | TelemetryEvent::ShowInFileExplorer
             | TelemetryEvent::ToggleApprovalsModal
-            | TelemetryEvent::ResourceCenterOpened
             | TelemetryEvent::ResourceCenterTipsCompleted
             | TelemetryEvent::ResourceCenterTipsSkipped
             | TelemetryEvent::KeybindingsPageOpened
@@ -2908,7 +2906,6 @@ impl TelemetryEvent {
             | TelemetryEvent::ToggleApprovalsModal
             | TelemetryEvent::CommandCorrection { .. }
             | TelemetryEvent::SetLineHeight { .. }
-            | TelemetryEvent::ResourceCenterOpened
             | TelemetryEvent::ResourceCenterTipsCompleted
             | TelemetryEvent::ResourceCenterTipsSkipped
             | TelemetryEvent::KeybindingsPageOpened

@@ -36,7 +36,7 @@ use crate::{
 };
 
 use super::{
-    section_views::{
+    constants::{
         DESCRIPTION_FONT_SIZE, ITEM_PADDING_BOTTOM, SCROLLBAR_OFFSET, SCROLLBAR_WIDTH,
         SECTION_HEADER_FONT_SIZE, SECTION_SPACING,
     },
