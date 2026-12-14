@@ -10,6 +10,7 @@ mod debug;
 mod editor;
 mod emacs_bindings;
 pub mod font;
+pub mod font_stack;
 mod gpu;
 pub mod import;
 mod init;
