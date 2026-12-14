@@ -2375,6 +2375,20 @@ impl Workspace {
         &self.tabs[index].pane_group
     }
 
+    /// Index of the tab in this window whose pane group shows `location` in a code pane.
+    fn tab_index_showing_file(
+        &self,
+        location: &crate::code::buffer_location::BufferLocation,
+        ctx: &AppContext,
+    ) -> Option<usize> {
+        let locator = CodeManager::handle(ctx)
+            .as_ref(ctx)
+            .get_locator_for_location(location)?;
+        self.tabs
+            .iter()
+            .position(|tab| tab.pane_group.id() == locator.pane_group_id)
+    }
+
     pub fn tab_count(&self) -> usize {
         self.tabs.len()
     }
@@ -4067,9 +4081,14 @@ impl Workspace {
                 return;
             }
         } else {
-            // When grouping is off, avoid opening duplicate code panes for the same file in the
-            // current pane group. Instead, focus the existing pane and jump.
+            // When grouping is off, avoid opening duplicate code panes for the same file.
+            // Instead, switch to the tab that already shows it, focus the pane and jump.
             if let Some(location) = source.location() {
+                if let Some(tab_index) = self.tab_index_showing_file(&location, ctx) {
+                    if tab_index != self.active_tab_index {
+                        self.activate_tab(tab_index, ctx);
+                    }
+                }
                 let pane_group_id = self.active_tab_pane_group().id();
                 let existing_locator = CodeManager::handle(ctx).read(ctx, |manager, _| {
                     manager.get_locator_for_location_in_tab(pane_group_id, &location)

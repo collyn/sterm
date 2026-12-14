@@ -90,7 +90,7 @@ define_settings_group!(EditorSettings, settings: [
     },
     open_file_layout: OpenFileLayout {
         type: EditorLayout,
-        default: EditorLayout::SplitPane,
+        default: EditorLayout::NewTab,
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,

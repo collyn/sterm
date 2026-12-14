@@ -237,6 +237,14 @@ impl CodeManager {
     pub fn deregister_pane(&mut self, source: &CodeSource) {
         self.source_to_pane_data.remove(&source.omit_line_col());
     }
+    /// Returns the locator for a code pane that has `location` open in any tab.
+    pub fn get_locator_for_location(&self, location: &BufferLocation) -> Option<PaneViewLocator> {
+        self.source_to_pane_data
+            .iter()
+            .find(|(source, _)| source.location().as_ref() == Some(location))
+            .map(|(_, data)| data.locator)
+    }
+
     /// Returns the locator for a code pane that already has `location` open in
     /// the given pane group. `location` 统一覆盖本地与远端文件。
     pub fn get_locator_for_location_in_tab(
@@ -253,6 +261,10 @@ impl CodeManager {
             .map(|(_, data)| data.locator)
     }
 }
+
+#[cfg(test)]
+#[path = "editor_management_tests.rs"]
+mod tests;
 
 impl Entity for CodeManager {
     type Event = ();
