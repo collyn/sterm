@@ -76,7 +76,6 @@ mod tab;
 #[cfg(test)]
 mod test_util;
 mod throttle;
-mod tips;
 mod tracing;
 mod ui_components;
 mod undo_close;
@@ -1357,7 +1356,6 @@ fn initialize_app(
     input::init(ctx);
     editor::init(ctx);
     menu::init(ctx);
-    tips::tip_view::init(ctx);
     notifications::init(ctx);
     themes::theme_chooser::init(ctx);
     themes::theme_creator_modal::init(ctx);
