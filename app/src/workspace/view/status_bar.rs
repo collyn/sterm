@@ -47,9 +47,10 @@ pub fn build_items(context: StatusContext) -> StatusBarItems {
         items.left.push(StatusItem::new(branch));
     }
     if let Some(changes) = context.git_changes.filter(|changes| *changes > 0) {
-        items
-            .left
-            .push(StatusItem::new(format!("{changes} changed")));
+        // Fluent wraps arguments in invisible bidi isolates, which text layout may draw as boxes.
+        let text = crate::t!("status-bar-files-changed", count = changes)
+            .replace(['\u{2068}', '\u{2069}'], "");
+        items.left.push(StatusItem::new(text));
     }
     if !context.is_terminal {
         if let Some(language) = context.language {

@@ -1633,3 +1633,4 @@ tooltip-secrets-not-sent-to-warp-server = *密钥不会发送到 STerm 服务器
 quit-warning-dont-save = 不保存
 quit-warning-show-running-processes = 显示运行中的进程
 quit-warning-save-changes-title = 保存更改？
+status-bar-files-changed = { $count } 个文件已更改

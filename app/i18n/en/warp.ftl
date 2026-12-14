@@ -1674,3 +1674,4 @@ tooltip-secrets-not-sent-to-warp-server = *Secrets are not sent to STerm's serve
 quit-warning-dont-save = Don't Save
 quit-warning-show-running-processes = Show running processes
 quit-warning-save-changes-title = Save changes?
+status-bar-files-changed = { $count } changed

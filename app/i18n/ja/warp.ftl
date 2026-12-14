@@ -1620,3 +1620,4 @@ notebook-link-copied-toast = リンクをコピーしました
 tooltip-secrets-not-sent-to-warp-server = *シークレットは STerm のサーバーに送信されません。
 quit-warning-dont-save = 保存しない
 quit-warning-show-running-processes = 実行中のプロセスを表示
+status-bar-files-changed = { $count } 件の変更

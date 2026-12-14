@@ -1,11 +1,16 @@
 use super::{build_items, StatusContext};
 
+fn init_i18n() {
+    crate::i18n::init(Some("en"));
+}
+
 fn texts(items: &[super::StatusItem]) -> Vec<&str> {
     items.iter().map(|item| item.text.as_str()).collect()
 }
 
 #[test]
 fn terminal_tab_shows_branch_and_changes_only() {
+    init_i18n();
     let items = build_items(StatusContext {
         git_branch: Some("main".into()),
         git_changes: Some(3),
@@ -37,6 +42,7 @@ fn missing_data_hides_items() {
 
 #[test]
 fn zero_changes_are_not_shown() {
+    init_i18n();
     let items = build_items(StatusContext {
         git_branch: Some("main".into()),
         git_changes: Some(0),
