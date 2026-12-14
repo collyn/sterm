@@ -18,6 +18,7 @@ use crate::terminal::cli_agent::{
     build_selection_line_range_prompt, build_selection_substring_prompt,
 };
 use crate::terminal::view::CliAgentRouting;
+use crate::util::file::external_editor::EditorSettings;
 use crate::workspace::util::get_context_target_terminal_view;
 use crate::workspace::TabBarDropTargetData;
 use crate::{code::EditorTabBarDropTargetData, pane_group::pane::ActionOrigin};
@@ -2303,7 +2304,9 @@ impl BackingView for CodeView {
         ctx: &view::HeaderRenderContext<'_>,
         app: &AppContext,
     ) -> view::HeaderContent {
-        if self.tab_group.len() >= 2 {
+        let prefer_tabbed = FeatureFlag::TabbedEditorView.is_enabled()
+            && *EditorSettings::as_ref(app).prefer_tabbed_editor_view;
+        if show_inner_tab_bar(self.tab_group.len(), prefer_tabbed) {
             // Multi-tab case: render custom tab bar with explicit draggable handling
             view::HeaderContent::Custom {
                 element: self.render_tab_bar_with_draggable(ctx, app),
@@ -2322,6 +2325,12 @@ impl BackingView for CodeView {
     }
 }
 
+/// Whether a code view draws its own file tab strip. The main tab bar already lists every file
+/// unless the user opted into grouping several files per tab.
+pub(crate) fn show_inner_tab_bar(open_files: usize, prefer_tabbed: bool) -> bool {
+    prefer_tabbed && open_files >= 2
+}
+
 fn render_unsaved_changes_icon(color: ColorU) -> Box<dyn Element> {
     ConstrainedBox::new(
         Rect::new()
@@ -2333,3 +2342,7 @@ fn render_unsaved_changes_icon(color: ColorU) -> Box<dyn Element> {
     .with_height(8.)
     .finish()
 }
+
+#[cfg(test)]
+#[path = "view_tests.rs"]
+mod tests;
