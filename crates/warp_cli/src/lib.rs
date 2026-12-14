@@ -21,7 +21,6 @@ pub mod completions;
 pub mod config_file;
 // Zap Wave 7-2:`environment` CLI 随 cloud ambient agent 主体子系统物理删。
 pub mod json_filter;
-pub mod mcp;
 pub mod model;
 pub mod provider;
 pub mod share;
@@ -89,7 +88,7 @@ The Oz CLI is a tool for running and managing local coding agents.
 Use the CLI to:
 * Launch and inspect local agents
 * Manage local runs
-* Configure local providers and MCP servers"#
+* Configure local providers"#
 )]
 #[clap(args_conflicts_with_subcommands = true)]
 pub struct Args {
@@ -208,8 +207,6 @@ impl Args {
 
   <dim>$</dim> <bold>{bin_name} agent run --prompt "Build anything"</bold>
 
-  <dim>$</dim> <bold>{bin_name} mcp list</bold>
-
 <bold><underline>Learn more:</underline></bold>
 * Use <bold>{bin_name} help</bold> to learn more about each command
 "#
@@ -319,10 +316,6 @@ pub enum CliCommand {
     Agent(crate::agent::AgentCommand),
 
     // Zap Wave 7-2:`Environment` variant 随 cloud ambient agent 主体子系统物理删。
-    /// Manage MCP servers.
-    #[command(subcommand)]
-    MCP(crate::mcp::MCPCommand),
-
     /// Manage available models.
     #[command(subcommand)]
     Model(crate::model::ModelCommand),

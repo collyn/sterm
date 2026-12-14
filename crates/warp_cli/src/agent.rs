@@ -3,7 +3,7 @@ use std::{fmt, path::PathBuf};
 use clap::{Args, Subcommand, ValueEnum};
 
 use crate::{
-    config_file::ConfigFileArgs, mcp::MCPSpec, model::ModelArgs, share::ShareArgs, skill::SkillSpec,
+    config_file::ConfigFileArgs, model::ModelArgs, share::ShareArgs, skill::SkillSpec,
 };
 
 /// Output format for agent results.
@@ -242,18 +242,6 @@ pub struct RunAgentArgs {
     pub gui: bool,
     #[command(flatten)]
     pub share: ShareArgs,
-    /// MCP servers to start before executing the agent.
-    ///
-    /// Can be specified as:
-    /// - A path to a JSON file containing MCP configuration
-    /// - Inline JSON with MCP server configuration
-    ///
-    /// Can be specified multiple times to include multiple servers.
-    #[arg(long = "mcp", value_name = "SPEC")]
-    pub mcp_specs: Vec<MCPSpec>,
-    /// LEGACY: MCP servers to start before executing the agent, identified by UUID.
-    #[arg(long = "mcp-server", value_name = "UUID", hide = true)]
-    pub mcp_servers: Vec<uuid::Uuid>,
     // Zap Wave 7-2:`--environment` 参数 随 cloud ambient agent 主体子系统物理删。
     /// Keep the agent's session open after the conversation completes.
     ///
@@ -289,15 +277,6 @@ pub struct RunAgentArgs {
     /// "claude" delegates to the `claude` CLI.
     #[arg(long = "harness", value_name = "HARNESS", default_value_t = Harness::Oz, hide = true)]
     pub harness: Harness,
-}
-
-impl RunAgentArgs {
-    /// Combine `mcp_specs` with legacy `mcp_servers` (UUIDs) into a single list.
-    pub fn all_mcp_specs(&self) -> Vec<MCPSpec> {
-        let mut specs = self.mcp_specs.clone();
-        specs.extend(self.mcp_servers.iter().cloned().map(MCPSpec::Uuid));
-        specs
-    }
 }
 
 /// Arguments for listing available agents.
