@@ -943,7 +943,9 @@ impl View for LeftPanelView {
 
         // If there is only one button in the toolbelt row,
         // there is no need to show it as it's a bit redundant.
-        let toolbelt_button_row = if self.toolbelt_buttons.len() > 1 {
+        let toolbelt_button_row = if self.toolbelt_buttons.len() > 1
+            && !*crate::workspace::tab_settings::TabSettings::as_ref(app).show_activity_bar
+        {
             Some(
                 Flex::row()
                     .with_cross_axis_alignment(CrossAxisAlignment::Center)

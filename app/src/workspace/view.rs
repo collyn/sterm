@@ -1,3 +1,5 @@
+mod activity_bar;
+use activity_bar::{render_activity_bar, ActivityBarItem};
 #[cfg(enable_crash_recovery)]
 mod crash_recovery;
 pub mod global_search;
@@ -722,6 +724,7 @@ pub struct Workspace {
     vertical_tabs_panel_open: bool,
     vertical_tabs_panel: VerticalTabsPanelState,
     left_panel_view: ViewHandle<LeftPanelView>,
+    activity_bar_mouse_states: [MouseStateHandle; 3],
     left_panel_views: Vec<ToolPanelView>,
     right_panel_view: ViewHandle<RightPanelView>,
     working_directories_model: ModelHandle<pane_group::WorkingDirectoriesModel>,
@@ -1560,6 +1563,7 @@ impl Workspace {
             vertical_tabs_panel_open: false,
             vertical_tabs_panel: Default::default(),
             left_panel_view,
+            activity_bar_mouse_states: Default::default(),
             left_panel_views,
             right_panel_view,
             working_directories_model,
@@ -1683,7 +1687,8 @@ impl Workspace {
             TabSettingsChangedEvent::ShowIndicatorsButton { .. }
             | TabSettingsChangedEvent::NewTabPlacement { .. }
             | TabSettingsChangedEvent::TabCloseButtonPosition { .. }
-            | TabSettingsChangedEvent::PreserveActiveTabColor { .. } => {
+            | TabSettingsChangedEvent::PreserveActiveTabColor { .. }
+            | TabSettingsChangedEvent::ShowActivityBar { .. } => {
                 self.sync_window_button_visibility(ctx);
                 ctx.notify();
             }
@@ -10794,6 +10799,50 @@ impl Workspace {
         }
     }
 
+    fn render_activity_bar(&self, app: &AppContext) -> Box<dyn Element> {
+        let left_panel_open = self.active_tab_pane_group().as_ref(app).left_panel_open;
+        let active_view = self.left_panel_view.as_ref(app).active_view();
+        let explorer_active = left_panel_open && active_view == ToolPanelView::ProjectExplorer;
+        let search_active =
+            left_panel_open && matches!(active_view, ToolPanelView::GlobalSearch { .. });
+        let [explorer_state, search_state, review_state] = self.activity_bar_mouse_states.clone();
+
+        let mut items = vec![];
+        if self
+            .left_panel_views
+            .contains(&ToolPanelView::ProjectExplorer)
+        {
+            items.push(ActivityBarItem {
+                icon: Icon::FileCopy,
+                tooltip: crate::t!("workspace-left-panel-project-explorer"),
+                action: WorkspaceAction::ToggleProjectExplorer,
+                is_active: explorer_active,
+                mouse_state: explorer_state,
+            });
+        }
+        if self
+            .left_panel_views
+            .iter()
+            .any(|view| matches!(view, ToolPanelView::GlobalSearch { .. }))
+        {
+            items.push(ActivityBarItem {
+                icon: Icon::Search,
+                tooltip: crate::t!("workspace-left-panel-global-search"),
+                action: WorkspaceAction::ToggleGlobalSearch,
+                is_active: search_active,
+                mouse_state: search_state,
+            });
+        }
+        items.push(ActivityBarItem {
+            icon: Icon::Diff,
+            tooltip: crate::t!("workspace-right-panel-code-review"),
+            action: WorkspaceAction::ToggleRightPanel,
+            is_active: self.current_workspace_state.is_right_panel_open(),
+            mouse_state: review_state,
+        });
+        render_activity_bar(items, Appearance::as_ref(app))
+    }
+
     fn render_panels(
         &self,
         app: &AppContext,
@@ -10802,6 +10851,10 @@ impl Workspace {
     ) -> Box<dyn Element> {
         let mut panels_view = Flex::row();
         let mut prev_panel_added = false;
+
+        if *TabSettings::as_ref(app).show_activity_bar {
+            panels_view.add_child(self.render_activity_bar(app));
+        }
 
         // Config-driven vertical-tabs-era panels (left side).
         // Hidden for simplified WASM views (notebooks, shared sessions, etc.)
