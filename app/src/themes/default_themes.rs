@@ -4,7 +4,7 @@ use warp_core::ui::{
     color::{blend::Blend, coloru_with_opacity, OPAQUE},
     theme::{
         color::CustomDetails, AnsiColor, AnsiColors, Details, Fill, HorizontalGradient, Image,
-        TerminalColors, VerticalGradient, WarpTheme,
+        SurfaceColors, TerminalColors, VerticalGradient, WarpTheme,
     },
 };
 
@@ -331,6 +331,102 @@ pub(super) fn one_dark_colors() -> TerminalColors {
 
 pub(super) fn wezterm_classic_colors() -> TerminalColors {
     TerminalColors::new(WEZTERM_CLASSIC_NORMAL_COLORS, WEZTERM_CLASSIC_BRIGHT_COLORS)
+}
+
+// VS Code "Dark Modern" / "Light Modern". Surface values come from
+// extensions/theme-defaults/themes/{dark,light}_modern.json and the terminal ANSI palette from
+// src/vs/workbench/contrib/terminal/common/terminalColorRegistry.ts in microsoft/vscode (MIT).
+const DARK_MODERN_NORMAL_COLORS: AnsiColors = AnsiColors::new(
+    AnsiColor::from_u32(0x000000FF),
+    AnsiColor::from_u32(0xCD3131FF),
+    AnsiColor::from_u32(0x0DBC79FF),
+    AnsiColor::from_u32(0xE5E510FF),
+    AnsiColor::from_u32(0x2472C8FF),
+    AnsiColor::from_u32(0xBC3FBCFF),
+    AnsiColor::from_u32(0x11A8CDFF),
+    AnsiColor::from_u32(0xE5E5E5FF),
+);
+const DARK_MODERN_BRIGHT_COLORS: AnsiColors = AnsiColors::new(
+    AnsiColor::from_u32(0x666666FF),
+    AnsiColor::from_u32(0xF14C4CFF),
+    AnsiColor::from_u32(0x23D18BFF),
+    AnsiColor::from_u32(0xF5F543FF),
+    AnsiColor::from_u32(0x3B8EEAFF),
+    AnsiColor::from_u32(0xD670D6FF),
+    AnsiColor::from_u32(0x29B8DBFF),
+    AnsiColor::from_u32(0xE5E5E5FF),
+);
+const LIGHT_MODERN_NORMAL_COLORS: AnsiColors = AnsiColors::new(
+    AnsiColor::from_u32(0x000000FF),
+    AnsiColor::from_u32(0xCD3131FF),
+    AnsiColor::from_u32(0x107C10FF),
+    AnsiColor::from_u32(0x949800FF),
+    AnsiColor::from_u32(0x0451A5FF),
+    AnsiColor::from_u32(0xBC05BCFF),
+    AnsiColor::from_u32(0x0598BCFF),
+    AnsiColor::from_u32(0x555555FF),
+);
+const LIGHT_MODERN_BRIGHT_COLORS: AnsiColors = AnsiColors::new(
+    AnsiColor::from_u32(0x666666FF),
+    AnsiColor::from_u32(0xF14C4CFF),
+    AnsiColor::from_u32(0x14CE14FF),
+    AnsiColor::from_u32(0xB5BA00FF),
+    AnsiColor::from_u32(0x3B8EEAFF),
+    AnsiColor::from_u32(0xD670D6FF),
+    AnsiColor::from_u32(0x29B8DBFF),
+    AnsiColor::from_u32(0xA5A5A5FF),
+);
+
+pub(super) fn dark_modern() -> WarpTheme {
+    WarpTheme::new(
+        Fill::Solid(ColorU::from_u32(0x1F1F1FFF)),
+        ColorU::from_u32(0xCCCCCCFF),
+        Fill::Solid(ColorU::from_u32(0x0078D4FF)),
+        None,
+        Some(Details::Darker),
+        TerminalColors::new(DARK_MODERN_NORMAL_COLORS, DARK_MODERN_BRIGHT_COLORS),
+        None,
+        Some("Dark Modern".to_string()),
+    )
+    .with_surfaces(SurfaceColors {
+        activity_bar: Some(ColorU::from_u32(0x181818FF)),
+        side_bar: Some(ColorU::from_u32(0x181818FF)),
+        tab_bar: Some(ColorU::from_u32(0x181818FF)),
+        tab_active: Some(ColorU::from_u32(0x1F1F1FFF)),
+        tab_inactive: Some(ColorU::from_u32(0x181818FF)),
+        editor: Some(ColorU::from_u32(0x1F1F1FFF)),
+        status_bar: Some(ColorU::from_u32(0x181818FF)),
+        status_bar_foreground: Some(ColorU::from_u32(0xCCCCCCFF)),
+        border: Some(ColorU::from_u32(0x2B2B2BFF)),
+        focus_border: Some(ColorU::from_u32(0x0078D4FF)),
+        badge: Some(ColorU::from_u32(0x616161FF)),
+    })
+}
+
+pub(super) fn light_modern() -> WarpTheme {
+    WarpTheme::new(
+        Fill::Solid(ColorU::from_u32(0xFFFFFFFF)),
+        ColorU::from_u32(0x3B3B3BFF),
+        Fill::Solid(ColorU::from_u32(0x005FB8FF)),
+        None,
+        Some(Details::Lighter),
+        TerminalColors::new(LIGHT_MODERN_NORMAL_COLORS, LIGHT_MODERN_BRIGHT_COLORS),
+        None,
+        Some("Light Modern".to_string()),
+    )
+    .with_surfaces(SurfaceColors {
+        activity_bar: Some(ColorU::from_u32(0xF8F8F8FF)),
+        side_bar: Some(ColorU::from_u32(0xF8F8F8FF)),
+        tab_bar: Some(ColorU::from_u32(0xF8F8F8FF)),
+        tab_active: Some(ColorU::from_u32(0xFFFFFFFF)),
+        tab_inactive: Some(ColorU::from_u32(0xF8F8F8FF)),
+        editor: Some(ColorU::from_u32(0xFFFFFFFF)),
+        status_bar: Some(ColorU::from_u32(0xF8F8F8FF)),
+        status_bar_foreground: Some(ColorU::from_u32(0x3B3B3BFF)),
+        border: Some(ColorU::from_u32(0xE5E5E5FF)),
+        focus_border: Some(ColorU::from_u32(0x005FB8FF)),
+        badge: Some(ColorU::from_u32(0xCCCCCCFF)),
+    })
 }
 
 /// Default bundled themes
