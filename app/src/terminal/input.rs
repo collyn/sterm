@@ -16,12 +16,12 @@ use crate::server::telemetry::PaletteSource;
 use crate::suggestions::ignored_suggestions_model::{
     IgnoredSuggestionsModel, IgnoredSuggestionsModelEvent, SuggestionType,
 };
-#[cfg(not(target_family = "wasm"))]
-use crate::terminal::cli_agent_sessions::plugin_manager::PluginModalKind;
-use crate::terminal::input::buffer_model::InputBufferModel;
 use crate::terminal::autosuggestion::{
     get_reverse_chronological_potential_autosuggestions, is_command_valid,
 };
+#[cfg(not(target_family = "wasm"))]
+use crate::terminal::cli_agent_sessions::plugin_manager::PluginModalKind;
+use crate::terminal::input::buffer_model::InputBufferModel;
 use crate::terminal::input::inline_history::InlineHistoryMenuView;
 use crate::terminal::input::inline_menu::InlineMenuPositioner;
 use crate::terminal::input::suggestions_mode_model::{
@@ -49,12 +49,12 @@ use crate::{
     debounce::debounce,
     editor::{
         default_cursor_colors, position_id_for_cached_point, position_id_for_cursor,
-        position_id_for_first_cursor,
-        AutosuggestionLocation, AutosuggestionType, BaselinePositionComputationMethod,
-        CommandXRayAnchor, CrdtOperation, DisplayPoint, EditOrigin, EditorAction,
-        EditorDecoratorElements, EditorOptions, EditorSnapshot, EditorView, Event as EditorEvent, InteractionState, PathTransformerFn, PlainTextEditorViewAction,
-        Point as BufferPoint, PropagateAndNoOpEscapeKey, PropagateAndNoOpNavigationKeys,
-        PropagateHorizontalNavigationKeys, ReplicaId, TextColors,
+        position_id_for_first_cursor, AutosuggestionLocation, AutosuggestionType,
+        BaselinePositionComputationMethod, CommandXRayAnchor, CrdtOperation, DisplayPoint,
+        EditOrigin, EditorAction, EditorDecoratorElements, EditorOptions, EditorSnapshot,
+        EditorView, Event as EditorEvent, InteractionState, PathTransformerFn,
+        PlainTextEditorViewAction, Point as BufferPoint, PropagateAndNoOpEscapeKey,
+        PropagateAndNoOpNavigationKeys, PropagateHorizontalNavigationKeys, ReplicaId, TextColors,
     },
     features::FeatureFlag,
     input_suggestions::{
@@ -64,21 +64,17 @@ use crate::{
     pane_group::PaneGroupAction,
     prefix::longest_common_prefix,
     report_if_error,
-    resource_center::{
-        mark_feature_used_and_write_to_user_defaults, Tip, TipHint, TipsCompleted,
-    },
+    resource_center::{mark_feature_used_and_write_to_user_defaults, Tip, TipHint, TipsCompleted},
     search::QueryFilter,
     send_telemetry_from_ctx,
     server::{
         ids::SyncId,
-        telemetry::{
-            CommandXRayTrigger, TelemetryEvent,
-        },
+        telemetry::{CommandXRayTrigger, TelemetryEvent},
     },
     session_management::SessionNavigationPromptElements,
     settings::{
-        AliasExpansionSettings, AppEditorSettings,
-        AppEditorSettingsChangedEvent, InputModeSettings, InputSettings, InputSettingsChangedEvent,
+        AliasExpansionSettings, AppEditorSettings, AppEditorSettingsChangedEvent,
+        InputModeSettings, InputSettings, InputSettingsChangedEvent,
         MAX_TIMES_TO_SHOW_AUTOSUGGESTION_HINT,
     },
     settings_view::{flags, SettingsSection},
@@ -126,10 +122,9 @@ use warpui::{
     accessibility::{AccessibilityContent, ActionAccessibilityContent, WarpA11yRole},
     clipboard::ClipboardContent,
     elements::{
-        resizable_state_handle, AnchorPair, Clipped, ConstrainedBox, Container, DispatchEventResult, DropTargetData, Element,
-        EventHandler, MouseStateHandle,
-        OffsetType, ResizableStateHandle, SavePosition, SelectionHandle,
-        YAxisAnchor,
+        resizable_state_handle, AnchorPair, Clipped, ConstrainedBox, Container,
+        DispatchEventResult, DropTargetData, Element, EventHandler, MouseStateHandle, OffsetType,
+        ResizableStateHandle, SavePosition, SelectionHandle, YAxisAnchor,
     },
     end_trace,
     keymap::{BindingDescription, EditableBinding, FixedBinding},
@@ -153,7 +148,7 @@ use super::{
     event::{BlockCompletedEvent, BlockType, UserBlockCompleted},
     ligature_settings::LigatureSettings,
     model::{
-        block::{BlockId, BlockMetadata, BlocklistEnvVarMetadata},
+        block::{BlockId, BlockMetadata},
         session::{Session, SessionId, Sessions},
     },
     prompt,
@@ -508,12 +503,7 @@ pub enum CommandExecutionSource {
 
     /// A normal command execution request.
     User,
-
-    EnvVarCollection {
-        metadata: BlocklistEnvVarMetadata,
-    },
 }
-
 
 #[derive(PartialEq, Eq, Copy, Clone)]
 pub enum HistoryUpMode {
@@ -629,30 +619,14 @@ pub enum InputAction {
 
     ToggleClassicCompletionsMode,
 
-
-
-
-
-
-
-
-
-
     /// Persist the completions menu width when the user resizes it.
     UpdateCompletionsMenuWidth(f32),
 
     /// Persist the completions menu height when the user resizes it.
     UpdateCompletionsMenuHeight(f32),
 
-
-
     /// Opens the inline history menu for cycling through past commands and conversations.
     OpenInlineHistoryMenu,
-
-
-
-
-
 }
 
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
@@ -703,10 +677,6 @@ impl MenuPositioningProvider for MenuPositioning {
     fn menu_position(&self, _app: &AppContext) -> MenuPositioning {
         *self
     }
-}
-
-struct EnvVarCollectionState {
-    selected_env_vars: Option<SyncId>,
 }
 
 /// Helper struct for performing alias expansion.
@@ -945,7 +915,6 @@ pub struct Input {
     terminal_view_id: EntityId,
     view_id: EntityId,
     input_render_state_model_handle: ModelHandle<InputRenderStateModel>,
-    env_var_collection_state: EnvVarCollectionState,
     command_x_ray_description: Option<Arc<Description>>,
     last_parsed_tokens: Option<decorations::ParsedTokensSnapshot>,
     debounce_input_background_tx: Sender<InputBackgroundJobOptions>,
@@ -1479,10 +1448,6 @@ impl Input {
 
         ctx.subscribe_to_model(&LigatureSettings::handle(ctx), |_, _, _, ctx| ctx.notify());
 
-        let env_var_collection_state = EnvVarCollectionState {
-            selected_env_vars: None,
-        };
-
         let last_word_insertion = LastWordInsertion {
             insert_command_from_history_index: 0,
             is_latest_editor_event: false,
@@ -1530,7 +1495,6 @@ impl Input {
             active_block_metadata: None,
             view_id,
             input_render_state_model_handle,
-            env_var_collection_state,
             command_x_ray_description: None,
             last_parsed_tokens: None,
             debounce_input_background_tx,
@@ -5181,15 +5145,9 @@ impl Input {
             .get(session_id)
             .and_then(|session| {
                 session.subshell_info().as_ref().map(|info| {
-                    if let Some(env_var_collection_name) = &info.env_var_collection_name {
-                        Some(SubshellRenderState::Flag(SubshellSource::EnvVarCollection(
-                            env_var_collection_name.to_owned(),
-                        )))
-                    } else {
-                        info.spawning_command.split_whitespace().next().map(|exec| {
-                            SubshellRenderState::Flag(SubshellSource::Command(exec.to_owned()))
-                        })
-                    }
+                    info.spawning_command.split_whitespace().next().map(|exec| {
+                        SubshellRenderState::Flag(SubshellSource::Command(exec.to_owned()))
+                    })
                 })
             })?;
 
@@ -5256,7 +5214,6 @@ impl Input {
             .update(ctx, |prompt, prompt_ctx| {
                 prompt.update_session_context(session_context, prompt_ctx);
             });
-
     }
 
     pub fn update_repo_path(&mut self, repo_path: Option<PathBuf>, ctx: &mut ViewContext<Self>) {
@@ -5265,7 +5222,6 @@ impl Input {
             .update(ctx, |prompt, prompt_ctx| {
                 prompt.update_repo_path(repo_path, prompt_ctx);
             });
-
     }
 
     fn active_session_path_if_local(&self, ctx: &ViewContext<Self>) -> Option<&Path> {

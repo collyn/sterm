@@ -1,7 +1,7 @@
 mod selection;
 
-use crate::terminal::model::block::SerializedBlockListItem;
 use crate::terminal::block_filter::BlockFilterQuery;
+use crate::terminal::model::block::SerializedBlockListItem;
 
 use crate::terminal::event::AfterBlockCompletedEvent;
 use crate::terminal::event_listener::ChannelEventListener;
@@ -39,9 +39,11 @@ use warpui::record_trace_event;
 
 use std::collections::{HashMap, HashSet};
 use warpui::{
-    units::{IntoLines, IntoPixels, Lines}, EntityId,
+    units::{IntoLines, IntoPixels, Lines},
+    EntityId,
 };
 
+use super::ansi::InputBufferValue;
 use super::block::{BlockId, BlockSize, BlockState};
 use super::early_output::EarlyOutput;
 use super::grid::grid_handler::{FragmentBoundary, GridHandler, PossiblePath};
@@ -50,7 +52,6 @@ use super::image_map::StoredImageMetadata;
 use super::kitty::{KittyAction, KittyResponse};
 use super::rich_content::RichContentType;
 use super::secrets::RespectObfuscatedSecrets;
-use super::ansi::InputBufferValue;
 
 use super::selection::ScrollDelta;
 use super::terminal_model::RangeInModel;
@@ -314,7 +315,6 @@ pub struct BlockList {
     /// relevant wherever we're traversing the blocklist's sumtree (i.e. in clamp_to_grid_points)
     is_inverted: bool,
 
-
     /// The view ID of a rich content item that should always remain at the bottom
     /// of the blocklist. After any other insertion, this item is automatically
     /// removed and re-appended so it stays last.
@@ -348,7 +348,6 @@ impl BlockFilter {
         (self.include_background || !block.is_background())
             && (self.include_hidden || !block.is_empty())
     }
-
 
     /// Block filter for visible command blocks. This excludes background output
     /// blocks and hidden blocks.
@@ -1467,8 +1466,6 @@ impl BlockList {
         }
     }
 
-
-
     /// Marks AI / agent-view rich content as dirty so heights get re-laid out. Call this after
     /// any change that affects which rich content is visible for the current agent view state.
     fn mark_agent_view_rich_content_dirty(&mut self) {
@@ -1499,7 +1496,6 @@ impl BlockList {
         self.mark_rich_content_dirty(passive_code_diff_block_id);
         self.update_blocks_and_sumtree(None, None, |_| {}, |_| {});
     }
-
 
     /// Update the height of an active block in the block heights SumTree. In general,
     /// blocks are immutable once finished. Only the active block and the most
@@ -1629,7 +1625,6 @@ impl BlockList {
     pub fn block_index_for_id(&self, id: &BlockId) -> Option<BlockIndex> {
         self.block_id_to_block_index.get(id).copied()
     }
-
 
     /// Scans the block at `block_index` for secrets.
     pub fn scan_block_for_secrets(&mut self, block_index: BlockIndex) {
@@ -1834,9 +1829,7 @@ impl BlockList {
                         let block_index = block_heights_cursor.start().block_count;
                         if let Some(block) = self.blocks.get_mut(block_index) {
                             block_update_fn(block);
-                            new_sum_tree.push(BlockHeightItem::Block(
-                                block.height().into(),
-                            ));
+                            new_sum_tree.push(BlockHeightItem::Block(block.height().into()));
                         } else {
                             log::error!("invalid block index in block heights");
                         }
@@ -1939,23 +1932,6 @@ impl BlockList {
             Some(subshell_separator_height),
             None,
             move |b| b.update_padding(padding),
-            |_| {},
-        );
-    }
-
-    pub fn toggle_visibility_of_block_for_env_var(&mut self, block_id: &str) {
-        let block_id = block_id.to_owned();
-        self.update_blocks_and_sumtree(
-            None,
-            None,
-            move |block| match block.env_var_metadata() {
-                Some(metadata) if metadata.block_id == block_id => {
-                    let mut updated_metadata = metadata.clone();
-                    updated_metadata.should_hide_block = !metadata.should_hide_block;
-                    block.set_env_var_metadata(updated_metadata);
-                }
-                _ => (),
-            },
             |_| {},
         );
     }
@@ -2295,9 +2271,8 @@ impl BlockList {
             block.hide();
         }
 
-        self.block_heights.push(BlockHeightItem::Block(
-            block.height().into(),
-        ));
+        self.block_heights
+            .push(BlockHeightItem::Block(block.height().into()));
         self.block_id_to_block_index
             .insert(block.id().clone(), block.index());
         self.blocks.push(block);
@@ -2948,7 +2923,6 @@ impl BlockList {
         active_block.clear_marked_text();
     }
 
-
     /// Returns the contents of all blocks associated with bootstrap.
     pub fn bootstrap_block_contents(&self) -> String {
         let mut contents = String::new();
@@ -3178,9 +3152,8 @@ impl ansi::Handler for BlockList {
                 self.reset_internal_block_index(BlockIndex::zero());
 
                 if let Some(block) = self.blocks.last() {
-                    self.block_heights = SumTree::from_item(BlockHeightItem::Block(
-                        block.height().into(),
-                    ));
+                    self.block_heights =
+                        SumTree::from_item(BlockHeightItem::Block(block.height().into()));
                 } else {
                     self.block_heights = SumTree::new();
                 }

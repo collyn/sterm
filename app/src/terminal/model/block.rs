@@ -15,7 +15,32 @@ pub use super::BlockId;
 use super::{bootstrap::BootstrapStage, find::RegexDFAs};
 use warp_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
 
-use crate::{context_chips::prompt_snapshot::PromptSnapshot, terminal::{block_filter::BlockFilterQuery, block_list_element::GridType, event::{BlockCompletedEvent, BlockLatencyData, BlockMetadataReceivedEvent, BlockType, Event, UserBlockCompleted}, event_listener::ChannelEventListener, model::{ansi::{self, PrecmdValue, PreexecValue, Processor}, blockgrid::BlockGrid, grid::grid_handler::TermMode, index::{Point, VisibleRow}, iterm_image::ITermImage, secrets::ObfuscateSecrets, session::SessionId, terminal_model::{BlockIndex, WithinBlock}, GridStorage}, shell::ShellType, view::WithinBlockBanner, BlockPadding, ShellHost, SizeInfo}};
+use crate::{
+    context_chips::prompt_snapshot::PromptSnapshot,
+    terminal::{
+        block_filter::BlockFilterQuery,
+        block_list_element::GridType,
+        event::{
+            BlockCompletedEvent, BlockLatencyData, BlockMetadataReceivedEvent, BlockType, Event,
+            UserBlockCompleted,
+        },
+        event_listener::ChannelEventListener,
+        model::{
+            ansi::{self, PrecmdValue, PreexecValue, Processor},
+            blockgrid::BlockGrid,
+            grid::grid_handler::TermMode,
+            index::{Point, VisibleRow},
+            iterm_image::ITermImage,
+            secrets::ObfuscateSecrets,
+            session::SessionId,
+            terminal_model::{BlockIndex, WithinBlock},
+            GridStorage,
+        },
+        shell::ShellType,
+        view::WithinBlockBanner,
+        BlockPadding, ShellHost, SizeInfo,
+    },
+};
 
 use chrono::{DateTime, Duration, FixedOffset, Local};
 use hex;
@@ -102,15 +127,6 @@ lazy_static! {
     static ref BASELINE_COMMANDS: HashSet<&'static str> = HashSet::from(["", "pwd", "whoami", "cd"]);
 }
 
-/// Blocklist Env Var metadata associated with this block.
-#[derive(Debug, Clone)]
-pub struct BlocklistEnvVarMetadata {
-    /// The id used to uniquely identify the block's execution
-    pub block_id: String,
-    /// whether or not the env var block should be hidden
-    pub should_hide_block: bool,
-}
-
 pub struct Block {
     id: BlockId,
     size: SizeInfo,
@@ -178,7 +194,6 @@ pub struct Block {
     is_oz_environment_startup_command: bool,
 
     /// Blocklist Env var metadata associated with this block, if any.
-    env_var_metadata: Option<BlocklistEnvVarMetadata>,
 
     /// This represents when a banner appears in this Block above the prompt.
     pub(super) block_banner: Option<WithinBlockBanner>,
@@ -378,7 +393,6 @@ impl From<&Block> for BlockType {
                                     ),
                             )
                         };
-
 
                     BlockType::User(UserBlockCompleted {
                         index: block.block_index,
@@ -794,7 +808,6 @@ impl Block {
             block_index,
             shell_host: None,
             is_for_in_band_command: false,
-            env_var_metadata: None,
             block_banner: None,
             ignore_next_rprompt: false,
             prompt_snapshot: None,
@@ -819,10 +832,6 @@ impl Block {
     pub fn size(&self) -> SizeInfo {
         self.size
     }
-
-
-
-
 
     /// Returns whether NLD was overridden (input type was manually locked) when this block's
     /// command was submitted.
@@ -928,15 +937,6 @@ impl Block {
 
         self.header_grid.start_command_grid();
         self.wakeup_after_delay();
-    }
-
-    /// Returns the `env_var_metadata` associated with this block, if any.
-    pub fn env_var_metadata(&self) -> Option<&BlocklistEnvVarMetadata> {
-        self.env_var_metadata.as_ref()
-    }
-
-    pub fn set_env_var_metadata(&mut self, env_var_metadata: BlocklistEnvVarMetadata) {
-        self.env_var_metadata = Some(env_var_metadata);
     }
 
     pub fn all_bytes_scanned_for_secrets(&self) -> bool {
@@ -1097,7 +1097,6 @@ impl Block {
         self.header_grid.clone_command_from_blockgrid(command);
     }
 
-
     pub fn is_empty(&self) -> bool {
         // TODO(vorporeal): this should use a larger epsilon
         self.height().as_f64() < f64::EPSILON
@@ -1166,7 +1165,6 @@ impl Block {
         self.state == BlockState::Static
     }
 
-
     pub fn is_hidden(&self) -> bool {
         self.hidden
     }
@@ -1211,8 +1209,6 @@ impl Block {
     pub fn index(&self) -> BlockIndex {
         self.block_index
     }
-
-
 
     /// Whether we render the prompt on the same line, in the context of a finished block. Post-same
     /// line prompt, we render on the same line for PS1, but not for Zap prompt!
@@ -1303,7 +1299,6 @@ impl Block {
         let processed_output =
             self.output_grid()
                 .content_summary(optimized_top_lines, optimized_bottom_lines, true);
-
 
         (processed_input, processed_output)
     }
@@ -1442,7 +1437,6 @@ impl Block {
                 include_escape_sequences,
                 Some(MAX_SERIALIZED_STYLIZED_OUTPUT_LINES),
             );
-
 
         (command, output)
     }
@@ -2425,7 +2419,6 @@ impl Block {
             self.output_grid.needs_bracketed_paste()
         }
     }
-
 
     pub fn estimated_heap_usage_bytes(&self) -> usize {
         // For now, we're only factoring in heap allocations in grids, and not

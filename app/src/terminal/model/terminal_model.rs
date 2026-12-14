@@ -1,4 +1,3 @@
-use crate::terminal::model::block::SerializedBlockListItem;
 use crate::terminal::available_shells::AvailableShell;
 use crate::terminal::block_list_element::GridType;
 use crate::terminal::event::{
@@ -7,6 +6,7 @@ use crate::terminal::event::{
 };
 use crate::terminal::event_listener::ChannelEventListener;
 use crate::terminal::model::ansi;
+use crate::terminal::model::block::SerializedBlockListItem;
 use crate::terminal::model::bootstrap::BootstrapStage;
 use crate::terminal::model::completions::{
     ShellCompletion, ShellCompletionUpdate, ShellData as CompletionsShellData,
@@ -27,10 +27,7 @@ use super::ansi::{
     FinishUpdateValue, InputBufferValue, Mode, PendingHook, TmuxInstallFailedInfo,
     WarpificationUnavailableReason,
 };
-use super::block::{
-    Block, BlockId, BlockMetadata, BlockSize, BlocklistEnvVarMetadata,
-    SerializedBlock,
-};
+use super::block::{Block, BlockId, BlockMetadata, BlockSize, SerializedBlock};
 use super::blockgrid::BlockGrid;
 use super::grid::grid_handler::{
     ContainsPoint, FragmentBoundary, GridHandler, Link, PossiblePath, TermMode,
@@ -65,9 +62,7 @@ use warp_core::report_error;
 #[cfg(not(target_family = "wasm"))]
 use warpui::util::save_as_file;
 
-use crate::terminal::shared_session::protocol::{
-    OrderedTerminalEventType, ParticipantId,
-};
+use crate::terminal::shared_session::protocol::{OrderedTerminalEventType, ParticipantId};
 use async_channel::Sender;
 use base64::Engine;
 use hex::FromHexError;
@@ -549,7 +544,6 @@ pub struct TerminalModel {
     /// This is only `Some()` in between receiving the SourcedRcFile DCS and the next InitShell
     /// DCS, where it is consumed into `self.pending_session_info`.
     did_receive_rc_file_dcs: Option<bool>,
-    env_var_collection_name: Option<String>,
 
     /// Whether or not the underlying shell process has terminated.
     handled_exit: bool,
@@ -634,9 +628,6 @@ pub struct SubshellInitializationInfo {
     /// `true` if the subshell bootstrap was triggered by an RC file snippet that emits the
     /// `SourcedRcFileForWarp` DCS.
     pub was_triggered_by_rc_file_snippet: bool,
-
-    /// The subshell was triggered from an EVC invocation
-    pub env_var_collection_name: Option<String>,
 
     /// If the subshell is from an SSH command, store the connection details.
     /// Note that these details come from parsing the ssh command, not from retrieving
@@ -1083,8 +1074,6 @@ impl TerminalModel {
         terminal_model
     }
 
-
-
     #[allow(clippy::too_many_arguments)]
     fn new_internal(
         restored_blocks: Option<&[SerializedBlockListItem]>,
@@ -1150,7 +1139,6 @@ impl TerminalModel {
             is_receiving_kitty_image_data: IsReceivingKittyActionData::No,
             did_receive_rc_file_dcs: None,
             handled_exit: false,
-            env_var_collection_name: None,
             shell_launch_state: shell_state,
             obfuscate_secrets,
             shared_session_status,
@@ -1426,7 +1414,6 @@ impl TerminalModel {
         )
     }
 
-
     /// Loads the provided scrollback into the model.
     // TODO: we should be doing this in the constructor of the
     // terminal model for the viewers so that we're guaranteed that
@@ -1659,21 +1646,8 @@ impl TerminalModel {
         self.block_list.start_active_block();
     }
 
-    pub fn start_command_execution_from_env_var_collection(
-        &mut self,
-        env_var_metadata: BlocklistEnvVarMetadata,
-    ) {
-        self.start_command_execution();
-        self.block_list
-            .active_block_mut()
-            .set_env_var_metadata(env_var_metadata);
-    }
-
     /// Starts the execution for a command in a shared session (sharer or viewer).
-    pub fn start_command_execution_for_shared_session(
-        &mut self,
-        participant_id: ParticipantId,
-    ) {
+    pub fn start_command_execution_for_shared_session(&mut self, participant_id: ParticipantId) {
         self.start_command_execution();
 
         // TODO (suraj): add participant ID to active block metadata.
@@ -2154,10 +2128,6 @@ impl TerminalModel {
 
     fn emit_handler_event(&mut self, event: HandlerEvent) {
         self.event_proxy.send_handler_event(event);
-    }
-
-    pub fn set_env_var_collection_name(&mut self, value: Option<String>) {
-        self.env_var_collection_name = value;
     }
 
     pub fn set_pending_warp_initiated_control_mode(&mut self) {
@@ -2853,7 +2823,6 @@ impl ansi::Handler for TerminalModel {
             let subshell_info = if data.is_subshell {
                 let was_triggered_by_rc_file_snippet =
                     self.did_receive_rc_file_dcs.take().unwrap_or(false);
-                let env_var_collection_name = self.env_var_collection_name.take();
                 let spawning_command = self.block_list().active_block().command_to_string();
 
                 let ssh_connection_info =
@@ -2862,7 +2831,6 @@ impl ansi::Handler for TerminalModel {
                 Some(SubshellInitializationInfo {
                     spawning_command,
                     was_triggered_by_rc_file_snippet,
-                    env_var_collection_name,
                     ssh_connection_info,
                 })
             } else {
