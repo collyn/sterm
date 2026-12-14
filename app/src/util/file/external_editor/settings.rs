@@ -108,7 +108,7 @@ define_settings_group!(EditorSettings, settings: [
     },
     prefer_tabbed_editor_view: PreferTabbedEditorView {
         type: bool,
-        default: true,
+        default: false,
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,

@@ -1198,3 +1198,49 @@ fn test_standard_tab_context_menu_shows_hover_only_tab_bar() {
         });
     });
 }
+
+#[cfg(feature = "local_fs")]
+#[test]
+fn preview_opens_reuse_a_single_tab() {
+    App::test((), |mut app| async move {
+        initialize_app(&mut app);
+        app.add_singleton_model(|_| crate::code::editor_management::CodeManager::default());
+        app.add_singleton_model(warp_files::FileModel::new);
+        app.add_singleton_model(crate::code::global_buffer_model::GlobalBufferModel::new);
+        let workspace = mock_workspace(&mut app);
+        let dir = tempfile::tempdir().unwrap();
+        let paths: Vec<_> = ["a.rs", "b.rs", "c.rs"]
+            .iter()
+            .map(|name| {
+                let path = dir.path().join(name);
+                std::fs::write(&path, "fn main() {}\n").unwrap();
+                path
+            })
+            .collect();
+
+        let open = |app: &mut App, path: &std::path::Path, preview: bool| {
+            let source = CodeSource::FileTree {
+                path: path.to_path_buf(),
+            };
+            workspace.update(app, |workspace, ctx| {
+                workspace.open_code(source, EditorLayout::NewTab, None, preview, &[], ctx);
+            });
+        };
+
+        let initial_tabs = workspace.read(&app, |workspace, _| workspace.tab_count());
+        open(&mut app, &paths[0], true);
+        open(&mut app, &paths[1], true);
+        workspace.read(&app, |workspace, ctx| {
+            assert_eq!(workspace.tab_count(), initial_tabs + 1);
+            assert!(workspace.preview_tab_index(ctx).is_some());
+        });
+
+        // A permanent open keeps its own tab and leaves the preview slot free for reuse.
+        open(&mut app, &paths[2], false);
+        open(&mut app, &paths[0], true);
+        workspace.read(&app, |workspace, ctx| {
+            assert_eq!(workspace.tab_count(), initial_tabs + 2);
+            assert!(workspace.preview_tab_index(ctx).is_some());
+        });
+    });
+}

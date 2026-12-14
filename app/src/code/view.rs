@@ -30,6 +30,7 @@ use warp_core::channel::{Channel, ChannelState};
 use warp_core::features::FeatureFlag;
 use warp_core::ui::appearance::Appearance;
 use warp_core::ui::icons::ICON_DIMENSIONS;
+use warp_editor::content::buffer::EditOrigin;
 use warp_editor::render::element::VerticalExpansionBehavior;
 use warp_util::path::LineAndColumnArg;
 use warpui::elements::Rect;
@@ -524,11 +525,15 @@ impl CodeView {
         let editor = code_editor.as_ref(ctx).editor().clone();
 
         ctx.subscribe_to_view(&editor, |me, _, event, ctx| match event {
+            // Focus alone keeps a preview a preview (opening a tab focuses it); only a real edit
+            // makes it permanent, like VS Code.
             CodeEditorEvent::Focused => {
-                me.promote_if_preview(ctx);
                 ctx.emit(CodeViewEvent::Pane(PaneEvent::FocusSelf));
             }
-            CodeEditorEvent::ContentChanged { .. } => {
+            CodeEditorEvent::ContentChanged { origin } => {
+                if matches!(origin, EditOrigin::UserTyped | EditOrigin::UserInitiated) {
+                    me.promote_if_preview(ctx);
+                }
                 me.set_title_after_content_update(ctx);
             }
             _ => {}
@@ -685,6 +690,11 @@ impl CodeView {
         if let Some(tab) = self.tab_at(self.active_tab_index) {
             ctx.focus(&tab.editor_view);
         }
+    }
+
+    /// True while one of this view's tabs is an unpromoted preview.
+    pub fn has_preview_tab(&self) -> bool {
+        self.tab_group.iter().any(|tab| tab.preview)
     }
 
     fn preview_tab(&mut self) -> Option<(usize, &mut TabData)> {

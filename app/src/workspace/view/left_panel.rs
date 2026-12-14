@@ -75,6 +75,8 @@ pub enum LeftPanelEvent {
         path: PathBuf,
         target: FileTarget,
         line_col: Option<LineAndColumnArg>,
+        /// Open in the window's single preview tab (file tree click) instead of a permanent tab.
+        preview: bool,
     },
     /// 用户在远端文件树里点击一个文件 → 主窗口应以远端 buffer 方式打开它。
     #[cfg_attr(not(feature = "local_tty"), allow(dead_code))]
@@ -632,6 +634,7 @@ impl LeftPanelView {
                     path: path.clone(),
                     target,
                     line_col: Some(line_col),
+                    preview: false,
                 });
             }
         }
@@ -660,6 +663,7 @@ impl LeftPanelView {
                     path: path.clone(),
                     target: target.clone(),
                     line_col: *line_col,
+                    preview: true,
                 });
             }
             FileTreeEvent::CDToDirectory { path } => {

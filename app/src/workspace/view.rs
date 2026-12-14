@@ -2375,6 +2375,16 @@ impl Workspace {
         &self.tabs[index].pane_group
     }
 
+    /// Index of the tab holding the single preview file, if any. At most one exists per window.
+    pub fn preview_tab_index(&self, ctx: &AppContext) -> Option<usize> {
+        self.tabs.iter().position(|tab| {
+            tab.pane_group
+                .as_ref(ctx)
+                .code_panes(ctx)
+                .any(|(_, code_view)| code_view.as_ref(ctx).has_preview_tab())
+        })
+    }
+
     /// Index of the tab in this window whose pane group shows `location` in a code pane.
     fn tab_index_showing_file(
         &self,
@@ -3119,6 +3129,31 @@ impl Workspace {
         code_source: CodeSource,
         ctx: &mut ViewContext<Self>,
     ) {
+        self.open_file_with_target_internal(path, target, line_col, code_source, false, ctx);
+    }
+
+    #[cfg(not(feature = "local_fs"))]
+    fn open_file_with_target_internal(
+        &mut self,
+        _path: PathBuf,
+        _target: FileTarget,
+        _line_col: Option<LineAndColumnArg>,
+        _code_source: CodeSource,
+        _preview: bool,
+        _ctx: &mut ViewContext<Self>,
+    ) {
+    }
+
+    #[cfg(feature = "local_fs")]
+    fn open_file_with_target_internal(
+        &mut self,
+        path: PathBuf,
+        target: FileTarget,
+        line_col: Option<LineAndColumnArg>,
+        code_source: CodeSource,
+        preview: bool,
+        ctx: &mut ViewContext<Self>,
+    ) {
         // Handle directories for CodeEditor(NewTab) target by opening a new terminal tab
         if path.is_dir() && matches!(target, FileTarget::CodeEditor(EditorLayout::NewTab)) {
             self.add_tab_with_pane_layout(
@@ -3193,8 +3228,7 @@ impl Workspace {
                 crate::util::file::open_file_path_in_external_editor(line_col, path.clone(), ctx);
             }
             FileTarget::CodeEditor(layout) => {
-                let open_as_preview = false;
-                self.open_code(code_source, layout, line_col, open_as_preview, &[], ctx);
+                self.open_code(code_source, layout, line_col, preview, &[], ctx);
             }
             FileTarget::ExternalEditor(editor) => {
                 crate::util::file::open_file_path_with_editor(
@@ -3223,12 +3257,14 @@ impl Workspace {
                 path,
                 target,
                 line_col,
+                preview,
             } => {
-                self.open_file_with_target(
+                self.open_file_with_target_internal(
                     path.clone(),
                     target.clone(),
                     *line_col,
                     CodeSource::FileTree { path: path.clone() },
+                    *preview,
                     ctx,
                 );
             }
@@ -4134,6 +4170,16 @@ impl Workspace {
             }
         }
 
+        // A single-click open replaces the window's existing preview tab instead of adding one.
+        let replaced_preview_index = if preview && layout == EditorLayout::NewTab {
+            self.preview_tab_index(ctx)
+        } else {
+            None
+        };
+        if let Some(index) = replaced_preview_index {
+            self.remove_tab_without_undo(index, ctx);
+        }
+
         let pane = if preview {
             CodePane::new_preview(source, ctx)
         } else {
@@ -4144,6 +4190,9 @@ impl Workspace {
             EditorLayout::NewTab => {
                 let new_tab_placement_setting = TabSettings::as_ref(ctx).new_tab_placement;
                 let new_idx = match new_tab_placement_setting {
+                    _ if replaced_preview_index.is_some() => replaced_preview_index
+                        .unwrap_or_default()
+                        .min(self.tab_count()),
                     NewTabPlacement::AfterAllTabs => self.tab_count(),
                     // Add tab after current tab
                     NewTabPlacement::AfterCurrentTab => self.active_tab_index + 1,
