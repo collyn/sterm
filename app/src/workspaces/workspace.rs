@@ -223,36 +223,8 @@ pub struct WarpAiPolicy {
     pub is_voice_enabled: bool,
 }
 #[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct WorkspaceSizePolicy {
-    pub is_unlimited: bool,
-    pub limit: i64,
-}
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct SharedNotebooksPolicy {
-    pub is_unlimited: bool,
-    pub limit: i64,
-}
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct SharedWorkflowsPolicy {
-    pub is_unlimited: bool,
-    pub limit: i64,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
 pub struct AIAutonomyPolicy {
     pub is_enabled: bool,
-    pub toggleable: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct TelemetryDataCollectionPolicy {
-    pub default: bool,
-    pub toggleable: bool,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct UgcDataCollectionPolicy {
-    pub default_setting: UgcCollectionEnablementSetting,
     pub toggleable: bool,
 }
 
@@ -267,35 +239,8 @@ pub struct ByoApiKeyPolicy {
 }
 
 #[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct PurchaseAddOnCreditsPolicy {
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct EnterprisePayAsYouGoPolicy {
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct EnterpriseCreditsAutoReloadPolicy {
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
 pub struct MultiAdminPolicy {
     pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct AmbientAgentsPolicy {
-    pub max_concurrent_agents: i32,
-    pub instance_shape: Option<InstanceShape>,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct InstanceShape {
-    pub vcpus: i32,
-    pub memory_gb: i32,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -312,19 +257,10 @@ pub struct Tier {
     pub name: String,
     pub description: String,
     pub warp_ai_policy: Option<WarpAiPolicy>,
-    pub workspace_size_policy: Option<WorkspaceSizePolicy>,
-    pub shared_notebooks_policy: Option<SharedNotebooksPolicy>,
-    pub shared_workflows_policy: Option<SharedWorkflowsPolicy>,
     pub ai_autonomy_policy: Option<AIAutonomyPolicy>,
-    pub telemetry_data_collection_policy: Option<TelemetryDataCollectionPolicy>,
-    pub ugc_data_collection_policy: Option<UgcDataCollectionPolicy>,
     pub usage_based_pricing_policy: Option<UsageBasedPricingPolicy>,
     pub byo_api_key_policy: Option<ByoApiKeyPolicy>,
-    pub purchase_add_on_credits_policy: Option<PurchaseAddOnCreditsPolicy>,
-    pub enterprise_pay_as_you_go_policy: Option<EnterprisePayAsYouGoPolicy>,
-    pub enterprise_credits_auto_reload_policy: Option<EnterpriseCreditsAutoReloadPolicy>,
     pub multi_admin_policy: Option<MultiAdminPolicy>,
-    pub ambient_agents_policy: Option<AmbientAgentsPolicy>,
 }
 
 /// Local representation of persisted billing/entitlement metadata used by BYOP and local workspace policy checks.
