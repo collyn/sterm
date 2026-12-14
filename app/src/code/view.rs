@@ -71,7 +71,6 @@ use crate::pane_group::{
 
 use super::{
     buffer_location::BufferLocation,
-    diff_viewer::DiffViewer,
     editor::view::{CodeEditorEvent, CodeEditorView},
     editor_management::CodeSource,
     local_code_editor::{LocalCodeEditorEvent, LocalCodeEditorView},

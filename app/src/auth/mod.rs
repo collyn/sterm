@@ -582,7 +582,6 @@ impl warpui::TypedActionView for AuthOverrideWarningModal {
 #[derive(Debug)]
 pub enum AuthOverrideWarningModalEvent {
     Close,
-    BulkExport,
 }
 
 #[derive(Clone, Copy, Debug)]

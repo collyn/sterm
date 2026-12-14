@@ -67,10 +67,7 @@ use crate::{
     resource_center::{mark_feature_used_and_write_to_user_defaults, Tip, TipHint, TipsCompleted},
     search::QueryFilter,
     send_telemetry_from_ctx,
-    server::{
-        ids::SyncId,
-        telemetry::{CommandXRayTrigger, TelemetryEvent},
-    },
+    server::telemetry::{CommandXRayTrigger, TelemetryEvent},
     session_management::SessionNavigationPromptElements,
     settings::{
         AliasExpansionSettings, AppEditorSettings, AppEditorSettingsChangedEvent,
@@ -97,14 +94,13 @@ use std::{
     any::Any,
     borrow::Cow,
     collections::HashMap,
-    fmt::Write,
     ops::Range,
     path::{Path, PathBuf},
     rc::Rc,
     time::Duration,
 };
 use string_offset::CharOffset;
-use vim::vim::{VimHandler, VimMode};
+use vim::vim::VimMode;
 
 use warp_completer::{
     completer::{

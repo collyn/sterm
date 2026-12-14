@@ -99,18 +99,9 @@ impl FilterChipRenderer for QueryFilter {
             | QueryFilter::Actions
             | QueryFilter::Sessions
             | QueryFilter::LaunchConfigurations
-            | QueryFilter::PromptHistory
             | QueryFilter::Files
             | QueryFilter::Commands
-            | QueryFilter::Blocks
-            | QueryFilter::Code
-            | QueryFilter::Rules
-            | QueryFilter::Repos
-            | QueryFilter::DiffSets
-            | QueryFilter::StaticSlashCommands
-            | QueryFilter::Skills
-            | QueryFilter::BaseModels
-            | QueryFilter::FullTerminalUseModels => appearance
+            | QueryFilter::Blocks => appearance
                 .theme()
                 .main_text_color(appearance.theme().surface_2())
                 .into_solid(),

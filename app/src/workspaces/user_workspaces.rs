@@ -9,7 +9,7 @@ use crate::{
     auth::UserUid, channel::ChannelState, server::ids::ServerId, settings::PrivacySettings,
 };
 use regex::Regex;
-use warp_core::settings::{ChangeEventReason, Setting};
+use warp_core::settings::ChangeEventReason;
 use warpui::{Entity, ModelContext, SingletonEntity, Tracked};
 
 #[cfg(test)]

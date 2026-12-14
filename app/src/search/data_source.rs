@@ -130,8 +130,6 @@ pub enum QueryFilter {
     /// Filter results for launch configurations.
     LaunchConfigurations,
 
-    /// Filter results for historical AI history.
-    PromptHistory,
 
     /// Filter results for files.
     Files,
@@ -142,28 +140,13 @@ pub enum QueryFilter {
     /// Filter results for terminal blocks.
     Blocks,
 
-    /// Filter results for code symbols.
-    Code,
 
-    /// Filter results for AI rules.
-    Rules,
 
-    /// Filter results for known/indexed code repos.
-    Repos,
 
-    /// Filter results for diff sets.
-    DiffSets,
 
-    StaticSlashCommands,
 
-    /// Filter results for skills (used for browsing skills).
-    Skills,
 
-    /// Filter results for base agent models in the inline model selector.
-    BaseModels,
 
-    /// Filter results for full terminal use (CLI) models in the inline model selector.
-    FullTerminalUseModels,
 }
 
 impl QueryFilter {
@@ -185,22 +168,9 @@ impl QueryFilter {
                 crate::t!("search-filter-placeholder-launch-configurations")
             }
 
-            QueryFilter::PromptHistory => crate::t!("search-filter-placeholder-prompt-history"),
             QueryFilter::Files => crate::t!("search-filter-placeholder-files"),
             QueryFilter::Commands => crate::t!("search-filter-placeholder-commands"),
             QueryFilter::Blocks => crate::t!("search-filter-placeholder-blocks"),
-            QueryFilter::Code => crate::t!("search-filter-placeholder-code"),
-            QueryFilter::Rules => crate::t!("search-filter-placeholder-rules"),
-            QueryFilter::Repos => crate::t!("search-filter-placeholder-repos"),
-            QueryFilter::DiffSets => crate::t!("search-filter-placeholder-diff-sets"),
-            QueryFilter::StaticSlashCommands => {
-                crate::t!("search-filter-placeholder-static-slash-commands")
-            }
-            QueryFilter::Skills => crate::t!("search-filter-placeholder-skills"),
-            QueryFilter::BaseModels => crate::t!("search-filter-placeholder-base-models"),
-            QueryFilter::FullTerminalUseModels => {
-                crate::t!("search-filter-placeholder-full-terminal-use-models")
-            }
         }
     }
 
@@ -212,18 +182,9 @@ impl QueryFilter {
             QueryFilter::Actions => &ACTIONS_FILTER_ATOM,
             QueryFilter::Sessions => &SESSIONS_FILTER_ATOM,
             QueryFilter::LaunchConfigurations => &LAUNCH_CONFIG_FILTER_ATOM,
-            QueryFilter::PromptHistory => &AI_PROMPTS_FILTER_ATOM,
             QueryFilter::Files => &FILES_FILTER_ATOM,
             QueryFilter::Commands => &COMMANDS_FILTER_ATOM,
             QueryFilter::Blocks => &BLOCKS_FILTER_ATOM,
-            QueryFilter::Code => &CODE_FILTER_ATOM,
-            QueryFilter::Rules => &RULES_FILTER_ATOM,
-            QueryFilter::Repos => &REPOS_FILTER_ATOM,
-            QueryFilter::DiffSets => &DIFFSETS_FILTER_ATOM,
-            QueryFilter::StaticSlashCommands => &STATIC_SLASH_COMMANDS_FILTER_ATOM,
-            QueryFilter::Skills => &NO_FILTER_ATOM,
-            QueryFilter::BaseModels => &NO_FILTER_ATOM,
-            QueryFilter::FullTerminalUseModels => &NO_FILTER_ATOM,
         }
     }
 
@@ -239,22 +200,9 @@ impl QueryFilter {
                 crate::t!("search-filter-display-launch-configurations")
             }
 
-            QueryFilter::PromptHistory => crate::t!("search-filter-display-prompt-history"),
             QueryFilter::Files => crate::t!("search-filter-display-files"),
             QueryFilter::Commands => crate::t!("search-filter-display-commands"),
             QueryFilter::Blocks => crate::t!("search-filter-display-blocks"),
-            QueryFilter::Code => crate::t!("search-filter-display-code"),
-            QueryFilter::Rules => crate::t!("search-filter-display-rules"),
-            QueryFilter::Repos => crate::t!("search-filter-display-repos"),
-            QueryFilter::DiffSets => crate::t!("search-filter-display-diff-sets"),
-            QueryFilter::StaticSlashCommands => {
-                crate::t!("search-filter-display-static-slash-commands")
-            }
-            QueryFilter::Skills => crate::t!("search-filter-display-skills"),
-            QueryFilter::BaseModels => crate::t!("search-filter-display-base-models"),
-            QueryFilter::FullTerminalUseModels => {
-                crate::t!("search-filter-display-full-terminal-use-models")
-            }
         }
     }
 
@@ -272,18 +220,9 @@ impl QueryFilter {
             QueryFilter::Actions => None,
             QueryFilter::Sessions => Some("bundled/svg/terminal-input.svg"),
             QueryFilter::LaunchConfigurations => Some("bundled/svg/navigation.svg"),
-            QueryFilter::PromptHistory => Some(Icon::Prompt.into()),
             QueryFilter::Files => Some("bundled/svg/completion-file.svg"),
             QueryFilter::Commands => Some("bundled/svg/terminal.svg"),
             QueryFilter::Blocks => Some("bundled/svg/block.svg"),
-            QueryFilter::Code => Some("bundled/svg/code-02.svg"),
-            QueryFilter::Rules => Some("bundled/svg/book-open.svg"),
-            QueryFilter::Repos => Some("bundled/svg/folder.svg"),
-            QueryFilter::DiffSets => Some("bundled/svg/diff.svg"),
-            QueryFilter::StaticSlashCommands => None,
-            QueryFilter::Skills => None,
-            QueryFilter::BaseModels => None,
-            QueryFilter::FullTerminalUseModels => None,
         }
     }
 }

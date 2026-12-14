@@ -89,7 +89,6 @@ impl WarpifySuccessBlock {
                 // how to automatically warpify.
                 (!subshell_info.was_triggered_by_rc_file_snippet).then(|| {
                     let (command, is_executable) = subshell_bootstrap_success_block_bytes(
-                        &subshell_info,
                         shell.shell_type(),
                         remote_os,
                         disable_tmux,

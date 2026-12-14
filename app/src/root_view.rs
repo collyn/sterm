@@ -1618,7 +1618,6 @@ impl RootView {
             AuthOverrideWarningModalEvent::Close => {
                 // Zap 已移除 log_out 入口,关闭时不再触发登出。
             }
-            AuthOverrideWarningModalEvent::BulkExport => {}
         }
     }
 
