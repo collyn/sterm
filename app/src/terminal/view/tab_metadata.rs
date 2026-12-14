@@ -49,6 +49,18 @@ impl TerminalView {
             })
     }
 
+    /// Number of files changed against HEAD, when git status is tracked for this terminal.
+    #[cfg(feature = "local_fs")]
+    pub fn current_git_files_changed(&self, ctx: &AppContext) -> Option<usize> {
+        self.git_status_metadata(ctx)
+            .map(|metadata| metadata.stats_against_head.files_changed)
+    }
+
+    #[cfg(not(feature = "local_fs"))]
+    pub fn current_git_files_changed(&self, _ctx: &AppContext) -> Option<usize> {
+        None
+    }
+
     pub fn last_completed_command_text(&self) -> Option<String> {
         let model = self.model.lock();
         model.block_list().blocks().iter().rev().find_map(|block| {

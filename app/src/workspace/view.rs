@@ -1,5 +1,7 @@
 mod activity_bar;
+mod status_bar;
 use activity_bar::{render_activity_bar, ActivityBarItem};
+use status_bar::{build_items, render_status_bar, StatusContext};
 #[cfg(enable_crash_recovery)]
 mod crash_recovery;
 pub mod global_search;
@@ -10799,6 +10801,31 @@ impl Workspace {
         }
     }
 
+    fn render_status_bar(&self, app: &AppContext) -> Box<dyn Element> {
+        let pane_group = self.active_tab_pane_group().as_ref(app);
+        let file_path = pane_group.focused_code_file_path(app);
+        // A file tab has no shell of its own, so fall back to the nearest tab that does.
+        let terminal = pane_group.active_session_view(app).or_else(|| {
+            self.tabs
+                .iter()
+                .find_map(|tab| tab.pane_group.as_ref(app).active_session_view(app))
+        });
+        let context = StatusContext {
+            git_branch: terminal
+                .as_ref()
+                .and_then(|terminal| terminal.as_ref(app).current_git_branch(app)),
+            git_changes: terminal
+                .as_ref()
+                .and_then(|terminal| terminal.as_ref(app).current_git_files_changed(app)),
+            language: file_path
+                .as_deref()
+                .and_then(languages::language_by_filename)
+                .map(|language| language.display_name().to_string()),
+            is_terminal: file_path.is_none(),
+        };
+        render_status_bar(build_items(context), Appearance::as_ref(app))
+    }
+
     fn render_activity_bar(&self, app: &AppContext) -> Box<dyn Element> {
         let left_panel_open = self.active_tab_pane_group().as_ref(app).left_panel_open;
         let active_view = self.left_panel_view.as_ref(app).active_view();
@@ -12686,6 +12713,7 @@ impl View for Workspace {
             let content = self.render_banner_and_active_tab(app, appearance);
             let panels_row = self.render_panels(app, Shrinkable::new(1.0, content).finish(), false);
             outer_column.add_child(Shrinkable::new(1.0, panels_row).finish());
+            outer_column.add_child(self.render_status_bar(app));
             Container::new(outer_column.finish())
                 .with_background(util::get_terminal_background_fill(self.window_id, app))
                 .finish()

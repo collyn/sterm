@@ -1,0 +1,100 @@
+//! VS Code style status bar along the bottom edge of the window.
+
+use warpui::elements::{
+    ConstrainedBox, Container, CrossAxisAlignment, Element, Flex, MainAxisAlignment, MainAxisSize,
+    ParentElement, Text,
+};
+
+use crate::appearance::Appearance;
+
+pub const STATUS_BAR_HEIGHT: f32 = 22.;
+const ITEM_SPACING: f32 = 12.;
+const HORIZONTAL_PADDING: f32 = 10.;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusItem {
+    pub text: String,
+}
+
+impl StatusItem {
+    fn new(text: impl Into<String>) -> Self {
+        Self { text: text.into() }
+    }
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct StatusBarItems {
+    pub left: Vec<StatusItem>,
+    pub right: Vec<StatusItem>,
+}
+
+/// What the status bar knows about the active tab. Missing data hides its item.
+#[derive(Clone, Debug, Default)]
+pub struct StatusContext {
+    pub git_branch: Option<String>,
+    pub git_changes: Option<usize>,
+    pub language: Option<String>,
+    pub is_terminal: bool,
+}
+
+/// Terminal tabs show the branch and change count; file tabs add the language.
+pub fn build_items(context: StatusContext) -> StatusBarItems {
+    let mut items = StatusBarItems::default();
+    if let Some(branch) = context
+        .git_branch
+        .filter(|branch| !branch.trim().is_empty())
+    {
+        items.left.push(StatusItem::new(branch));
+    }
+    if let Some(changes) = context.git_changes.filter(|changes| *changes > 0) {
+        items
+            .left
+            .push(StatusItem::new(format!("{changes} changed")));
+    }
+    if !context.is_terminal {
+        if let Some(language) = context.language {
+            items.right.push(StatusItem::new(language));
+        }
+    }
+    items
+}
+
+pub fn render_status_bar(items: StatusBarItems, appearance: &Appearance) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let text_color = theme.status_bar_foreground();
+    let ui_font = appearance.ui_font_family();
+    let font_size = appearance.ui_font_size();
+
+    let render_group = |group: Vec<StatusItem>| -> Box<dyn Element> {
+        Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(ITEM_SPACING)
+            .with_main_axis_size(MainAxisSize::Min)
+            .with_children(group.into_iter().map(|item| {
+                Text::new_inline(item.text, ui_font, font_size)
+                    .with_color(text_color)
+                    .finish()
+            }))
+            .finish()
+    };
+
+    let row = Flex::row()
+        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+        .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+        .with_child(render_group(items.left))
+        .with_child(render_group(items.right))
+        .finish();
+
+    ConstrainedBox::new(
+        Container::new(row)
+            .with_background(theme.status_bar())
+            .with_horizontal_padding(HORIZONTAL_PADDING)
+            .finish(),
+    )
+    .with_height(STATUS_BAR_HEIGHT)
+    .finish()
+}
+
+#[cfg(test)]
+#[path = "status_bar_tests.rs"]
+mod tests;
