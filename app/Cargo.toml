@@ -225,7 +225,6 @@ mime_guess = "2.0"
 warp_multi_agent_api.workspace = true
 remote_server.workspace = true
 repo_metadata.workspace = true
-rmcp = { workspace = true, features = ["client"] }
 warp_isolation_platform.workspace = true
 warp_ripgrep.workspace = true
 warp_managed_secrets.workspace = true
@@ -270,12 +269,6 @@ aws-credential-types = "1"
 aws-sdk-sts = "1"
 aws-types = "1"
 
-rmcp = { workspace = true, features = [
-    "auth",
-    "transport-streamable-http-client-reqwest",
-    "transport-sse-client-reqwest",
-    "transport-child-process",
-] }
 notify-debouncer-full.workspace = true
 rquickjs = { workspace = true, optional = true }
 rustls.workspace = true
