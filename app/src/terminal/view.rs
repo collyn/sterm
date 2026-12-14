@@ -8000,7 +8000,6 @@ impl TerminalView {
             ) => {
                 // If selection is empty, only show non-block related options
                 let items: Vec<MenuItem<TerminalAction>> = Vec::new();
-                // Zap:删除 session_sharing_context_menu_items(云端 shared session 入口)
                 items
             }
             _ => vec![],
@@ -8286,8 +8285,6 @@ impl TerminalView {
                 .into_item(),
         );
 
-        // Zap:删除 session_sharing_context_menu_items(云端 shared session 入口)
-
         // Section 2: AI Command Search, Ask Zap AI
         items.extend([
             MenuItem::Separator,
@@ -8409,7 +8406,6 @@ impl TerminalView {
             );
         }
 
-        // Zap:删除 session_sharing_context_menu_items(云端 shared session 入口)
         let current_shell = model.shell_launch_state().available_shell();
         let mut pane_context_menu_items = self.pane_context_menu_items(current_shell, ctx);
         if !menu_items.is_empty() && !pane_context_menu_items.is_empty() {
