@@ -6,6 +6,7 @@ use crate::features::FeatureFlag;
 use crate::menu::{MenuAction, MenuItem, MenuItemFields};
 use crate::pane_group::PaneGroup;
 use settings::Setting as _;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -45,6 +46,68 @@ use warpui::ui_components::text_input::TextInput;
 use warpui::{AppContext, SingletonEntity, ViewHandle};
 
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
+
+/// Titles for a row of tabs. A file tab whose name is shared with another file tab gets enough
+/// of its parent folders appended (`lib.rs — app/src`) to tell them apart, like VS Code.
+/// Each entry is the tab's own title and, for file tabs, the file's path.
+pub fn tab_titles(tabs: &[(String, Option<PathBuf>)]) -> Vec<String> {
+    let folder_suffix = |path: &Path, depth: usize| -> String {
+        let folders: Vec<_> = path
+            .parent()
+            .map(|parent| {
+                parent
+                    .components()
+                    .filter_map(|component| component.as_os_str().to_str())
+                    .filter(|name| *name != "/" && *name != "\\")
+                    .collect()
+            })
+            .unwrap_or_default();
+        let start = folders.len().saturating_sub(depth);
+        folders[start..].join("/")
+    };
+    let title_at = |index: usize, depth: usize| -> String {
+        let (name, path) = &tabs[index];
+        match path {
+            Some(path) if depth > 0 => {
+                let suffix = folder_suffix(path, depth);
+                if suffix.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{name} — {suffix}")
+                }
+            }
+            Some(_) | None => name.clone(),
+        }
+    };
+
+    let mut depths = vec![0usize; tabs.len()];
+    let max_depth = tabs
+        .iter()
+        .filter_map(|(_, path)| path.as_ref())
+        .map(|path| path.components().count())
+        .max()
+        .unwrap_or(0);
+    for _ in 0..max_depth {
+        let titles: Vec<String> = (0..tabs.len()).map(|i| title_at(i, depths[i])).collect();
+        let mut changed = false;
+        for index in 0..tabs.len() {
+            if tabs[index].1.is_none() {
+                continue;
+            }
+            let shared = (0..tabs.len()).any(|other| {
+                other != index && tabs[other].1.is_some() && titles[other] == titles[index]
+            });
+            if shared {
+                depths[index] += 1;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    (0..tabs.len()).map(|i| title_at(i, depths[i])).collect()
+}
 const TAB_INDICATOR_HEIGHT: f32 = 14.0;
 
 /// True when the user has opted into vertical tabs and the feature flag is on.
@@ -629,6 +692,15 @@ impl<'a> TabComponent<'a> {
         }
     }
 
+    /// Replaces the title, e.g. with a disambiguated one from [`tab_titles`]. A tab renamed by the
+    /// user keeps its custom title.
+    pub fn with_title(mut self, title: String) -> Self {
+        if !self.has_custom_title {
+            self.title = title;
+        }
+        self
+    }
+
     /// Marks this tab as being rendered inside the floating chip used by the
     /// cross-window tab drag overlay. See [`TabComponent::for_drag_ghost`].
     pub fn for_drag_ghost(mut self) -> Self {
@@ -1139,6 +1211,14 @@ impl<'a> TabComponent<'a> {
                 .with_border(Border::all(1.).with_border_fill(border_fill));
         }
 
+        // The active tab gets VS Code's accent line along its top edge.
+        let tab = if self.is_active_tab() && theme.surfaces().tab_active.is_some() {
+            Container::new(tab.finish())
+                .with_border(Border::top(1.).with_border_color(theme.focus_border()))
+        } else {
+            tab
+        };
+
         // If the tab is being dragged, add an opaque background behind it
         if is_tab_dragging {
             Container::new(tab.finish())
@@ -1341,3 +1421,7 @@ impl UiComponent for TabComponent<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tab_tests.rs"]
+mod tests;

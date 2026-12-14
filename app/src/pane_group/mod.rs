@@ -1306,6 +1306,17 @@ impl PaneGroup {
         }
     }
 
+    /// Path of the file shown by the focused pane when that pane is a code pane.
+    pub fn focused_code_file_path(&self, ctx: &AppContext) -> Option<PathBuf> {
+        let focused = self.focused_pane_id(ctx);
+        if !focused.is_code_pane() {
+            return None;
+        }
+        self.code_view_from_pane_id(focused, ctx)?
+            .as_ref(ctx)
+            .local_path(ctx)
+    }
+
     pub fn has_active_code_pane_with_unsaved_changes(&self, ctx: &AppContext) -> bool {
         self.focused_pane_id(ctx).is_code_pane()
             && self

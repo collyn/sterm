@@ -8725,8 +8725,25 @@ impl Workspace {
             is_drag_target,
             ctx,
         )
+        .with_title(self.disambiguated_tab_titles(ctx).swap_remove(tab_index))
         .build()
         .finish()
+    }
+
+    /// Tab titles where file tabs sharing a name get a folder suffix.
+    fn disambiguated_tab_titles(&self, ctx: &AppContext) -> Vec<String> {
+        let entries: Vec<_> = self
+            .tabs
+            .iter()
+            .map(|tab| {
+                let pane_group = tab.pane_group.as_ref(ctx);
+                (
+                    pane_group.display_title(ctx),
+                    pane_group.focused_code_file_path(ctx),
+                )
+            })
+            .collect();
+        crate::tab::tab_titles(&entries)
     }
 
     /// Renders the tab at `tab_index` using the same render code path the live
