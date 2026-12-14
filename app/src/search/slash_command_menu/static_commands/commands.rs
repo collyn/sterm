@@ -415,7 +415,6 @@ fn all_commands() -> Vec<StaticCommand> {
         commands.push(CREATE_DOCKER_SANDBOX.clone());
     }
 
-
     if FeatureFlag::AgentView.is_enabled() {
         commands.push(PROMPTS.clone());
     }

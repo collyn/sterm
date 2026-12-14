@@ -56,9 +56,9 @@ use crate::ui_components::window_focus_dimming::WindowFocusDimming;
 use crate::util::file::external_editor::Editor;
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::EditorSettings;
-use crate::util::openable_file_type::FileTarget;
 #[cfg(feature = "local_fs")]
 use crate::util::openable_file_type::EditorLayout;
+use crate::util::openable_file_type::FileTarget;
 
 #[cfg(not(target_family = "wasm"))]
 use crate::terminal::cli_agent_sessions::plugin_manager::{plugin_manager_for, PluginModalKind};
@@ -129,8 +129,7 @@ use crate::autoupdate::{
 use crate::banner::BannerState;
 use crate::context_chips::ChipRuntimeCapabilities;
 use crate::menu::{
-    Event as MenuEvent, Menu, MenuItem, MenuItemFields,
-    DEFAULT_WIDTH as MENU_DEFAULT_WIDTH,
+    Event as MenuEvent, Menu, MenuItem, MenuItemFields, DEFAULT_WIDTH as MENU_DEFAULT_WIDTH,
 };
 use crate::network::{NetworkStatus, NetworkStatusEvent};
 #[cfg(feature = "local_fs")]
@@ -244,10 +243,7 @@ use warpui::{elements::MouseStateHandle, fonts::Properties};
 
 use crate::{autoupdate, channel::ChannelState};
 
-use crate::editor::{
-    EditorView, Event as EditorEvent, SingleLineEditorOptions,
-    TextOptions,
-};
+use crate::editor::{EditorView, Event as EditorEvent, SingleLineEditorOptions, TextOptions};
 use crate::persistence::ModelEvent;
 
 use super::action::{
@@ -264,16 +260,14 @@ use super::tab_settings::{
     HeaderToolbarChipSelection, NewTabPlacement, TabSettings, TabSettingsChangedEvent,
     VerticalTabsDisplayGranularity, WorkspaceDecorationVisibility,
 };
-use super::util::{
-    PaneViewLocator, TabMovement, WorkspaceMouseStates, WorkspaceState,
-};
+use super::util::{PaneViewLocator, TabMovement, WorkspaceMouseStates, WorkspaceState};
 use crate::code::editor::{add_color, remove_color};
 use crate::palette::PaletteMode;
 use crate::search::command_palette::view::{Event as CommandPaletteEvent, View as CommandPalette};
 use crate::server::telemetry::{NotificationsTurnedOnSource, PaletteSource, TabRenameEvent};
 use crate::tab::{
-    tab_position_id, uses_vertical_tabs, PaneNameMenuTarget, SelectedTabColor,
-    TabBarState, TabComponent, TabData, TabTelemetryAction, TAB_BAR_BORDER_HEIGHT,
+    tab_position_id, uses_vertical_tabs, PaneNameMenuTarget, SelectedTabColor, TabBarState,
+    TabComponent, TabData, TabTelemetryAction, TAB_BAR_BORDER_HEIGHT,
 };
 use crate::terminal::view::ssh_file_upload::FileUploadId;
 use crate::ui_components::icons;
@@ -309,17 +303,16 @@ use warpui::{
     },
     elements::{
         Align, Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
-        CrossAxisAlignment, Dismiss, Element, Empty, Expanded, Flex,
-        Highlight, Hoverable, MainAxisAlignment, MainAxisSize, OffsetPositioning, ParentAnchor,
-        ParentElement, ParentOffsetBounds, PositionedElementAnchor, PositionedElementOffsetBounds,
-        Radius, SavePosition, Shrinkable, Stack, Text,
+        CrossAxisAlignment, Dismiss, Element, Empty, Expanded, Flex, Highlight, Hoverable,
+        MainAxisAlignment, MainAxisSize, OffsetPositioning, ParentAnchor, ParentElement,
+        ParentOffsetBounds, PositionedElementAnchor, PositionedElementOffsetBounds, Radius,
+        SavePosition, Shrinkable, Stack, Text,
     },
     geometry::vector::{vec2f, Vector2F},
     AppContext, Entity, TypedActionView, UpdateView, View, ViewContext, ViewHandle,
 };
 use warpui::{
-    EntityId, FocusContext, ModelHandle, SingletonEntity, ViewAsRef, WeakViewHandle,
-    WindowId,
+    EntityId, FocusContext, ModelHandle, SingletonEntity, ViewAsRef, WeakViewHandle, WindowId,
 };
 
 use crate::terminal::view::LeftPanelTargetView;
@@ -1261,11 +1254,9 @@ impl Workspace {
             ctx.notify();
         });
 
-        let (settings_pane, theme_chooser_view) =
-            Self::build_settings_views(ctx);
+        let (settings_pane, theme_chooser_view) = Self::build_settings_views(ctx);
 
-        let resource_center_view =
-            Self::build_resource_center_view(ctx);
+        let resource_center_view = Self::build_resource_center_view(ctx);
 
         let require_login_modal = Self::build_require_login_modal(ctx);
 
@@ -1279,9 +1270,6 @@ impl Workspace {
         ctx.subscribe_to_view(&zap_launch_view, |me, _, event, ctx| {
             me.handle_zap_launch_modal_event(event, ctx);
         });
-
-
-
 
         let close_session_confirmation_dialog = Self::build_close_session_confirmation_dialog(ctx);
         let command_search_view = ctx.add_typed_action_view(CommandSearchView::new);
@@ -4835,7 +4823,9 @@ impl Workspace {
     pub fn toggle_keybindings_page(&mut self, ctx: &mut ViewContext<Self>) {
         if !self.current_workspace_state.is_resource_center_open {
             self.resource_center_view
-                .update(ctx, |resource_center_view, ctx| resource_center_view.show(ctx));
+                .update(ctx, |resource_center_view, ctx| {
+                    resource_center_view.show(ctx)
+                });
 
             // Open side panel
             self.current_workspace_state.is_resource_center_open = true;
@@ -5525,8 +5515,7 @@ impl Workspace {
     ) -> bool {
         let tab_indices_vec = tab_indices.collect_vec();
         // Check if there are any tabs that can't be closed without confirmation
-        if !skip_confirmation && self.should_confirm_close_session() {
-        }
+        if !skip_confirmation && self.should_confirm_close_session() {}
 
         if !skip_confirmation {
             let tabs = tab_indices_vec
@@ -6464,14 +6453,12 @@ impl Workspace {
     }
 
     fn open_command_palette(&mut self, ctx: &mut ViewContext<Self>) {
-
         self.palette.update(ctx, |view, ctx| {
             view.reset(ctx);
         });
     }
 
     fn open_files_palette(&mut self, ctx: &mut ViewContext<Self>) {
-
         self.palette.update(ctx, |view, ctx| {
             view.reset(ctx);
             // Reset mixer with correct file data source before setting filter
@@ -7753,7 +7740,6 @@ impl Workspace {
                     ctx,
                 );
             });
-
 
             ctx.notify();
             ctx.focus(&self.command_search_view);
@@ -12842,7 +12828,6 @@ impl View for Workspace {
                     ),
                 );
             }
-
         }
 
         if self.current_workspace_state.is_command_search_open {

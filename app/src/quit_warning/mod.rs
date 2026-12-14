@@ -238,8 +238,7 @@ impl<'a> UnsavedStateSummary<'a> {
 
     pub fn should_display_warning(&self, ctx: &AppContext) -> bool {
         *GeneralSettings::as_ref(ctx).show_warning_before_quitting
-            && (self.total_long_running_commands > 0
-                || self.unsaved_code_changes)
+            && (self.total_long_running_commands > 0 || self.unsaved_code_changes)
     }
 
     pub fn running_sessions(&self) -> RunningSessionSummary<'_> {

@@ -191,7 +191,9 @@ impl View for ResourceCenterView {
         let appearance = Appearance::as_ref(app);
         Flex::column()
             .with_child(self.render_header(appearance, app))
-            .with_child(Shrinkable::new(1., ChildView::new(&self.keybindings_view).finish()).finish())
+            .with_child(
+                Shrinkable::new(1., ChildView::new(&self.keybindings_view).finish()).finish(),
+            )
             .finish()
     }
 }

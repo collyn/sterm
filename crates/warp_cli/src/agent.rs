@@ -2,9 +2,7 @@ use std::{fmt, path::PathBuf};
 
 use clap::{Args, Subcommand, ValueEnum};
 
-use crate::{
-    config_file::ConfigFileArgs, model::ModelArgs, share::ShareArgs, skill::SkillSpec,
-};
+use crate::{config_file::ConfigFileArgs, model::ModelArgs, share::ShareArgs, skill::SkillSpec};
 
 /// Output format for agent results.
 #[derive(Debug, Copy, Clone, ValueEnum, Eq, PartialEq, Default)]

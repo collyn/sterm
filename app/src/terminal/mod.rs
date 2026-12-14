@@ -200,7 +200,6 @@ pub struct SizeUpdate {
 
     /// The new gap height, if there is one.
     new_gap_height: Option<Lines>,
-
 }
 
 impl SizeUpdate {

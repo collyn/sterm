@@ -67,8 +67,8 @@ use super::model::session::SessionId;
 use super::model::terminal_model::{SelectedBlocks, WithinBlock, WithinModel};
 use super::model::SecretHandle;
 use super::view::{
-    InlineBannerId, RichContentMetadata, SeparatorId, TerminalEditor,
-    TerminalViewRenderContext, BLOCK_BANNER_HEIGHT,
+    InlineBannerId, RichContentMetadata, SeparatorId, TerminalEditor, TerminalViewRenderContext,
+    BLOCK_BANNER_HEIGHT,
 };
 use super::warpify::render::{draw_flag_pole, render_subshell_flag};
 use super::TerminalModel;
@@ -115,7 +115,6 @@ impl Default for SelectionBorderWidth {
         }
     }
 }
-
 
 const SNACKBAR_HOVER_OPACITY: Opacity = 60;
 
@@ -700,7 +699,6 @@ pub struct BlockListElement {
     /// Child Elements to use for rich content inserted into the block list
     rich_content_elements: HashMap<EntityId, Box<dyn Element>>,
     rich_content_metadata: HashMap<EntityId, RichContentMetadata>,
-
 
     horizontal_clipped_scroll_state: ClippedScrollStateHandle,
 

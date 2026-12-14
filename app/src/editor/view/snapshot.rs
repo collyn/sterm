@@ -50,7 +50,6 @@ pub const CURSOR_AVATAR_FONT_RATIO: f32 = 0.8;
 /// Found experimentally to look the best with current font size.
 pub const CURSOR_AVATAR_IMAGE_OFFSET: f32 = 4.;
 
-
 /// The amount of time the editor height must have remained shrunken
 /// before we actually shrink the height. This is to prevent jittering
 /// before an autosuggestion is computed on keypress, if the autosuggestion would wrap

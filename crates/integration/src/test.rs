@@ -153,6 +153,18 @@ use warp::{
     },
 };
 
+use warp::integration_testing::terminal::{
+    assert_active_block_output, assert_alt_grid_active, assert_alt_screen_output,
+    assert_long_running_block_executing, assert_terminal_bootstrapped,
+    execute_long_running_command_for_pane,
+};
+use warp::integration_testing::{
+    command_palette::{
+        close_command_palette, open_command_palette, open_command_palette_and_run_action,
+        TestStepsExt,
+    },
+    view_getters::single_terminal_pane_view_for_tab,
+};
 use warp::terminal::view::ALIAS_EXPANSION_BANNER_SEEN_KEY;
 use warp::{
     features::FeatureFlag,
@@ -164,8 +176,10 @@ use warp::{
     },
 };
 use warp::{
-    integration_testing::workspace::assert_is_left_panel_open,
-    settings::CompletionsOpenWhileTyping,
+    integration_testing::view_getters::single_terminal_view, terminal::view::TerminalAction,
+};
+use warp::{
+    integration_testing::workspace::assert_is_left_panel_open, settings::CompletionsOpenWhileTyping,
 };
 use warp::{
     integration_testing::{
@@ -178,25 +192,9 @@ use warp::{
     settings::MonospaceFontSize,
 };
 use warp::{
-    integration_testing::view_getters::single_terminal_view,
-    terminal::view::TerminalAction,
-};
-use warp::integration_testing::{
-        command_palette::{
-            close_command_palette, open_command_palette, open_command_palette_and_run_action,
-            TestStepsExt,
-        },
-        view_getters::single_terminal_pane_view_for_tab,
-    };
-use warp::{
     integration_testing::{terminal::util::ExactLine, workspace::assert_tab_count},
     terminal::available_shells::AvailableShells,
 };
-use warp::integration_testing::terminal::{
-            assert_active_block_output, assert_alt_grid_active, assert_alt_screen_output,
-            assert_long_running_block_executing, assert_terminal_bootstrapped,
-            execute_long_running_command_for_pane,
-        };
 use warp::{settings_view::SettingsAction, terminal::block_list_viewport::ScrollLines};
 use warp::{
     settings_view::{keybindings::KeybindingsView, SettingsSection, SettingsView},

@@ -1467,7 +1467,6 @@ fn initialize_app(
 
     ctx.add_singleton_model(move |_| persistence_writer);
 
-
     ctx.add_singleton_model(move |_| IgnoredSuggestionsModel::new(persisted_ignored_suggestions));
 
     // When running natively, add the http server singleton to the application.

@@ -1,7 +1,4 @@
-use crate::{
-    banner::BannerState, persistence::ModelEvent,
-    settings::SettingsFileError,
-};
+use crate::{banner::BannerState, persistence::ModelEvent, settings::SettingsFileError};
 use std::sync::mpsc::SyncSender;
 use warpui::{Entity, ModelHandle, SingletonEntity};
 

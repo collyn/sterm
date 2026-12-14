@@ -108,7 +108,6 @@ impl Workspace {
             return true;
         }
 
-
         false
     }
 

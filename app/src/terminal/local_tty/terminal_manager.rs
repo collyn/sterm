@@ -748,7 +748,6 @@ impl TerminalManager {
         );
     }
 
-
     #[cfg(feature = "integration_tests")]
     pub fn pid(&self) -> Option<u32> {
         self.pid

@@ -26,9 +26,9 @@ use super::ansi::{
     FinishUpdateValue, InputBufferValue, Mode, PendingHook, TmuxInstallFailedInfo,
     WarpificationUnavailableReason,
 };
-use super::block::{Block, BlockId, BlockMetadata, BlockSize};
 #[cfg(test)]
 use super::block::SerializedBlock;
+use super::block::{Block, BlockId, BlockMetadata, BlockSize};
 use super::blockgrid::BlockGrid;
 use super::grid::grid_handler::{
     ContainsPoint, FragmentBoundary, GridHandler, Link, PossiblePath, TermMode,
@@ -1222,8 +1222,7 @@ impl TerminalModel {
     }
 
     pub fn is_read_only(&self) -> bool {
-        self.handled_exit
-            || self.is_conversation_transcript_viewer()
+        self.handled_exit || self.is_conversation_transcript_viewer()
     }
 
     pub fn is_conversation_transcript_viewer(&self) -> bool {

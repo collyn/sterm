@@ -323,8 +323,7 @@ mod tests {
     use repo_metadata::{RepositoryUpdate, TargetFile};
 
     use super::{
-        filter_repository_update_by_prefix, warp_home_skills_dir,
-        warp_managed_skill_dirs,
+        filter_repository_update_by_prefix, warp_home_skills_dir, warp_managed_skill_dirs,
     };
 
     #[test]

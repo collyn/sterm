@@ -31,12 +31,12 @@ use crate::workspaces::user_workspaces::UserWorkspaces;
 use crate::terminal::block_list_viewport::ScrollPosition;
 use crate::terminal::local_tty::shell::ShellStarter;
 use crate::terminal::model::ansi::{Handler, PrecmdValue};
-use std::collections::HashMap;
 use crate::terminal::model::blocks::{insert_block, BlockListPoint};
 use crate::terminal::model::grid::Dimensions as _;
 use crate::terminal::model::index::Side;
 use crate::terminal::model::session::{BootstrapSessionType, SessionInfo};
 use crate::terminal::model::terminal_model::BlockIndex;
+use std::collections::HashMap;
 
 use chrono::Local;
 use warpui::text::SelectionType;
@@ -187,7 +187,6 @@ pub async fn add_window_with_bootstrapped_terminal_and_window_id(
     history_file_commands: Option<Vec<String>>,
     session_info: Option<SessionInfo>,
 ) -> (WindowId, ViewHandle<TerminalView>) {
-
     let shell_starter_source = ShellStarter::init(Default::default())
         .expect("Could not create a shell starter source or wsl name")
         .to_shell_starter_source()

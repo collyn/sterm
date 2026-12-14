@@ -1457,17 +1457,12 @@ impl PaneGroup {
 
         let mut pane_contents = HashMap::new();
 
-
         let view_bounds = Self::estimated_view_bounds(ctx);
 
         let mut pane_history = Vec::new();
 
-        let (pane_data, initial_focus) = initial_layout_callback(
-            &mut pane_contents,
-            &mut pane_history,
-            view_bounds,
-            ctx,
-        );
+        let (pane_data, initial_focus) =
+            initial_layout_callback(&mut pane_contents, &mut pane_history, view_bounds, ctx);
 
         let focused_pane = initial_focus
             .focused_pane

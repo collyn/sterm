@@ -21,6 +21,7 @@ use warpui::{
     UpdateModel, View, ViewContext, ViewHandle,
 };
 
+use crate::editor::EditorView;
 use crate::themes::theme::{RespectSystemTheme, ThemeKind, WarpTheme};
 use crate::util::traffic_lights::traffic_light_data;
 use crate::workspace::PANEL_HEADER_HEIGHT;
@@ -37,7 +38,6 @@ use crate::{
     window_settings::WindowSettings,
 };
 use crate::{appearance::AppearanceManager, send_telemetry_from_ctx};
-use crate::editor::EditorView;
 use crate::{
     server::telemetry::TelemetryEvent, ui_components::window_focus_dimming::WindowFocusDimming,
 };
@@ -451,7 +451,6 @@ impl ThemeChooser {
 
         *self.selected_theme = Some(kind.clone());
 
-
         AppearanceManager::handle(ctx).update(ctx, |appearance_manager, ctx| {
             appearance_manager.set_transient_theme(kind, ctx);
         });
@@ -463,7 +462,6 @@ impl ThemeChooser {
         self.list_state.scroll_to(index);
 
         *self.selected_theme = Some(self.themes[index].kind.clone());
-
 
         AppearanceManager::handle(ctx).update(ctx, |appearance_manager, ctx| {
             appearance_manager.set_transient_theme(self.themes[index].kind.clone(), ctx);

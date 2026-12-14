@@ -50,11 +50,11 @@ use crate::{
     editor::{
         default_cursor_colors, position_id_for_cached_point, position_id_for_cursor,
         position_id_for_first_cursor, AutosuggestionLocation, AutosuggestionType,
-        BaselinePositionComputationMethod, CommandXRayAnchor, DisplayPoint,
-        EditOrigin, EditorAction, EditorDecoratorElements, EditorOptions, EditorSnapshot,
-        EditorView, Event as EditorEvent, InteractionState, PathTransformerFn,
-        PlainTextEditorViewAction, Point as BufferPoint, PropagateAndNoOpEscapeKey,
-        PropagateAndNoOpNavigationKeys, PropagateHorizontalNavigationKeys,
+        BaselinePositionComputationMethod, CommandXRayAnchor, DisplayPoint, EditOrigin,
+        EditorAction, EditorDecoratorElements, EditorOptions, EditorSnapshot, EditorView,
+        Event as EditorEvent, InteractionState, PathTransformerFn, PlainTextEditorViewAction,
+        Point as BufferPoint, PropagateAndNoOpEscapeKey, PropagateAndNoOpNavigationKeys,
+        PropagateHorizontalNavigationKeys,
     },
     features::FeatureFlag,
     input_suggestions::{
@@ -63,7 +63,8 @@ use crate::{
     },
     pane_group::PaneGroupAction,
     prefix::longest_common_prefix,
-    report_if_error,    search::QueryFilter,
+    report_if_error,
+    search::QueryFilter,
     send_telemetry_from_ctx,
     server::telemetry::{CommandXRayTrigger, TelemetryEvent},
     session_management::SessionNavigationPromptElements,
@@ -452,7 +453,6 @@ impl InputSuggestionsMode {
 /// Where a command execution request originates from.
 #[derive(Clone)]
 pub enum CommandExecutionSource {
-
     /// A normal command execution request.
     User,
 }
@@ -1911,7 +1911,6 @@ impl Input {
             .active_block()
             .has_received_precmd()
         {
-
             if !command.is_empty() {
                 IgnoredSuggestionsModel::handle(ctx).update(ctx, |model, ctx| {
                     model.remove_ignored_suggestion(

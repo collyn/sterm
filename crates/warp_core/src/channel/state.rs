@@ -6,10 +6,7 @@ use url::{Origin, Url};
 #[cfg(not(feature = "test-util"))]
 use crate::channel::config::DISABLED_HTTP_SENTINEL;
 use crate::AppId;
-use crate::{
-    channel::config::ChannelConfig,
-    features::FeatureFlag,
-};
+use crate::{channel::config::ChannelConfig, features::FeatureFlag};
 
 use super::Channel;
 

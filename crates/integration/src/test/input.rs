@@ -7,8 +7,8 @@ use warp::{
     integration_testing::{
         clipboard::write_to_clipboard,
         input::{
-            assert_autosuggestion_state, input_contains_string,
-            tab_completions_menu_is_open, AutosuggestionState,
+            assert_autosuggestion_state, input_contains_string, tab_completions_menu_is_open,
+            AutosuggestionState,
         },
         step::new_step_with_default_assertions,
         terminal::{

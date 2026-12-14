@@ -63,7 +63,6 @@ pub struct PromptDisplay {
 
     /// Whether the pane this prompt belongs to is currently focused.
     pane_is_focused: bool,
-
 }
 
 const PROMPT_CHIP_DISPLAY_ID: &str = "PromptChipDisplay";

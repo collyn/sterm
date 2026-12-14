@@ -247,9 +247,7 @@ use crate::debounce::debounce;
 use crate::editor::{AutosuggestionType, EditorAction};
 use crate::features::FeatureFlag;
 use crate::pane_group::SplitPaneState;
-use crate::pane_group::{
-    CodeReviewPanelArg, PaneConfiguration, PaneEvent, PaneGroupAction,
-};
+use crate::pane_group::{CodeReviewPanelArg, PaneConfiguration, PaneEvent, PaneGroupAction};
 use crate::server::telemetry::{
     CommandCorrectionAcceptedType, CommandCorrectionEvent, NotificationsTurnedOnSource,
     TelemetryEvent,
@@ -271,8 +269,8 @@ use crate::terminal::event::TerminalMode;
 use crate::terminal::event::UserBlockCompleted;
 use crate::terminal::find::{BlockGridMatch, BlockListMatch, TerminalFindModel};
 use crate::terminal::input::{InputState, MenuPositioning, MenuPositioningProvider};
-use crate::terminal::model::block::BlockMetadata;
 use crate::terminal::model::block::Block;
+use crate::terminal::model::block::BlockMetadata;
 use crate::terminal::model::blocks::BlockList;
 use crate::terminal::model::blocks::Gap;
 use crate::terminal::model::escape_sequences::{self, EscCodes, ToEscapeSequence, C1};
@@ -9815,7 +9813,6 @@ impl TerminalView {
             ctx
         );
 
-
         self.focus_terminal(ctx);
 
         self.scroll_to_if_not_visible(last_block_index, ctx);
@@ -9864,7 +9861,6 @@ impl TerminalView {
                 }),
                 ctx
             );
-
         } else {
             self.select_most_recent_blocks(1, ctx);
         }
@@ -14149,20 +14145,20 @@ impl View for TerminalView {
         }
 
         {
-        // Only show one of these banners at a time, to avoid them visually
-        // stacking on top of each other.
-        if self.is_slow_bootstrap_banner_open
-            && ContextFlag::ShowSlowShellStartupBanner.is_enabled()
-        {
-            stack.add_child(ChildView::new(&self.slow_bootstrap_banner).finish());
-        } else if self.control_master_error_banner_state.is_open {
-            stack.add_child(ChildView::new(&self.control_master_error_banner).finish());
-        } else if self.is_incompatible_configuration_banner_open {
-            stack.add_child(ChildView::new(&self.incompatible_configuration_banner).finish());
-        } else if self.is_emacs_bindings_banner_open {
-            stack.add_child(ChildView::new(&self.emacs_bindings_banner).finish());
+            // Only show one of these banners at a time, to avoid them visually
+            // stacking on top of each other.
+            if self.is_slow_bootstrap_banner_open
+                && ContextFlag::ShowSlowShellStartupBanner.is_enabled()
+            {
+                stack.add_child(ChildView::new(&self.slow_bootstrap_banner).finish());
+            } else if self.control_master_error_banner_state.is_open {
+                stack.add_child(ChildView::new(&self.control_master_error_banner).finish());
+            } else if self.is_incompatible_configuration_banner_open {
+                stack.add_child(ChildView::new(&self.incompatible_configuration_banner).finish());
+            } else if self.is_emacs_bindings_banner_open {
+                stack.add_child(ChildView::new(&self.emacs_bindings_banner).finish());
+            }
         }
-    }
 
         let block_list_settings = BlockListSettings::handle(app);
         let is_jump_to_bottom_enabled = *block_list_settings
@@ -14395,9 +14391,7 @@ impl View for TerminalView {
             })
     }
 
-    fn self_or_child_interacted_with(&self, _ctx: &mut ViewContext<Self>) {
-
-    }
+    fn self_or_child_interacted_with(&self, _ctx: &mut ViewContext<Self>) {}
 
     fn accessibility_data(&self, ctx: &mut ViewContext<Self>) -> Option<AccessibilityData> {
         const PER_BLOCK_LINE_LIMIT: usize = 5000;

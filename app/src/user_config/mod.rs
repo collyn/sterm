@@ -4,8 +4,8 @@ pub mod util;
 #[cfg_attr(target_family = "wasm", path = "wasm.rs")]
 mod imp;
 
-use crate::themes::theme::WarpThemeConfig;
 use crate::themes::theme::ThemeKind;
+use crate::themes::theme::WarpThemeConfig;
 use std::path::PathBuf;
 use warp_core::ui::theme::WarpTheme;
 use warpui::{Entity, ModelContext, SingletonEntity};
