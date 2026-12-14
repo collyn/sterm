@@ -40,7 +40,6 @@ mod font_fallback;
 mod global_resource_handles;
 mod gpu_state;
 pub mod i18n;
-mod input_classifier;
 mod interval_timer;
 mod local_managed_secrets;
 mod menu;
@@ -1475,7 +1474,6 @@ fn initialize_app(
 
     ctx.add_singleton_model(move |_| persistence_writer);
 
-    ctx.add_singleton_model(input_classifier::InputClassifierModel::new);
 
     ctx.add_singleton_model(move |_| IgnoredSuggestionsModel::new(persisted_ignored_suggestions));
 

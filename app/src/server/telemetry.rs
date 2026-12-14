@@ -1575,11 +1575,6 @@ pub enum TelemetryEvent {
         action: AgentModeSetupProjectScopedRulesActionType,
     },
 
-    InputBufferSubmitted {
-        input_type: input_classifier::InputType,
-        is_locked: bool,
-        was_lock_set_with_empty_buffer: bool,
-    },
     /// User submitted a prompt from the create project view - metadata (non-UGC)
     CreateProjectPromptSubmitted {
         /// Whether this was a custom prompt or a predefined suggestion
@@ -2694,15 +2689,6 @@ impl TelemetryEvent {
             | TelemetryEvent::AutoupdateFileInUse
             | TelemetryEvent::AutoupdateMutexTimeout
             | TelemetryEvent::AutoupdateForcekillFailed => None,
-            TelemetryEvent::InputBufferSubmitted {
-                input_type,
-                is_locked,
-                was_lock_set_with_empty_buffer,
-            } => Some(json!({
-                "input_type": input_type,
-                "is_locked": is_locked,
-                "was_lock_set_with_empty_buffer": was_lock_set_with_empty_buffer,
-            })),
             TelemetryEvent::CreateProjectPromptSubmitted {
                 is_custom_prompt,
                 suggested_prompt,
@@ -3116,7 +3102,6 @@ impl TelemetryEvent {
             | TelemetryEvent::InlineConversationMenuOpened { .. }
             | TelemetryEvent::InlineConversationMenuItemSelected { .. }
             | TelemetryEvent::AgentShortcutsViewToggled { .. }
-            | TelemetryEvent::InputBufferSubmitted { .. }
             | TelemetryEvent::RecentMenuItemSelected { .. }
             | TelemetryEvent::OpenRepoFolderSubmitted { .. }
             | TelemetryEvent::DetectedIsolationPlatform { .. }
