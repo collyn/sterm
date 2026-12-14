@@ -14,7 +14,7 @@ Lý do chung: app đã được cắt gọn (không còn AI), người dùng ch�
 2. Mở file từ cây file, từ link trong terminal hoặc từ code review thì ra tab file trong thanh tab đó.
 3. Hành vi tab kiểu VS Code: tab xem trước, không mở trùng, chấm "chưa lưu", mở cạnh tab đang dùng.
 4. Activity bar: cột icon dọc ở mép trái, luôn hiện (Explorer, Search, Code review).
-5. Giống hệt VS Code về hình thức, đo bằng ảnh chụp cạnh nhau ở cùng kích thước cửa sổ: kích thước (activity bar 48 px, thanh tab 35 px, status bar 22 px, sidebar mặc định 300 px), khoảng cách, viền 1 px, cỡ chữ UI 13 px, icon kiểu codicon, hiệu ứng rê chuột và chọn.
+5. Giống hệt VS Code về hình thức, đo bằng ảnh chụp cạnh nhau ở cùng kích thước cửa sổ: kích thước (activity bar 48 px, thanh tab 35 px, status bar 22 px, sidebar mặc định 300 px), khoảng cách, viền 1 px, cỡ chữ UI 13 px và font như mục Thiết kế 4, icon kiểu codicon, hiệu ứng rê chuột và chọn.
 6. Status bar ở đáy cửa sổ (nền accent xanh trong Dark Modern): bên trái nhánh git và số thay đổi; bên phải dòng:cột, mã hoá, kiểu xuống dòng, ngôn ngữ của file đang xem. Với tab terminal chỉ hiện nhánh git và thư mục.
 7. Breadcrumbs phía trên nội dung tab file (đường dẫn file, bấm từng đoạn để mở cây thư mục tương ứng).
 8. Màu sắc giống VS Code: bộ màu "Dark Modern" (mặc định của VS Code) và "Light Modern", chọn được trong Settings. Màu cho từng bề mặt (activity bar, sidebar, thanh tab, editor, terminal) và màu cú pháp code.
@@ -92,7 +92,11 @@ Người dùng chọn A + B. Mình bổ sung phần màu (mục Thiết kế 4),
 - Thêm hai theme gốc: **Dark Modern** và **Light Modern**, lấy giá trị từ theme VS Code mặc định. Dark Modern là theme mặc định của STerm. Bảng màu ANSI terminal theo VS Code.
 - Màu cú pháp code: bảng màu token của Dark Modern/Light Modern cho code viewer và editor (tên token theo hệ highlight sẵn có của `syntax_tree`/`editor`).
 - Giữ các theme cũ chọn được. Bộ chọn theme tự thấy theme mới.
-- Font: giữ cài đặt người dùng. Không ép font Consolas/Menlo (đổi font là cài đặt riêng).
+- Font giống VS Code (người dùng yêu cầu, thay cho bản đầu định giữ nguyên):
+  - Font UI (tab, sidebar, status bar, menu): font hệ thống như VS Code, cỡ 13 px. macOS `-apple-system`/SF, Windows `Segoe UI`, Linux `system-ui`, rồi `Ubuntu`, `Droid Sans`, `sans-serif`.
+  - Font editor và terminal: cùng chuỗi font mặc định của VS Code: macOS `Menlo`, Windows `Consolas`, Linux `Droid Sans Mono`, rồi `monospace`; cỡ 14 px, chiều cao dòng theo VS Code (`lineHeight` tự tính, khoảng 1.35 lần cỡ chữ), terminal cũng 14 px.
+  - Chỉ tham chiếu font cài sẵn trên máy theo tên, không đóng gói font có bản quyền (Consolas, Segoe UI, SF, Menlo). Máy không có thì rơi về mục kế trong chuỗi.
+  - Là mặc định mới. Người dùng đã tự chọn font trong Settings thì giữ lựa chọn đó (không ghi đè).
 - Độ chính xác màu: lấy hex từ theme VS Code chính thức. Builder đối chiếu bằng ảnh chụp so với VS Code ở cùng kích thước cửa sổ.
 
 ## Ràng buộc
