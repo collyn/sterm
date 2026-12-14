@@ -1,6 +1,6 @@
 # Giao diện kiểu VS Code cho STerm: thiết kế
 
-Ngày: 2026-12-14. Nhánh: `chore/lighten-sterm`. Trạng thái: người dùng yêu cầu "giống hệt UI VS Code" và cho làm (2026-12-14). Phạm vi đã mở rộng so với bản đầu: thêm status bar, breadcrumbs, kích thước và icon theo VS Code.
+Ngày: 2026-12-14. Nhánh: `chore/lighten-sterm`. Trạng thái: người dùng yêu cầu "giống hệt UI VS Code" và cho làm (2026-12-14). Phạm vi đã mở rộng so với bản đầu: thêm status bar, breadcrumbs, kích thước theo VS Code. Icon file giữ nguyên như hiện tại.
 
 ## Mục đích
 
@@ -14,7 +14,7 @@ Lý do chung: app đã được cắt gọn (không còn AI), người dùng ch�
 2. Mở file từ cây file, từ link trong terminal hoặc từ code review thì ra tab file trong thanh tab đó.
 3. Hành vi tab kiểu VS Code: tab xem trước, không mở trùng, chấm "chưa lưu", mở cạnh tab đang dùng.
 4. Activity bar: cột icon dọc ở mép trái, luôn hiện (Explorer, Search, Code review).
-5. Giống hệt VS Code về hình thức, đo bằng ảnh chụp cạnh nhau ở cùng kích thước cửa sổ: kích thước (activity bar 48 px, thanh tab 35 px, status bar 22 px, sidebar mặc định 300 px), khoảng cách, viền 1 px, cỡ chữ UI 13 px và font như mục Thiết kế 4, icon kiểu codicon, hiệu ứng rê chuột và chọn.
+5. Giống hệt VS Code về hình thức, đo bằng ảnh chụp cạnh nhau ở cùng kích thước cửa sổ: kích thước (activity bar 48 px, thanh tab 35 px, status bar 22 px, sidebar mặc định 300 px), khoảng cách, viền 1 px, cỡ chữ UI 13 px và font như mục Thiết kế 4, hiệu ứng rê chuột và chọn.
 6. Status bar ở đáy cửa sổ (nền accent xanh trong Dark Modern): bên trái nhánh git và số thay đổi; bên phải dòng:cột, mã hoá, kiểu xuống dòng, ngôn ngữ của file đang xem. Với tab terminal chỉ hiện nhánh git và thư mục.
 7. Breadcrumbs phía trên nội dung tab file (đường dẫn file, bấm từng đoạn để mở cây thư mục tương ứng).
 8. Màu sắc giống VS Code: bộ màu "Dark Modern" (mặc định của VS Code) và "Light Modern", chọn được trong Settings. Màu cho từng bề mặt (activity bar, sidebar, thanh tab, editor, terminal) và màu cú pháp code.
@@ -54,7 +54,7 @@ Người dùng chọn A + B. Mình bổ sung phần màu (mục Thiết kế 4),
 - Mở file đã mở ở bất kỳ tab nào: chuyển sang tab đó (và nhảy tới dòng nếu có), không tạo tab mới. Cần tra theo đường dẫn trên mọi `PaneGroup` của cửa sổ.
 - Tab xem trước: một lần bấm trong cây file mở tab xem trước (chữ nghiêng), chỉ có một tab xem trước tại một thời điểm và lần bấm tiếp theo thay thế nó. Bấm đúp, sửa nội dung hoặc lưu thì giữ lại thành tab thường. Dùng lại `new_preview` và `open_in_preview_or_promote`.
 - Vị trí tab mới: mặc định `AfterCurrentTab`.
-- Giao diện tab: icon theo loại (shell cho terminal, icon theo đuôi file), tiêu đề (terminal: lệnh đang chạy hoặc thư mục; file: tên file, thêm thư mục cha nếu trùng tên), chấm khi chưa lưu thay cho nút đóng, nút đóng hiện khi rê chuột. Nút `+` tạo terminal mới.
+- Giao diện tab: icon theo loại (icon terminal và icon file giữ nguyên bộ icon hiện có, không đổi sang codicon), tiêu đề (terminal: lệnh đang chạy hoặc thư mục; file: tên file, thêm thư mục cha nếu trùng tên), chấm khi chưa lưu thay cho nút đóng, nút đóng hiện khi rê chuột. Nút `+` tạo terminal mới.
 - Tab terminal: giữ chia pane trong tab. Quy tắc đặt tab (mình quyết): terminal mới mở cạnh tab đang dùng, cùng quy tắc với file.
 
 ### 2. Activity bar (B)
