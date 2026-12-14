@@ -585,6 +585,41 @@ impl TerminalColors {
     }
 }
 
+/// Optional per-surface colors. Anything left unset is derived from the theme's
+/// background and foreground, so themes that predate these tokens render unchanged.
+#[derive(Serialize, Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct SurfaceColors {
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub activity_bar: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub side_bar: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub tab_bar: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub tab_active: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub tab_inactive: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub editor: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub status_bar: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub status_bar_foreground: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub border: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub focus_border: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub badge: Option<ColorU>,
+}
+
+impl SurfaceColors {
+    fn is_unset(&self) -> bool {
+        *self == SurfaceColors::default()
+    }
+}
+
 #[derive(Serialize, Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct WarpTheme {
     background: Fill,
@@ -602,6 +637,9 @@ pub struct WarpTheme {
     terminal_colors: TerminalColors,
     // If name is None, we construct the name by processing the theme .yaml file name
     name: Option<String>,
+
+    #[serde(default, skip_serializing_if = "SurfaceColors::is_unset")]
+    surfaces: SurfaceColors,
 }
 
 impl WarpTheme {
@@ -625,7 +663,17 @@ impl WarpTheme {
             terminal_colors,
             background_image,
             name,
+            surfaces: SurfaceColors::default(),
         }
+    }
+
+    pub fn with_surfaces(mut self, surfaces: SurfaceColors) -> Self {
+        self.surfaces = surfaces;
+        self
+    }
+
+    pub fn surfaces(&self) -> &SurfaceColors {
+        &self.surfaces
     }
 
     pub fn name(&self) -> Option<String> {

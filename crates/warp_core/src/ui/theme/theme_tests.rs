@@ -339,3 +339,71 @@ fn infer_from_foreground_color_test() {
         ColorScheme::DarkOnLight
     );
 }
+
+const SURFACE_TEST_YAML_BASE: &str = r##"---
+background: "#1e1e1e"
+accent: "#0078d4"
+foreground: "#cccccc"
+details: darker
+terminal_colors:
+  normal:
+    black: "#616161"
+    red: "#ff8272"
+    green: "#b4fa72"
+    yellow: "#fefdc2"
+    blue: "#a5d5fe"
+    magenta: "#ff8ffd"
+    cyan: "#d0d1fe"
+    white: "#f1f1f1"
+  bright:
+    black: "#8e8e8e"
+    red: "#ffc4bd"
+    green: "#d6fcb9"
+    yellow: "#fefdd5"
+    blue: "#c1e3fe"
+    magenta: "#ffb1fe"
+    cyan: "#e5e6fe"
+    white: "#feffff"
+"##;
+
+#[test]
+fn theme_without_surfaces_falls_back_to_derived_colors() {
+    let theme = serde_yaml::from_str::<WarpTheme>(SURFACE_TEST_YAML_BASE).expect("deserialize");
+    assert_eq!(theme.surfaces(), &SurfaceColors::default());
+    assert_eq!(theme.activity_bar(), theme.surface_2());
+    assert_eq!(theme.side_bar(), theme.surface_1());
+    assert_eq!(theme.tab_bar(), theme.surface_2());
+    assert_eq!(theme.tab_active(), theme.background());
+    assert_eq!(theme.tab_inactive(), theme.surface_2());
+    assert_eq!(theme.editor_background(), theme.background());
+    assert_eq!(theme.status_bar(), theme.accent());
+    assert_eq!(theme.focus_border(), theme.accent().into_solid());
+}
+
+#[test]
+fn theme_surface_tokens_override_derived_colors() {
+    let yaml = format!(
+        "{SURFACE_TEST_YAML_BASE}surfaces:\n  activity_bar: '#333333'\n  status_bar: '#007acc'\n  status_bar_foreground: '#ffffff'\n"
+    );
+    let theme = serde_yaml::from_str::<WarpTheme>(&yaml).expect("deserialize");
+    assert_eq!(
+        theme.activity_bar(),
+        Fill::Solid(ColorU::new(0x33, 0x33, 0x33, 0xff))
+    );
+    assert_eq!(
+        theme.status_bar(),
+        Fill::Solid(ColorU::new(0x00, 0x7a, 0xcc, 0xff))
+    );
+    assert_eq!(
+        theme.status_bar_foreground(),
+        ColorU::new(0xff, 0xff, 0xff, 0xff)
+    );
+    assert_eq!(theme.side_bar(), theme.surface_1());
+}
+
+#[test]
+fn surfaces_are_not_serialized_when_unset() {
+    let theme = serde_yaml::from_str::<WarpTheme>(SURFACE_TEST_YAML_BASE).expect("deserialize");
+    let out = serde_yaml::to_string(&theme).expect("serialize");
+    assert!(!out.contains("surfaces"));
+}
