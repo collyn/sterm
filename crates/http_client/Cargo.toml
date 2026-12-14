@@ -6,7 +6,7 @@ publish.workspace = true
 license.workspace = true
 
 [features]
-test-util = []
+test-util = ["dep:rustls"]
 
 [dependencies]
 anyhow.workspace = true
@@ -22,6 +22,7 @@ prevent_sleep.workspace = true
 prost.workspace = true
 reqwest.workspace = true
 reqwest-eventsource.workspace = true
+rustls = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 serde_urlencoded.workspace = true

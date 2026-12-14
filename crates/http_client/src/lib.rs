@@ -164,6 +164,9 @@ impl Client {
     }
 
     pub fn from_client_builder(client_builder: reqwest::ClientBuilder) -> reqwest::Result<Self> {
+        // reqwest 在没有默认 crypto provider 时 build() 会 panic;测试进程不经过 app 的 init。
+        #[cfg(feature = "test-util")]
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         client_builder.build().map(|client| Self {
             wrapped: client,
             before_request_sent: None,
