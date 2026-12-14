@@ -388,11 +388,6 @@ impl AISettings {
         self.is_any_ai_enabled(app)
     }
 
-    pub fn is_mcp_permission_editable(&self, app: &AppContext) -> bool {
-        // TODO: Allow workspace overrides on MCP permissions.
-        self.is_any_ai_enabled(app)
-    }
-
     /// Whether the plugin install chip was dismissed for the given agent/host.
     pub fn is_plugin_install_chip_dismissed(&self, key: &str) -> bool {
         self.plugin_install_chip_dismissed_map

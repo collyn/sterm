@@ -18,15 +18,6 @@ pub static AGENT: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
     argument: Some(Argument::optional().with_execute_on_selection()),
 });
 
-pub static ADD_MCP: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
-    name: "/add-mcp",
-    description: t_static!("slash-cmd-add-mcp-desc"),
-    icon_path: "bundled/svg/dataflow.svg",
-    availability: Availability::AI_ENABLED,
-    auto_enter_ai_mode: false,
-    argument: None,
-});
-
 pub static PR_COMMENTS: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
     name: "/pr-comments",
     description: t_static!("slash-cmd-pr-comments-desc"),
@@ -151,15 +142,6 @@ pub static OPEN_PROJECT_RULES: LazyLock<StaticCommand> = LazyLock::new(|| Static
     description: t_static!("slash-cmd-open-project-rules-desc"),
     icon_path: "bundled/svg/file-code-02.svg",
     availability: Availability::REPOSITORY.union(Availability::AI_ENABLED),
-    auto_enter_ai_mode: false,
-    argument: None,
-});
-
-pub static OPEN_MCP_SERVERS: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
-    name: "/open-mcp-servers",
-    description: t_static!("slash-cmd-open-mcp-servers-desc"),
-    icon_path: "bundled/svg/dataflow.svg",
-    availability: Availability::AI_ENABLED,
     auto_enter_ai_mode: false,
     argument: None,
 });
@@ -424,12 +406,10 @@ impl Registry {
 
 fn all_commands() -> Vec<StaticCommand> {
     let mut commands = vec![
-        ADD_MCP.clone(),
         ADD_PROMPT.clone(),
         ADD_RULE.clone(),
         INIT.clone(),
         OPEN_PROJECT_RULES.clone(),
-        OPEN_MCP_SERVERS.clone(),
         OPEN_RULES.clone(),
         AGENT.clone(),
         NEW.clone(),
