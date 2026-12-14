@@ -77,10 +77,7 @@ use crate::{
     settings_view::{flags, SettingsSection},
     util::bindings::{self, CustomAction},
     view_components::{DismissibleToast, ToastFlavor},
-    workspace::{
-        sync_inputs::SyncedInputState, CommandSearchOptions, InitContent, ToastStack,
-        WorkspaceAction,
-    },
+    workspace::{sync_inputs::SyncedInputState, CommandSearchOptions, ToastStack, WorkspaceAction},
 };
 
 use crate::terminal::shared_session::protocol::ParticipantId;
@@ -100,7 +97,6 @@ use std::{
     time::Duration,
 };
 use string_offset::CharOffset;
-use vim::vim::VimMode;
 
 use warp_completer::{
     completer::{
@@ -156,7 +152,7 @@ use super::{
         get_secret_obfuscation_mode, SafeModeSettings, SafeModeSettingsChangedEvent,
     },
     session_settings::{SessionSettings, SessionSettingsChangedEvent},
-    settings::{SpacingMode, TerminalSettings, TerminalSettingsChangedEvent},
+    settings::{TerminalSettings, TerminalSettingsChangedEvent},
     shared_session::{
         presence_manager::PresenceManager, viewer::history_model::SharedSessionHistoryModel,
         SharedSessionStatus,
@@ -312,8 +308,6 @@ const AI_INPUT_PREFIX: &str = "* ";
 
 /// If the editor buffer matches this prefix, terminal input is enabled and locked.
 const TERMINAL_INPUT_PREFIX: &str = "!";
-
-const VIM_STATUS_BAR_BOTTOM_PADDING: f32 = 20.;
 
 cfg_if::cfg_if! {
     if #[cfg(target_os = "macos")] {
@@ -1146,7 +1140,7 @@ pub fn init(app: &mut AppContext) {
         // Therefore, this binding is guarded with !id!("VimNormalMode"). Note that although there
         // is usually a conflict between these, that isn't always the case if the user has
         // re-mapped CommandSearch to something else. However, we don't account for that here.
-        .with_context_predicate(id!("Input") & !id!("VimNormalMode"))
+        .with_context_predicate(id!("Input"))
         .with_custom_action(CustomAction::CommandSearch),
         EditableBinding::new(
             "input:search_command_history",
@@ -1291,7 +1285,6 @@ impl Input {
                         PropagateHorizontalNavigationKeys::AtBoundary,
                     propagate_and_no_op_escape_key: PropagateAndNoOpEscapeKey::PropagateFirst,
                     soft_wrap: true,
-                    supports_vim_mode: true,
                     use_settings_line_height_ratio: true,
                     render_decorator_elements: Some(Box::new(
                         move |app| -> EditorDecoratorElements {
@@ -2225,7 +2218,7 @@ impl Input {
 
     fn handle_app_editor_settings_event(
         &mut self,
-        settings: ModelHandle<AppEditorSettings>,
+        _settings: ModelHandle<AppEditorSettings>,
         evt: &AppEditorSettingsChangedEvent,
         ctx: &mut ViewContext<Self>,
     ) {
@@ -2244,20 +2237,8 @@ impl Input {
             self.enable_autosuggestions_setting = next_enable_autosuggestions_setting;
         }
 
-        // The cursor and status bar may change appearance when vim mode is enabled or disabled.
-        if let AppEditorSettingsChangedEvent::VimModeEnabled { .. } = evt {
-            ctx.notify();
-        }
-
         if let AppEditorSettingsChangedEvent::CursorDisplayState { .. } = evt {
             ctx.notify();
-        }
-
-        // The vim status bar should be shown and hidden immediately upon toggling.
-        if settings.as_ref(ctx).vim_mode_enabled() {
-            if let AppEditorSettingsChangedEvent::VimStatusBar { .. } = evt {
-                ctx.notify();
-            }
         }
     }
 
@@ -2724,18 +2705,7 @@ impl Input {
     }
 
     fn editor_escape(&mut self, ctx: &mut ViewContext<Self>) {
-        let vim_mode = self.editor.as_ref(ctx).vim_mode(ctx);
-        if vim_mode == Some(VimMode::Insert)
-            && (self.suggestions_mode_model.as_ref(ctx).is_history_up()
-                || self
-                    .suggestions_mode_model
-                    .as_ref(ctx)
-                    .is_inline_history_menu())
-        {
-            self.editor.update(ctx, |editor, editor_ctx| {
-                editor.handle_action(&EditorAction::VimEscape, editor_ctx);
-            });
-        } else if self
+        if self
             .suggestions_mode_model
             .as_ref(ctx)
             .is_inline_menu_open()
@@ -2755,10 +2725,6 @@ impl Input {
                 .update(ctx, |input_suggestions, ctx| {
                     input_suggestions.exit(true, ctx);
                 });
-        } else if !matches!(vim_mode, None | Some(VimMode::Normal)) {
-            self.editor.update(ctx, |editor, editor_ctx| {
-                editor.handle_action(&EditorAction::VimEscape, editor_ctx);
-            });
         } else {
             ctx.emit(Event::Escape);
         }
@@ -3485,18 +3451,6 @@ impl Input {
                 }
             },
             EditorEvent::InsertLastWordPrevCommand => self.insert_last_word_previous_command(ctx),
-            // For this particular view, the terminal Input, we ignore search direction because in
-            // this context, search means search through History which isn't actually sensitive to
-            // left/right direction.
-            EditorEvent::Search { term, .. } => {
-                ctx.emit(Event::ShowCommandSearch(CommandSearchOptions {
-                    filter: Some(QueryFilter::History),
-                    init_content: InitContent::Custom(term.clone().unwrap_or("".to_owned())),
-                }));
-            }
-            // The terminal Input does not support ex-commands.
-            EditorEvent::ExCommand => {}
-            EditorEvent::VimStatusUpdate => ctx.notify(),
             EditorEvent::EmacsBindingUsed => {
                 ctx.emit(Event::EmacsBindingUsed);
             }
@@ -3840,7 +3794,7 @@ impl Input {
         ctx: &mut ViewContext<Self>,
     ) -> bool {
         let editor = self.editor.as_ref(ctx);
-        editor.single_cursor_at_buffer_end(false /* respect_line_cap */, ctx)
+        editor.single_cursor_at_buffer_end(ctx)
     }
 
     fn should_show_completions_while_typing(&self, ctx: &mut ViewContext<Self>) -> bool {
@@ -5234,12 +5188,7 @@ impl Input {
         })
     }
 
-    fn render_input_box(
-        &self,
-        show_vim_status: bool,
-        appearance: &Appearance,
-        app: &AppContext,
-    ) -> Box<dyn Element> {
+    fn render_input_box(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
         // Set editor height to be half of the terminal view height
         let editor_height = self.size_info(app).pane_height_px() / 2.0.into_pixels();
 
@@ -5260,15 +5209,6 @@ impl Input {
         // When `FeatureFlag::AgentView` is enabled, always render with UDI-style spacing values,
         // regardless of terminal/agent mode or prompt setting.
         let is_udi_style_spacing = self.should_show_universal_developer_input(app);
-
-        let is_compact_mode =
-            matches!(terminal_settings.spacing_mode.value(), SpacingMode::Compact)
-                && !is_udi_style_spacing;
-
-        // In compact mode, allocate some extra padding for the Vim status bar.
-        if is_compact_mode && show_vim_status {
-            bottom_padding = VIM_STATUS_BAR_BOTTOM_PADDING;
-        }
 
         if is_udi_style_spacing {
             bottom_padding = terminal_spacing.editor_bottom_padding - 4.;
@@ -5450,14 +5390,6 @@ impl View for Input {
 
         if self.prompt_render_helper.has_open_chip_menu(app) {
             ctx.set.insert("PromptChipMenuOpen");
-        }
-
-        if AppEditorSettings::as_ref(app).vim_mode_enabled() {
-            ctx.set.insert("VimModeEnabled");
-        }
-
-        if let Some(VimMode::Normal) = self.editor.as_ref(app).vim_mode(app) {
-            ctx.set.insert("VimNormalMode");
         }
 
         let model_lock = self.model.lock();

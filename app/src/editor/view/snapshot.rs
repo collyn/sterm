@@ -629,18 +629,6 @@ impl ViewSnapshot {
         point.to_display_point(map, app).ok()
     }
 
-    pub fn vim_visual_tails<'a>(
-        &self,
-        app: &'a AppContext,
-    ) -> impl Iterator<Item = DisplayPoint> + 'a {
-        let editor_model = self.editor_model.as_ref(app);
-        let map = editor_model.display_map(app);
-        editor_model
-            .vim_visual_tails()
-            .iter()
-            .filter_map(|anchor| anchor.to_display_point(map, app).ok())
-    }
-
     /// Returns the font size for a cursor avatar. Value is based on the snapshot's
     /// font size and an avatar-specific ratio.
     pub fn cursor_avatar_font_size(&self) -> f32 {

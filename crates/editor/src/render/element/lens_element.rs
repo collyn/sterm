@@ -141,8 +141,6 @@ impl<V: EditorView> Element for RichTextElementLens<V> {
             viewport_size,
             model,
             ctx,
-            None,
-            &[],
         );
         for block in self.blocks.as_mut().unwrap().iter_mut() {
             block.paint(model, &mut ctx, app);

@@ -169,33 +169,6 @@ define_settings_group!(AppEditorSettings, settings: [
         toml_path: "appearance.cursor.cursor_display_type",
         description: "The visual style of the cursor.",
     },
-    vim_mode: VimModeEnabled {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        private: false,
-        toml_path: "text_editing.vim_mode_enabled",
-        description: "Whether Vim keybindings are enabled.",
-    },
-    vim_unnamed_system_clipboard: VimUnnamedSystemClipboard {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        private: false,
-        toml_path: "text_editing.vim_unnamed_system_clipboard",
-        description: "Whether the Vim unnamed register uses the system clipboard.",
-    },
-    vim_status_bar: VimStatusBar {
-        type: bool,
-        default: true,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        private: false,
-        toml_path: "text_editing.vim_status_bar",
-        description: "Whether the Vim status bar is displayed.",
-    },
     autocomplete_symbols: AutocompleteSymbols {
         type: bool,
         default: true,
@@ -241,10 +214,6 @@ impl AppEditorSettings {
             .set_value(self.cursor_blink.other_value(), ctx)
             .expect("failed to serialize CursorBlinkEnabled");
         ctx.notify();
-    }
-
-    pub fn vim_mode_enabled(&self) -> bool {
-        *self.vim_mode.value()
     }
 
     pub fn cursor_blink_enabled(&self) -> bool {

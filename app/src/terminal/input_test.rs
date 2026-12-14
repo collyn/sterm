@@ -18,7 +18,7 @@ use crate::input_suggestions::Item;
 use crate::network::NetworkStatus;
 
 use crate::settings::import::model::ImportedConfigModel;
-use crate::settings::{AliasExpansionSettings, AppEditorSettings, PrivacySettings};
+use crate::settings::{AliasExpansionSettings, PrivacySettings};
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
 #[cfg(windows)]
 use crate::system::SystemInfo;
@@ -64,8 +64,6 @@ use unindent::Unindent;
 use warpui::keymap::Keystroke;
 use warpui::platform::WindowStyle;
 use warpui::{App, UpdateView, WindowId};
-
-use warp_util::user_input::UserInput;
 
 use crate::context_chips::prompt::Prompt;
 use crate::terminal::general_settings::UserDefaultShellUnsupportedBannerState;
@@ -178,15 +176,6 @@ fn bootstrap_terminal(
                 ctx,
             );
         });
-    });
-}
-
-fn enable_vim_mode(app: &mut App) {
-    AppEditorSettings::handle(app).update(app, |editor_settings, ctx| {
-        editor_settings
-            .vim_mode
-            .set_value(true, ctx)
-            .expect("set value must succeed");
     });
 }
 
@@ -842,103 +831,6 @@ fn test_history_up_multiline() {
         input.update(&mut app, |input, ctx| {
             input.editor_escape(ctx);
         });
-        input.read(&app, |input, ctx| {
-            assert_eq!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                &InputSuggestionsMode::Closed
-            );
-            assert!(input.buffer_text(ctx).is_empty());
-        });
-    });
-}
-
-#[test]
-fn test_history_up_multiline_vim() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let history_file_commands = vec![
-            "cd ~\necho hello".to_string(),
-            "git add .\n git rm .".to_string(),
-        ];
-
-        // Create a terminal window with Vim mode enbled.
-        let terminal =
-            add_window_with_bootstrapped_terminal(&mut app, Some(history_file_commands), None)
-                .await;
-        let input = &terminal.read(&app, |terminal, _| terminal.input().clone());
-        let suggestions = input.read(&app, |input, _ctx| input.input_suggestions.clone());
-        let editor = input.read(&app, |input, _ctx| input.editor.clone());
-        AppEditorSettings::handle(&app).update(&mut app, |settings, settings_ctx| {
-            let _ = settings.vim_mode.set_value(true, settings_ctx);
-        });
-
-        // Switch into Vim Normal mode.
-        editor.update(&mut app, |editor, ctx| {
-            editor.vim_keystroke(&Keystroke::parse("escape").unwrap(), ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-
-        let vim_up_action = EditorAction::VimUserInsert(UserInput::new("k"));
-        let vim_down_action = EditorAction::VimUserInsert(UserInput::new("j"));
-
-        // Trigger the history menu.
-        input.update(&mut app, |input, ctx| {
-            input.handle_action(&InputAction::Up, ctx);
-        });
-
-        // The first suggestion should be inserted into the input buffer.
-        suggestions.read(&app, |suggestions, _ctx| {
-            assert_eq!(suggestions.items().len(), 2);
-            assert_eq!(suggestions.item_text(1).as_str(), "git add .\n git rm .");
-            assert_eq!(suggestions.item_text(0).as_str(), "cd ~\necho hello");
-        });
-        input.read(&app, |input, ctx| {
-            assert_eq!("git add .\n git rm .", input.buffer_text(ctx));
-        });
-
-        // Move up within the input buffer.
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&vim_up_action, ctx);
-        });
-
-        // The contents of the buffer should not change
-        // because the cursor moved up one line.
-        input.read(&app, |input, ctx| {
-            assert_eq!("git add .\n git rm .", input.buffer_text(ctx));
-        });
-
-        // Attempt to move up from the first line in the input buffer.
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&vim_up_action, ctx);
-        });
-
-        // Now that we've reached the first line,
-        // the upward motion takes us to the next suggestion.
-        input.read(&app, |input, ctx| {
-            assert_eq!("cd ~\necho hello", input.buffer_text(ctx));
-        });
-
-        // Move down from the bottom line of the second suggestion.
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&vim_down_action, ctx);
-        });
-
-        // Since the cursor was on the bottom line,
-        // We now go back on the last suggestion.
-        input.read(&app, |input, ctx| {
-            assert_eq!("git add .\n git rm .", input.buffer_text(ctx));
-        });
-
-        // Move down from the bottom line of the last suggestion.
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&vim_down_action, ctx);
-        });
-
-        // Now that we've reached the last line,
-        // This closes the history up menu and restores the original buffer.
         input.read(&app, |input, ctx| {
             assert_eq!(
                 input.suggestions_mode_model.as_ref(ctx).mode(),
@@ -3997,135 +3889,6 @@ fn test_tab_completions_menu_for_classic_completions_with_files() {
 }
 
 #[test]
-fn test_vim_escape_with_history_menu() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        enable_vim_mode(&mut app);
-        let history_file_commands = vec!["cd ~".to_string(), "ls".to_string()];
-        let terminal =
-            add_window_with_bootstrapped_terminal(&mut app, Some(history_file_commands), None)
-                .await;
-        let (input, editor) = terminal.read(&app, |view, ctx| {
-            let input = view.input().clone();
-            let editor = input.as_ref(ctx).editor().clone();
-            (input, editor)
-        });
-
-        // Arrow up displays history in the correct order for an empty buffer
-        input.update(&mut app, |input, ctx| {
-            input.editor_up(ctx);
-        });
-        input.read(&app, |input, ctx| {
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::HistoryUp { .. }
-            ));
-        });
-
-        // If input suggestions are history, Esc key should exit normal mode before dismissing the
-        // history menu.
-        editor.update(&mut app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Insert));
-            editor.escape(ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-        input.read(&app, |input, ctx| {
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::HistoryUp { .. }
-            ));
-        });
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.escape(ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-        input.read(&app, |input, ctx| {
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::Closed
-            ));
-        });
-    });
-}
-
-#[test]
-fn test_vim_escape_with_completions() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        enable_vim_mode(&mut app);
-        let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
-
-        let input = terminal.read(&app, |terminal, _| terminal.input().clone());
-        let editor = input.read(&app, |input, _| input.editor().clone());
-
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Insert));
-        });
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("c", ctx);
-            input.user_insert("d", ctx);
-            input.user_insert(" ", ctx);
-        });
-        input.read(&app, |input, ctx| {
-            assert_eq!(input.buffer_text(ctx), "cd ");
-        });
-        input.update(&mut app, |input, ctx| {
-            input.input_tab(ctx);
-            input.handle_completion_suggestions_results(
-                build_suggestion_results(
-                    vec![
-                        argument_suggestion("Documents"),
-                        argument_suggestion("Pictures"),
-                    ],
-                    (3, 3),
-                    MatchStrategy::CaseInsensitive,
-                ),
-                CompletionsTrigger::Keybinding,
-                editor_model_snapshot(input, ctx),
-                ctx,
-            );
-        });
-        input.read(&app, |input, ctx| {
-            assert_eq!(input.buffer_text(ctx), "cd ");
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::CompletionSuggestions { .. }
-            ));
-        });
-
-        // If input suggestions are completions, Esc key should dismiss that before exiting normal
-        // mode.
-        editor.update(&mut app, |editor, ctx| {
-            editor.escape(ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Insert));
-        });
-        input.read(&app, |input, ctx| {
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::Closed
-            ));
-        });
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.escape(ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-    });
-}
-
-#[test]
 fn test_should_show_completions_in_ai_input() {
     // Test cases where the function should return true
     // i.e. we should trigger completions-as-you-type in AI input.
@@ -4306,71 +4069,6 @@ fn test_page_up_and_down_do_not_scroll_terminal_when_suggestions_are_visible() {
             assert_eq!(input.buffer_text(ctx), initial_buffer);
             assert!(input.suggestions_mode_model.as_ref(ctx).is_visible());
         });
-    });
-}
-
-#[test]
-fn test_page_up_and_down_scroll_terminal_with_vim_mode_enabled() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
-        let (input, editor) = terminal.read(&app, |terminal, ctx| {
-            let input = terminal.input().clone();
-            let editor = input.as_ref(ctx).editor().clone();
-            (input, editor)
-        });
-
-        terminal.update(&mut app, |terminal, _| {
-            terminal
-                .model
-                .lock()
-                .simulate_block("ls", &"\n".repeat(1000));
-        });
-
-        AppEditorSettings::handle(&app).update(&mut app, |settings, settings_ctx| {
-            let _ = settings.vim_mode.set_value(true, settings_ctx);
-        });
-
-        input.update(&mut app, |input, ctx| {
-            input.user_insert("echo first line\necho second line", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.vim_keystroke(&Keystroke::parse("escape").unwrap(), ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&EditorAction::PageUp, ctx);
-        });
-
-        assert_eq!(
-            input.read(&app, |input, ctx| input.buffer_text(ctx)),
-            "echo first line\necho second line"
-        );
-        let scroll_position_after_page_up =
-            terminal.read(&app, |terminal, _| terminal.scroll_position());
-        assert!(matches!(
-            scroll_position_after_page_up,
-            ScrollPosition::FixedAtPosition { .. }
-        ));
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&EditorAction::PageDown, ctx);
-        });
-
-        assert_eq!(
-            input.read(&app, |input, ctx| input.buffer_text(ctx)),
-            "echo first line\necho second line"
-        );
-        let scroll_position_after_page_down =
-            terminal.read(&app, |terminal, _| terminal.scroll_position());
-        assert_ne!(
-            scroll_position_after_page_down,
-            scroll_position_after_page_up
-        );
     });
 }
 

@@ -37,8 +37,6 @@ pub enum LocalCodeEditorEvent {
     #[allow(dead_code)]
     DiffRejected,
     #[allow(dead_code)]
-    VimMinimizeRequested,
-    #[allow(dead_code)]
     UserEdited,
     #[allow(dead_code)]
     DiffStatusUpdated,

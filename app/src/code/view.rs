@@ -624,7 +624,6 @@ impl CodeView {
             LocalCodeEditorEvent::DiffAccepted | LocalCodeEditorEvent::DiffRejected => (),
             LocalCodeEditorEvent::DiffStatusUpdated => (),
             LocalCodeEditorEvent::UserEdited => (),
-            LocalCodeEditorEvent::VimMinimizeRequested => (),
             LocalCodeEditorEvent::ViewportUpdated => (),
             LocalCodeEditorEvent::LayoutInvalidated => (),
             LocalCodeEditorEvent::DiscardUnsavedChanges { path } => {

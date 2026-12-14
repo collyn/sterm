@@ -85,7 +85,6 @@ mod uri;
 mod user_config;
 pub mod util;
 mod view_components;
-mod vim_registers;
 mod warp_managed_paths_watcher;
 #[cfg(target_family = "wasm")]
 mod wasm_nux_dialog;
@@ -190,7 +189,6 @@ use crate::terminal::resizable_data::ResizableData;
 use crate::terminal::{AudibleBell, History};
 use crate::undo_close::UndoCloseStack;
 use crate::user_config::WarpConfig;
-use crate::vim_registers::VimRegisters;
 use crate::warp_managed_paths_watcher::{ensure_warp_watch_roots_exist, WarpManagedPathsWatcher};
 use crate::workspace::{ActiveSession, OneTimeModalModel, ToastStack};
 use crate::workspaces::user_profiles::UserProfiles;
@@ -1404,7 +1402,6 @@ fn initialize_app(
     ctx.add_singleton_model(|_| KeybindingChangedNotifier::new());
     ctx.add_singleton_model(|_| search::command_palette::SelectedItems::new());
     ctx.add_singleton_model(search::files::model::FileSearchModel::new);
-    ctx.add_singleton_model(|_| VimRegisters::new());
     ctx.add_singleton_model(UndoCloseStack::new);
     ctx.add_singleton_model(|_| ToastStack);
     ctx.add_singleton_model(|_| GlobalCodeReviewModel);
@@ -2205,8 +2202,6 @@ pub fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::GithubPrPromptChip,
         #[cfg(feature = "create_project_flow")]
         FeatureFlag::CreateProjectFlow,
-        #[cfg(feature = "vim_code_editor")]
-        FeatureFlag::VimCodeEditor,
         #[cfg(feature = "allow_opening_file_links_using_editor_env")]
         FeatureFlag::AllowOpeningFileLinksUsingEditorEnv,
         #[cfg(feature = "nld_improvements")]

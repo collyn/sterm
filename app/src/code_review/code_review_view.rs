@@ -5689,7 +5689,7 @@ impl CodeReviewView {
     ) {
         if let Ok(selections_vec1) = Vec1::try_from_vec(selections) {
             editor.model.update(ctx, |model, ctx| {
-                model.vim_set_selections(
+                model.set_selections(
                     selections_vec1,
                     AutoScrollBehavior::None, // Don't auto-scroll when restoring position
                     ctx,

@@ -31,7 +31,7 @@ use crate::terminal::{
     },
 };
 
-use super::inline_banner::{OpenInWarpBannerAction, VimModeBannerAction};
+use super::inline_banner::OpenInWarpBannerAction;
 use super::{
     AliasExpansionBannerAction, ContextMenuAction, GridHighlightedLink, InputContextMenuAction,
     NotificationsDiscoveryBannerAction, NotificationsErrorBannerAction, RichContentLink,
@@ -230,7 +230,6 @@ pub enum TerminalAction {
         source: SharedSessionActionSource,
     },
     ToggleBlockFilterOnSelectedOrLastBlock(ToggleBlockFilterSource),
-    VimModeBanner(VimModeBannerAction),
     ToggleSnackbarInActivePane,
     DragAndDropFiles(Vec<String>),
     /// Triggers an ssh session to warpify, even if there is no Warpify Block.
@@ -411,7 +410,6 @@ impl fmt::Debug for TerminalAction {
             ToggleBlockFilterOnSelectedOrLastBlock(_) => {
                 f.write_str("ToggleBlockFilterOnSelectedOrLastBlock")
             }
-            VimModeBanner(action) => write!(f, "VimModeBanner({action:?})"),
             ToggleSnackbarInActivePane => write!(f, "ToggleSnackbarInActivePane"),
             MiddleClickOnGrid { position } => {
                 write!(f, "MiddleClickonGrid {{ position: {position:?} }}")

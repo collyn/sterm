@@ -54,7 +54,6 @@ use crate::{
 };
 use ai::diff_validation::DiffType;
 use pathfinder_color::ColorU;
-use vim::vim::{MotionType, VimMode};
 use warp_core::ui::icons::Icon;
 
 use crate::workspace::WorkspaceAction;
@@ -95,8 +94,6 @@ pub enum LocalCodeEditorEvent {
     },
     DiffAccepted,
     DiffRejected,
-    /// Emitted when a user presses Escape in Vim Normal mode inside the embedded editor.
-    VimMinimizeRequested,
     /// Emitted when a user edits the file.
     UserEdited,
     /// Emitted when the diff status changes (e.g., line counts update).
@@ -211,9 +208,6 @@ impl LocalCodeEditorView {
                     me.was_edited = true;
                     ctx.emit(LocalCodeEditorEvent::UserEdited);
                 }
-            }
-            CodeEditorEvent::VimEscapeInNormalMode => {
-                ctx.emit(LocalCodeEditorEvent::VimMinimizeRequested);
             }
             CodeEditorEvent::EscapePressed => {}
             CodeEditorEvent::DiffUpdated => {
@@ -905,23 +899,10 @@ impl LocalCodeEditorView {
         let mut line_range: Option<Range<LineCount>> = None;
         let mut selected_text: Option<String> = None;
         self.editor.update(ctx, |editor, ctx| {
-            // If we have a vim visual selection, update the editor model to use that as a selection range
-            let has_vim_visual = matches!(editor.vim_mode(ctx), Some(VimMode::Visual(_)));
-            if has_vim_visual {
-                editor.model.update(ctx, |model, ctx| {
-                    model.vim_visual_selection_range(MotionType::Linewise, false, ctx);
-                });
-            }
-
             if let Some((start, end)) = editor.selected_lines(ctx) {
                 // selected_lines() returns 1-indexed row numbers.
                 line_range = Some(LineCount::from(start as usize)..LineCount::from(end as usize));
                 selected_text = Some(editor.selected_text(ctx).unwrap_or_default());
-            }
-
-            // Enter normal mode
-            if has_vim_visual {
-                editor.enter_vim_normal_mode(ctx);
             }
         });
 

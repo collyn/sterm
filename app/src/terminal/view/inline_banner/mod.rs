@@ -8,7 +8,6 @@ mod open_in_warp;
 mod shared_sessions;
 mod shell_process_terminated;
 mod ssh;
-mod vim_mode;
 
 pub use alias_expansion::*;
 pub use notifications_discovery::*;
@@ -17,7 +16,6 @@ pub use open_in_warp::*;
 pub use shared_sessions::*;
 pub use shell_process_terminated::*;
 pub use ssh::*;
-pub use vim_mode::*;
 
 use pathfinder_color::ColorU;
 use warpui::elements::Clipped;

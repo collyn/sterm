@@ -98,11 +98,10 @@ use crate::safe_warn;
 #[cfg(feature = "local_fs")]
 use crate::settings::import::model::ImportedConfigModel;
 use crate::settings::{
-    AliasExpansionSettings, AppEditorSettings, BlockVisibilitySettings,
-    BlockVisibilitySettingsChangedEvent, DebugSettings, DebugSettingsChangedEvent,
-    EmacsBindingsSettings, FontSettings, FontSettingsChangedEvent, InputModeSettings,
-    InputModeSettingsChangedEvent, InputSettings, PaneSettings, PaneSettingsChangedEvent,
-    SelectionSettings, VimBannerSettings,
+    AliasExpansionSettings, BlockVisibilitySettings, BlockVisibilitySettingsChangedEvent,
+    DebugSettings, DebugSettingsChangedEvent, EmacsBindingsSettings, FontSettings,
+    FontSettingsChangedEvent, InputModeSettings, InputModeSettingsChangedEvent, InputSettings,
+    PaneSettings, PaneSettingsChangedEvent, SelectionSettings,
 };
 use crate::settings_view::flags;
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
@@ -304,7 +303,6 @@ use crate::terminal::model::{
 };
 use crate::terminal::view::inline_banner::{
     AliasExpansionBannerState, NotificationsDiscoveryBannerState, NotificationsErrorBannerState,
-    VimModeBannerState,
 };
 use crate::terminal::view::ssh_file_upload::FileUploadId;
 use crate::terminal::waterfall_gap_element::WaterfallGapElement;
@@ -378,9 +376,8 @@ use inline_banner::{
     render_alias_expansion_banner, render_inline_notifications_discovery_banner,
     render_inline_notifications_error_banner, render_inline_shared_session_ended_banner,
     render_inline_shared_session_started_banner, render_inline_ssh_wrapper_banner,
-    render_open_in_warp_banner, render_shell_process_terminated_banner, render_vim_mode_banner,
-    AliasExpansionBanner, AliasExpansionBannerAction, OpenInWarpBannerState, SSHBannerAction,
-    SSHBannerState, VimModeBannerAction,
+    render_open_in_warp_banner, render_shell_process_terminated_banner, AliasExpansionBanner,
+    AliasExpansionBannerAction, OpenInWarpBannerState, SSHBannerAction, SSHBannerState,
 };
 use warp_core::command::ExitCode;
 
@@ -777,7 +774,6 @@ pub enum InlineBannerType {
     SharedSessionEnd,
     ShellProcessTerminated,
     OpenInWarp,
-    VimMode,
 }
 
 impl InlineBannerType {
@@ -795,8 +791,7 @@ impl InlineBannerType {
             | Self::SharedSessionStart
             | Self::SharedSessionEnd
             | Self::ShellProcessTerminated
-            | Self::OpenInWarp
-            | Self::VimMode => false,
+            | Self::OpenInWarp => false,
         }
     }
 }
@@ -840,8 +835,6 @@ struct InlineBannersState {
     shell_process_terminated_banner: Option<ShellProcessTerminatedBanner>,
 
     open_in_warp_banner: Option<OpenInWarpBannerState>,
-
-    vim_banner_state: Option<VimModeBannerState>,
 }
 
 impl InlineBannersState {
@@ -5078,61 +5071,6 @@ impl TerminalView {
         ctx.notify();
     }
 
-    /// Inserts a vim keybinding banner into the blocklist.
-    fn insert_vim_mode_banner(&mut self, ctx: &mut ViewContext<Self>) {
-        let banner_id = self.inline_banners_state.next_banner_id();
-        self.inline_banners_state.vim_banner_state = Some(VimModeBannerState {
-            id: banner_id,
-            yes_button_mouse_state: Default::default(),
-            no_button_mouse_state: Default::default(),
-        });
-
-        self.model
-            .lock()
-            .block_list_mut()
-            .append_inline_banner(InlineBannerItem::new(banner_id, InlineBannerType::VimMode));
-
-        send_telemetry_from_ctx!(TelemetryEvent::ShowVimKeybindingsBanner, ctx);
-
-        ctx.notify();
-    }
-
-    fn remove_vim_mode_banner(&mut self, ctx: &mut ViewContext<Self>) {
-        if let Some(banner_state) = self.inline_banners_state.vim_banner_state.take() {
-            self.model
-                .lock()
-                .block_list_mut()
-                .remove_inline_banner(banner_state.id);
-        }
-        ctx.notify();
-    }
-
-    fn enable_vim_keybindings(&mut self, ctx: &mut ViewContext<Self>) {
-        AppEditorSettings::handle(ctx).update(ctx, |editor_settings, ctx| {
-            if editor_settings.vim_mode.set_value(true, ctx).is_ok() {
-                send_telemetry_from_ctx!(TelemetryEvent::EnableVimKeybindingsFromBanner, ctx);
-            }
-        });
-    }
-
-    fn handle_vim_banner_action(
-        &mut self,
-        action: VimModeBannerAction,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if action == VimModeBannerAction::Enable {
-            self.enable_vim_keybindings(ctx);
-        } else {
-            send_telemetry_from_ctx!(TelemetryEvent::DismissVimKeybindingsBanner, ctx);
-        }
-        self.remove_vim_mode_banner(ctx);
-        VimBannerSettings::handle(ctx).update(ctx, |banner_settings, model_ctx| {
-            report_if_error!(banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::Dismissed, model_ctx));
-        });
-    }
-
     /// Inserts a banner notifying the user that the shell process has terminated.
     fn insert_shell_process_terminated_banner(
         &mut self,
@@ -6963,10 +6901,6 @@ impl TerminalView {
         self.is_login_shell_bootstrapped = true;
         self.hide_slow_bootstrap_banner(ctx);
 
-        if self.should_display_vim_banner(&session, ctx) {
-            self.insert_vim_mode_banner(ctx);
-        }
-
         // If we were waiting to share this session once it was bootstrapped,
         // we can now attempt to share it.
         let source_type_opt = match self.model.lock().shared_session_status() {
@@ -7062,43 +6996,6 @@ impl TerminalView {
             return path;
         }
         None
-    }
-
-    fn should_display_vim_banner(
-        &self,
-        session: &Arc<Session>,
-        ctx: &mut ViewContext<Self>,
-    ) -> bool {
-        // Is this the active session?
-        // We should only show the vim keybindings banner in one place at a time.
-        if !self.is_active_session(ctx) {
-            return false;
-        }
-
-        // Is the vim keybindings banner already open or dismissed?
-        let vim_banner_displayed = self.inline_banners_state.vim_banner_state.is_some()
-            || VimBannerSettings::handle(ctx).read(ctx, |banner_settings, _| {
-                *banner_settings.vim_keybindings_banner_state == BannerState::Dismissed
-            });
-
-        // Have we already enabled vim keybindings?
-        let vim_keybindings_enabled = AppEditorSettings::handle(ctx)
-            .read(ctx, |editor_settings, _| editor_settings.vim_mode_enabled());
-
-        if vim_banner_displayed || vim_keybindings_enabled {
-            return false;
-        }
-
-        // Have we detected that vim keybindings may be wanted?
-        let vi_mode_in_plugins = session.shell().plugins().contains("vi");
-        let vi_mode_in_opts = session
-            .shell()
-            .options()
-            .to_owned()
-            .unwrap_or_default()
-            .contains("vi_mode");
-
-        vi_mode_in_plugins || vi_mode_in_opts
     }
 
     /// Opens a folder that the user may or may not have opened in the past
@@ -12401,13 +12298,6 @@ impl TerminalView {
             );
         }
 
-        if let Some(vim_banner_state) = &self.inline_banners_state.vim_banner_state {
-            inline_banners.insert(
-                vim_banner_state.id,
-                render_vim_mode_banner(vim_banner_state, appearance),
-            );
-        }
-
         inline_banners
     }
 
@@ -14096,7 +13986,6 @@ impl TypedActionView for TerminalView {
             | DismissWarpifyBanner(_)
             | OpenBlockListContextMenu
             | AliasExpansionBanner(_)
-            | VimModeBanner(_)
             | InsertMostRecentCommandCorrection
             | StopSharingCurrentSession { .. }
             | DragAndDropFiles(_)
@@ -14424,7 +14313,6 @@ impl TypedActionView for TerminalView {
             OpenBlockFilterEditor(block_index) => {
                 self.open_block_filter_editor(*block_index, OpenedFromClick::Yes, ctx)
             }
-            VimModeBanner(action) => self.handle_vim_banner_action(*action, ctx),
             StopSharingCurrentSession { .. } => self.stop_sharing_session(ctx),
             ToggleBlockFilterOnSelectedOrLastBlock(source) => {
                 self.toggle_block_filter_on_selected_or_last_block(*source, ctx);

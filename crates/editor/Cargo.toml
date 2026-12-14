@@ -51,7 +51,6 @@ warp_core.workspace = true
 warp_util.workspace = true
 rayon.workspace = true
 line-ending.workspace = true
-vim.workspace = true
 imara-diff = "0.2"
 
 [dev-dependencies]

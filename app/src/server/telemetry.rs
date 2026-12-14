@@ -1280,9 +1280,6 @@ pub enum TelemetryEvent {
     ShowAliasExpansionBanner,
     EnableAliasExpansionFromBanner,
     DismissAliasExpansionBanner,
-    ShowVimKeybindingsBanner,
-    EnableVimKeybindingsFromBanner,
-    DismissVimKeybindingsBanner,
     InitiateReauth,
     InitiateAnonymousUserSignup {
         entrypoint: AnonymousUserSignupEntrypoint,
@@ -2679,9 +2676,6 @@ impl TelemetryEvent {
             | TelemetryEvent::ShowAliasExpansionBanner
             | TelemetryEvent::EnableAliasExpansionFromBanner
             | TelemetryEvent::DismissAliasExpansionBanner
-            | TelemetryEvent::ShowVimKeybindingsBanner
-            | TelemetryEvent::EnableVimKeybindingsFromBanner
-            | TelemetryEvent::DismissVimKeybindingsBanner
             | TelemetryEvent::InitiateReauth
             | TelemetryEvent::NeedsReauth
             | TelemetryEvent::AnonymousUserExpirationLockout
@@ -3185,9 +3179,6 @@ impl TelemetryEvent {
             | TelemetryEvent::ShowAliasExpansionBanner
             | TelemetryEvent::EnableAliasExpansionFromBanner
             | TelemetryEvent::DismissAliasExpansionBanner
-            | TelemetryEvent::ShowVimKeybindingsBanner
-            | TelemetryEvent::EnableVimKeybindingsFromBanner
-            | TelemetryEvent::DismissVimKeybindingsBanner
             | TelemetryEvent::InitiateReauth
             | TelemetryEvent::InitiateAnonymousUserSignup { .. }
             | TelemetryEvent::AnonymousUserExpirationLockout

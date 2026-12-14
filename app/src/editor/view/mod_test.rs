@@ -33,17 +33,10 @@ impl EditorView {
 fn initialize_app(app: &mut App) {
     initialize_settings_for_tests(app);
 
-    app.update(|ctx| {
-        AppEditorSettings::handle(ctx).update(ctx, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(true, ctx);
-        })
-    });
-
     app.add_singleton_model(|_| Appearance::mock());
     app.add_singleton_model(|_| ToastStack);
 
     app.add_singleton_model(|_ctx| SyncedInputState::mock());
-    app.add_singleton_model(|_ctx| VimRegisters::new());
     app.add_singleton_model(|_| KeybindingChangedNotifier::mock());
     app.add_singleton_model(|_| AuthStateProvider::new_for_test());
 
@@ -4320,9 +4313,6 @@ fn test_drag_and_drop_files_applies_path_transformer() {
         });
     });
 }
-
-#[path = "vim_handler_test.rs"]
-mod vim_handler_tests;
 
 #[path = "marked_text_tests.rs"]
 mod marked_text_tests;

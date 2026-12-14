@@ -13349,16 +13349,6 @@ impl Workspace {
             context.set.insert(flags::CURSOR_BLINK_CONTEXT_FLAG);
         }
 
-        if *editor_settings.vim_mode.value() {
-            context.set.insert(flags::VIM_MODE_CONTEXT_FLAG);
-            if *editor_settings.vim_unnamed_system_clipboard.value() {
-                context.set.insert(flags::VIM_UNNAMED_SYSTEM_CLIPBOARD);
-            }
-            if *editor_settings.vim_status_bar.value() {
-                context.set.insert(flags::VIM_SHOW_STATUS_BAR);
-            }
-        }
-
         if *pane_settings.should_dim_inactive_panes {
             context.set.insert(flags::DIM_INACTIVE_PANES_FLAG);
         }

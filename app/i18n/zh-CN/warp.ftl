@@ -1063,7 +1063,6 @@ settings-features-completions-while-typing = 输入时自动打开补全菜单
 settings-features-command-corrections = 建议修正后的命令
 settings-features-expand-aliases = 输入时展开别名
 settings-features-middle-click-paste = 中键点击粘贴
-settings-features-vim-mode = 使用 Vim 快捷键编辑代码和命令
 settings-features-at-context-menu = 在终端模式下启用「@」上下文菜单
 settings-features-slash-commands-in-terminal = 在终端模式下启用斜杠命令
 settings-features-outline-codebase-symbols = 为「@」上下文菜单提取代码库符号大纲
@@ -1135,8 +1134,6 @@ settings-features-auto-open-code-review-description = 打开此设置后，对�
 settings-features-default-terminal-current = STerm 已是默认终端
 settings-features-takes-effect-new-sessions = 此更改会在新会话中生效
 settings-features-seconds = 秒
-settings-features-vim-system-clipboard = 将未命名寄存器设为系统剪贴板
-settings-features-vim-status-bar = 显示 Vim 状态栏
 settings-features-tab-behavior-right-arrow-accepts = 按右箭头可接受自动建议。
 settings-features-tab-behavior-key-accepts = { $keybinding } 可接受自动建议。
 settings-features-completions-open-while-typing-sentence = 输入时会自动打开补全菜单。
@@ -1384,7 +1381,6 @@ settings-appearance-font-ligatures-perf-tooltip = 连字可能影响性能
 
 # Cursor
 settings-appearance-cursor-type-label = 光标类型
-settings-appearance-cursor-disabled-vim = Vim 模式下光标类型已禁用
 settings-appearance-cursor-blink-label = 闪烁光标
 
 # Tabs
@@ -1946,7 +1942,6 @@ keybinding-desc-editor-clear-buffer = 清空命令编辑器
 keybinding-desc-editor-add-cursor-above = 在上方添加光标
 keybinding-desc-editor-add-cursor-below = 在下方添加光标
 keybinding-desc-editor-insert-nonexpanding-space = 插入不可扩展空格
-keybinding-desc-editor-vim-exit-insert-mode = 退出 Vim 插入模式
 keybinding-desc-editor-toggle-comment = 切换注释
 keybinding-desc-editor-go-to-line = 跳转到行
 keybinding-desc-editor-find-in-code-editor = 在代码编辑器中查找
@@ -2181,9 +2176,6 @@ toggle-suffix-alias-expansion = 别名展开
 toggle-suffix-middle-click-paste = 中键粘贴
 toggle-suffix-code-as-default-editor = VS Code 作为默认编辑器
 toggle-suffix-input-hint-text = 输入提示文字
-toggle-suffix-vim-keybindings = 用 Vim 快捷键编辑命令
-toggle-suffix-vim-clipboard = Vim 默认寄存器使用系统剪贴板
-toggle-suffix-vim-status-bar = Vim 状态栏
 toggle-suffix-focus-reporting = 焦点上报
 toggle-suffix-smart-select = 智能选择
 toggle-suffix-input-message-line = 终端输入提示行

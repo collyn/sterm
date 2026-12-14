@@ -61,7 +61,6 @@ string-offset = { path = "crates/string-offset" }
 sum_tree = { path = "crates/sum_tree" }
 syntax_tree = { path = "crates/syntax_tree" }
 ui_components = { path = "crates/ui_components" }
-vim = { path = "crates/vim" }
 virtual-fs = { path = "crates/virtual_fs" }
 warp = { path = "app" }
 warp_cli = { path = "crates/warp_cli" }

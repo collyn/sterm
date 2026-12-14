@@ -1,13 +1,13 @@
 use crate::{
     appearance::Appearance,
     features::FeatureFlag,
-    settings::{AppEditorSettings, InputModeSettings},
+    settings::InputModeSettings,
     terminal::{
         block_list_settings::BlockListSettings,
         block_list_viewport::InputMode,
         input::{
             common::{
-                add_command_xray_overlay, add_input_suggestions_overlays, add_vim_status_to_stack,
+                add_command_xray_overlay, add_input_suggestions_overlays,
                 should_show_terminal_input_message_bar,
                 wrap_input_with_terminal_padding_and_focus_handler,
             },
@@ -92,9 +92,6 @@ impl Input {
             }
         }
 
-        let vim_state = self.editor.as_ref(app).vim_state(app);
-        let app_editor_settings = AppEditorSettings::as_ref(app);
-        let show_vim_status = vim_state.is_some() && *app_editor_settings.vim_status_bar.value();
         let input_mode = *InputModeSettings::as_ref(app).input_mode.value();
 
         let is_compact_mode = matches!(
@@ -105,7 +102,7 @@ impl Input {
 
         column.add_children([prompt_top_padding_row.finish(), prompt_row.finish()]);
 
-        column.add_child(self.render_input_box(show_vim_status, appearance, app));
+        column.add_child(self.render_input_box(appearance, app));
 
         if should_show_terminal_input_message_bar(&model, app) {
             column.add_child(
@@ -157,17 +154,6 @@ impl Input {
                     ChildAnchor::TopLeft,
                 ),
             );
-        }
-
-        if !FeatureFlag::AgentView.is_enabled() {
-            if let Some(vim_state) = vim_state.as_ref() {
-                if show_vim_status {
-                    add_vim_status_to_stack(
-                        &mut stack, vim_state, appearance,
-                        false, // legacy doesn't use adjusted padding for vim status
-                    );
-                }
-            }
         }
 
         stack.add_child(wrap_input_with_terminal_padding_and_focus_handler(

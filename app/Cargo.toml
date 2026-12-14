@@ -225,7 +225,6 @@ mime_guess = "2.0"
 warp_multi_agent_api.workspace = true
 remote_server.workspace = true
 repo_metadata.workspace = true
-vim.workspace = true
 rmcp = { workspace = true, features = ["client"] }
 warp_isolation_platform.workspace = true
 warp_ripgrep.workspace = true
@@ -483,7 +482,6 @@ default = [
     "create_project_flow",
     "get_started_tab",
     "file_tree",
-    "vim_code_editor",
     "code_launch_modal",
     "allow_ignoring_input_suggestions",
     "mcp_oauth",
@@ -745,7 +743,6 @@ conversation_artifacts = []
 conversations_as_context = []
 sync_ambient_plans = []
 projects = []
-vim_code_editor = []
 allow_opening_file_links_using_editor_env = []
 nld_improvements = []
 undo_closed_panes = []

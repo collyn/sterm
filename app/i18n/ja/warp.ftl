@@ -1018,7 +1018,6 @@ settings-features-completions-while-typing = 入力中に補完メニューを�
 settings-features-command-corrections = 修正コマンドの提案
 settings-features-expand-aliases = 入力中にエイリアスを展開
 settings-features-middle-click-paste = 中クリックで貼り付け
-settings-features-vim-mode = Vim キーバインドでコードとコマンドを編集
 settings-features-at-context-menu = ターミナルモードで '@' コンテキストメニューを有効化
 settings-features-slash-commands-in-terminal = ターミナルモードでスラッシュコマンドを有効化
 settings-features-outline-codebase-symbols = '@' コンテキストメニュー用にコードベースのシンボルをアウトライン化
@@ -1090,8 +1089,6 @@ settings-features-auto-open-code-review-description = この設定が有効な�
 settings-features-default-terminal-current = STerm が既定のターミナルです
 settings-features-takes-effect-new-sessions = この変更は新規セッションから有効になります
 settings-features-seconds = 秒
-settings-features-vim-system-clipboard = 無名レジスタをシステムクリップボードに設定
-settings-features-vim-status-bar = Vim ステータスバーを表示
 settings-features-tab-behavior-right-arrow-accepts = → でオートサジェストを採用します。
 settings-features-tab-behavior-key-accepts = { $keybinding } でオートサジェストを採用します。
 settings-features-completions-open-while-typing-sentence = 入力に応じて補完が開きます。
@@ -1343,7 +1340,6 @@ settings-appearance-font-ligatures-perf-tooltip = リガチャはパフォーマ
 
 # Cursor
 settings-appearance-cursor-type-label = カーソルタイプ
-settings-appearance-cursor-disabled-vim = Vim モードではカーソルタイプは無効です
 settings-appearance-cursor-blink-label = カーソルを点滅させる
 
 # Tabs
@@ -1940,7 +1936,6 @@ keybinding-desc-editor-clear-buffer = コマンドエディタをクリア
 keybinding-desc-editor-add-cursor-above = 上にカーソルを追加
 keybinding-desc-editor-add-cursor-below = 下にカーソルを追加
 keybinding-desc-editor-insert-nonexpanding-space = 非展開スペースを挿入
-keybinding-desc-editor-vim-exit-insert-mode = Vim 挿入モードを抜ける
 keybinding-desc-editor-toggle-comment = コメントを切り替え
 keybinding-desc-editor-go-to-line = 行へ移動
 keybinding-desc-editor-find-in-code-editor = コードエディタ内を検索
@@ -2159,9 +2154,6 @@ toggle-suffix-alias-expansion = エイリアス展開
 toggle-suffix-middle-click-paste = 中クリックペースト
 toggle-suffix-code-as-default-editor = code を既定エディタにする
 toggle-suffix-input-hint-text = 入力ヒントテキスト
-toggle-suffix-vim-keybindings = Vim キーバインドでのコマンド編集
-toggle-suffix-vim-clipboard = Vim 無名レジスタをシステムクリップボードに
-toggle-suffix-vim-status-bar = Vim ステータスバー
 toggle-suffix-focus-reporting = フォーカスレポート
 toggle-suffix-smart-select = スマート選択
 toggle-suffix-input-message-line = ターミナル入力メッセージ行

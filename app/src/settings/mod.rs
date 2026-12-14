@@ -31,7 +31,6 @@ mod scroll;
 mod select;
 mod ssh;
 mod theme;
-mod vim_banner;
 
 #[cfg(test)]
 #[path = "schema_validation_tests.rs"]
@@ -62,7 +61,6 @@ pub use scroll::*;
 pub use select::*;
 pub use ssh::*;
 pub use theme::*;
-pub use vim_banner::*;
 use warp_core::user_preferences::GetUserPreferences as _;
 
 /// Describes errors encountered when loading settings from `settings.toml`.

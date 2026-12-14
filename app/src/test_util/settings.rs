@@ -23,7 +23,7 @@ pub fn initialize_settings_for_tests_with_mode(
             CodeSettings, DebugSettings, EmacsBindingsSettings, FontSettings, GPUSettings,
             InputModeSettings, InputSettings, NativePreferenceSettings, PaneSettings,
             SameLinePromptBlockSettings, ScrollSettings, SelectionSettings, SshSettings,
-            ThemeSettings, VimBannerSettings, WarpDrivePrivacySettings,
+            ThemeSettings, WarpDrivePrivacySettings,
         },
         terminal::{
             general_settings::GeneralSettings, keys_settings::KeysSettings,
@@ -95,7 +95,6 @@ pub fn initialize_settings_for_tests_with_mode(
     PaneSettings::register(app);
     ThemeSettings::register(app);
     UndoCloseSettings::register(app);
-    VimBannerSettings::register(app);
     WindowSettings::register(app);
     SharedSessionSettings::register(app);
     CodeSettings::register(app);

@@ -1082,7 +1082,6 @@ settings-features-completions-while-typing = Open completions menu as you type
 settings-features-command-corrections = Suggest corrected commands
 settings-features-expand-aliases = Expand aliases as you type
 settings-features-middle-click-paste = Middle-click to paste
-settings-features-vim-mode = Edit code and commands with Vim keybindings
 settings-features-at-context-menu = Enable '@' context menu in terminal mode
 settings-features-slash-commands-in-terminal = Enable slash commands in terminal mode
 settings-features-outline-codebase-symbols = Outline codebase symbols for '@' context menu
@@ -1154,8 +1153,6 @@ settings-features-auto-open-code-review-description = When this setting is on, t
 settings-features-default-terminal-current = STerm is the default terminal
 settings-features-takes-effect-new-sessions = This change will take effect in new sessions
 settings-features-seconds = seconds
-settings-features-vim-system-clipboard = Set unnamed register as system clipboard
-settings-features-vim-status-bar = Show Vim status bar
 settings-features-tab-behavior-right-arrow-accepts = → accepts autosuggestions.
 settings-features-tab-behavior-key-accepts = { $keybinding } accepts autosuggestions.
 settings-features-completions-open-while-typing-sentence = Completions open as you type.
@@ -1408,7 +1405,6 @@ settings-appearance-font-ligatures-perf-tooltip = Ligatures may reduce performan
 
 # Cursor
 settings-appearance-cursor-type-label = Cursor type
-settings-appearance-cursor-disabled-vim = Cursor type is disabled in Vim mode
 settings-appearance-cursor-blink-label = Blinking cursor
 
 # Tabs
@@ -2024,7 +2020,6 @@ keybinding-desc-editor-clear-buffer = Clear command editor
 keybinding-desc-editor-add-cursor-above = Add cursor above
 keybinding-desc-editor-add-cursor-below = Add cursor below
 keybinding-desc-editor-insert-nonexpanding-space = Insert non-expanding space
-keybinding-desc-editor-vim-exit-insert-mode = Exit Vim insert mode
 keybinding-desc-editor-toggle-comment = Toggle comment
 keybinding-desc-editor-go-to-line = Go to line
 keybinding-desc-editor-find-in-code-editor = Find in code editor
@@ -2257,9 +2252,6 @@ toggle-suffix-alias-expansion = alias expansion
 toggle-suffix-middle-click-paste = middle-click paste
 toggle-suffix-code-as-default-editor = code as default editor
 toggle-suffix-input-hint-text = input hint text
-toggle-suffix-vim-keybindings = editing commands with Vim keybindings
-toggle-suffix-vim-clipboard = Vim unnamed register as system clipboard
-toggle-suffix-vim-status-bar = Vim status bar
 toggle-suffix-focus-reporting = focus reporting
 toggle-suffix-smart-select = smart select
 toggle-suffix-input-message-line = terminal input message line

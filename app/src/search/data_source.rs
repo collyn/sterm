@@ -130,7 +130,6 @@ pub enum QueryFilter {
     /// Filter results for launch configurations.
     LaunchConfigurations,
 
-
     /// Filter results for files.
     Files,
 
@@ -139,14 +138,6 @@ pub enum QueryFilter {
 
     /// Filter results for terminal blocks.
     Blocks,
-
-
-
-
-
-
-
-
 }
 
 impl QueryFilter {
