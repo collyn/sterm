@@ -37,7 +37,6 @@ pub fn main() -> Result<()> {
             ),
             logfile_name: "warp_integration.log".into(),
             autoupdate_config: None,
-            mcp_static_config: None,
         },
     ));
 
