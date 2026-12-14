@@ -4,7 +4,7 @@
 >
 > **Đang làm nhẹ STerm (nhánh `chore/lighten-sterm`):** nhiều tính năng đã bị cắt, nên bản đồ code ở mục 1–4 và 6 có thể cũ. Kiểm lại bằng CodeGraph trước khi tin. Phạm vi giữ/cắt: `docs/superpowers/specs/`.
 >
-> Đã cắt (không còn trong cây): AI chat/agent tích hợp, input classifier, Warp Drive, Workflows, Env var collections, cloud notebooks, Voltron, Vim mode, shared session, tab/launch configs, MCP (kể cả `rmcp`), onboarding (crate `onboarding`), welcome tips, changelog, voice, `genai`, `computer_use`. Resource center chỉ còn panel phím tắt (`ToggleKeybindingsPage`, cmd-/).
+> Đã cắt (không còn trong cây): AI chat/agent tích hợp, input classifier, Warp Drive, Workflows, Env var collections, cloud notebooks, Voltron, Vim mode, shared session, tab/launch configs, MCP (kể cả `rmcp`), onboarding (crate `onboarding`), welcome tips, changelog, voice, `genai`, `computer_use`, CLI SDK (`agent run`, `model`, `whoami`, `provider`), `warp_multi_agent_api`. Bảng DB của tính năng đã cắt bị drop bởi migration `2026-12-14-000000_drop_ai_cloud_ssh_tables`. Resource center chỉ còn panel phím tắt (`ToggleKeybindingsPage`, cmd-/).
 
 ---
 
