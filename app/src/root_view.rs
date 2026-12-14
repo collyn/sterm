@@ -4,7 +4,6 @@ use crate::auth::AuthStateProvider;
 use crate::auth::NeedsSsoLinkView;
 use crate::auth::{AuthManager, AuthManagerEvent};
 use crate::autoupdate::{AutoupdateState, AutoupdateStateEvent};
-use crate::experiments::{BlockOnboarding, Experiment};
 use crate::interval_timer::IntervalTimer;
 use crate::terminal::model::block::SerializedBlockListItem;
 
@@ -1483,12 +1482,6 @@ impl RootView {
                 #[cfg(target_family = "wasm")]
                 if let AuthOnboardingState::WebImport(_) = &self.auth_onboarding_state {
                     self.auth_onboarding_state.complete_web_import(ctx);
-                }
-
-                // Skip onboarding survey if in Variant One.
-                if let Some(BlockOnboarding::VariantOne) = BlockOnboarding::get_group(ctx) {
-                    self.auth_onboarding_state
-                        .complete_auth_and_create_workspace(ctx);
                 }
 
                 self.focus(ctx);
