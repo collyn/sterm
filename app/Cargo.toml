@@ -449,7 +449,6 @@ default = [
     "validate_autosuggestions",
     "clear_autosuggestion_on_escape",
     "file_retrieval_tools",
-    "mcp_server",
     "fast_forward_autoexecute_button",
     "image_as_context",
     "command_palette_file_search",
@@ -477,7 +476,6 @@ default = [
     "file_tree",
     "code_launch_modal",
     "allow_ignoring_input_suggestions",
-    "mcp_oauth",
     "expand_edit_to_pane",
     "fallback_model_load_output_messaging",
     "api_key_authentication",
@@ -491,7 +489,6 @@ default = [
     "inline_code_review",
     "web_search_ui",
     "code_review_find",
-    "mcp_grouped_server_context",
     "fork_from_command",
     "context_window_usage_v2",
     "v4a_file_diffs",
@@ -522,7 +519,6 @@ default = [
     "incremental_auto_reload",
     "active_conversation_requires_interaction",
     "figma_detection",
-    "file_based_mcp",
     "inline_repo_menu",
     "kitty_keyboard_protocol",
     "inline_menu_headers",
@@ -628,9 +624,6 @@ local_fs = [
 ]
 markdown_tables = []
 markdown_mermaid = []
-mcp_server = []
-mcp_oauth = []
-mcp_debugging_ids = []
 notebook_parameter = []
 # Remote-backed tty that connects to a PTY-like interface via a server.
 remote_tty = []
@@ -751,7 +744,6 @@ code_review_find = []
 auto_open_code_review_pane = []
 inline_code_review = []
 summarize_conversation_command = []
-mcp_grouped_server_context = []
 web_search_ui = []
 web_fetch_ui = []
 fork_from_command = []
@@ -776,7 +768,6 @@ inline_profile_selector = ["agent_view"]
 oz_platform_skills = []
 open_warp_launch_modal = []
 new_tab_styling = []
-file_based_mcp = []
 skill_arguments = []
 active_conversation_requires_interaction = []
 incremental_auto_reload = []
