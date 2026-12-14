@@ -37,9 +37,7 @@ use crate::settings::{PrivacySettings, SshSettings};
 use crate::terminal::model::session::Sessions;
 
 use crate::terminal::model_events::ModelEventDispatcher;
-use crate::terminal::safe_mode_settings::get_secret_obfuscation_mode;
 use crate::terminal::session_settings::SessionSettings;
-use crate::terminal::shared_session::SharedSessionStatus;
 #[cfg(unix)]
 use crate::terminal::view::Event as TerminalViewEvent;
 use crate::terminal::writeable_pty::pty_controller::{EventLoopSendError, EventLoopSender};
@@ -753,31 +751,6 @@ impl TerminalManager {
         );
     }
 
-    /// Contains necessary logic for stopping the current shared session.
-    fn cleanup_shared_session(
-        terminal_view: &ViewHandle<TerminalView>,
-        model: Arc<FairMutex<TerminalModel>>,
-        ctx: &mut AppContext,
-    ) {
-        let mut model_lock = model.lock();
-        if !model_lock.shared_session_status().is_sharer() {
-            log::warn!("Attempted to stop sharing current session that is not being shared");
-            return;
-        }
-
-        // Change the status of the session to unshared.
-        model_lock.set_shared_session_status(SharedSessionStatus::NotShared);
-        model_lock.set_obfuscate_secrets(get_secret_obfuscation_mode(ctx));
-        model_lock.clear_ordered_terminal_events_for_shared_session_tx();
-
-        // Drop the lock so that it can be taken by the other entities that
-        // need to do cleanup.
-        drop(model_lock);
-
-        terminal_view.update(ctx, |view, ctx| {
-            view.on_session_share_ended(ctx);
-        });
-    }
 
     #[cfg(feature = "integration_tests")]
     pub fn pid(&self) -> Option<u32> {
@@ -878,20 +851,6 @@ impl crate::terminal::TerminalManager for TerminalManager {
 
     fn view(&self) -> ViewHandle<TerminalView> {
         self.view.clone()
-    }
-
-    fn on_view_detached(
-        &self,
-        // The detach type is intentionally ignored: a sharer always stops sharing immediately,
-        // even on a reversible `HiddenForClose` detach. This is desirable for security — a sharer
-        // should not continue accepting commands from viewers while the session is not visible.
-        _detach_type: crate::pane_group::pane::DetachType,
-        app: &mut AppContext,
-    ) {
-        let shared_session_status = self.model.lock().shared_session_status().clone();
-        if shared_session_status.is_sharer() {
-            Self::cleanup_shared_session(&self.view, self.model.clone(), app);
-        }
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

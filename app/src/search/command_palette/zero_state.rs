@@ -7,7 +7,6 @@ use crate::appearance::Appearance;
 use crate::search::command_palette::FilterChipRenderer;
 
 use crate::search::QueryFilter;
-use crate::workspace::Workspace;
 use std::collections::HashMap;
 use warpui::elements::{Container, Flex, MouseStateHandle, ParentElement, Shrinkable, Wrap};
 use warpui::{
@@ -75,22 +74,10 @@ impl ZeroState {
     }
 
     /// Returns the set of valid query filters for this zero state view.
-    fn valid_query_filters(
-        app: &AppContext,
-        window_id: WindowId,
-    ) -> impl Iterator<Item = QueryFilter> {
+    fn valid_query_filters() -> impl Iterator<Item = QueryFilter> {
         let mut valid_filters = vec![];
-        // Don't show Files filter if the user is a viewer of a shared session
         if FeatureFlag::CommandPaletteFileSearch.is_enabled() {
-            let is_shared_session_viewer_focused = app
-                .views_of_type::<Workspace>(window_id)
-                .and_then(|workspaces| workspaces.first().cloned())
-                .is_some_and(|workspace| {
-                    workspace.as_ref(app).is_shared_session_viewer_focused(app)
-                });
-            if !is_shared_session_viewer_focused {
-                valid_filters.push(QueryFilter::Files);
-            }
+            valid_filters.push(QueryFilter::Files);
         }
 
         valid_filters.extend([QueryFilter::Actions, QueryFilter::Sessions]);
@@ -115,7 +102,7 @@ impl View for ZeroState {
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
         let mut flex = Flex::column().with_child(
-            self.render_filter_chips(appearance, Self::valid_query_filters(app, self.window_id)),
+            self.render_filter_chips(appearance, Self::valid_query_filters()),
         );
 
         let zero_state_items = self.items.as_ref(app).render(app);

@@ -17,7 +17,6 @@ use crate::{
         safe_mode_settings::SafeModeSettings,
         session_settings::{SessionSettings, SessionSettingsChangedEvent},
         settings::TerminalSettings,
-        shared_session::settings::SharedSessionSettings,
         warpify::settings::WarpifySettings,
         BlockListSettings,
     },
@@ -89,7 +88,6 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     AltScreenReporting::register(ctx);
     UndoCloseSettings::register(ctx);
     SshSettings::register(ctx);
-    SharedSessionSettings::register(ctx);
     EmacsBindingsSettings::register(ctx);
     SameLinePromptBlockSettings::register(ctx);
     SemanticSelection::register(ctx);

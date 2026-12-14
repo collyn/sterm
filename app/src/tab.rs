@@ -11,7 +11,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::shell_indicator::ShellIndicatorType;
-use crate::terminal::shared_session::render_util::shared_session_indicator_color;
 use crate::terminal::view::TerminalViewState;
 use crate::themes::theme::{AnsiColorIdentifier, Fill as ThemeFill, VerticalGradient};
 use crate::ui_components::buttons::icon_button;
@@ -186,7 +185,6 @@ impl TabData {
         let mut menu_items = vec![];
 
         for section_items in [
-            self.session_sharing_menu_items(index, ctx),
             self.modify_tab_menu_items(index, tabs_len, pane_name_target, ctx),
             self.close_tab_menu_items(index, tabs_len, ctx),
             Self::save_config_menu_items(index),
@@ -200,16 +198,6 @@ impl TabData {
             }
             menu_items.extend(section_items);
         }
-        menu_items
-    }
-
-    fn session_sharing_menu_items(
-        &self,
-        _index: usize,
-        _ctx: &AppContext,
-    ) -> Vec<MenuItem<WorkspaceAction>> {
-        let menu_items = vec![];
-
         menu_items
     }
 
@@ -489,7 +477,6 @@ enum Indicator {
     Synced,
     Error,
     /// At least one of the panes in this tab is being shared.
-    Shared,
     /// One of the panes in this tab is maximized.
     Maximized,
     /// We should show a shell indicator for the tab.
@@ -540,7 +527,6 @@ pub struct TabComponent<'a> {
 struct TabStyles {
     background: Option<ThemeFill>,
     error_color: ColorU,
-    sharing_color: ColorU,
     synced_input_indicator_color: ColorU,
 
     /// Default styles of the TabComponent
@@ -565,7 +551,6 @@ impl TabStyles {
         let active_tab_bar_color: Option<ThemeFill> =
             tab_color.map(|color| color.to_ansi_color(&theme.terminal_colors().normal).into());
         let error_color = theme.ui_error_color();
-        let sharing_color = shared_session_indicator_color(appearance);
         let background = active_tab_bar_color.map(|color| {
             ThemeFill::VerticalGradient(VerticalGradient::new(
                 theme.background().into(),
@@ -575,7 +560,6 @@ impl TabStyles {
         TabStyles {
             background,
             error_color,
-            sharing_color,
             synced_input_indicator_color: ColorU::from_u32(TAB_INDICATOR_SYNCED_COLOR),
             default: UiComponentStyles::default()
                 .set_font_color(theme.nonactive_ui_text_color().into())
@@ -606,10 +590,6 @@ impl<'a> TabComponent<'a> {
             .pane_group
             .as_ref(ctx)
             .has_active_code_pane_with_unsaved_changes(ctx);
-        let is_being_shared = tab
-            .pane_group
-            .as_ref(ctx)
-            .is_terminal_pane_being_shared(ctx);
         let should_show_indicators = *TabSettings::as_ref(ctx).show_indicators.value();
         let are_inputs_synced = SyncedInputState::as_ref(ctx)
             .should_sync_this_pane_group(tab.pane_group.id(), tab.pane_group.window_id(ctx));
@@ -630,8 +610,6 @@ impl<'a> TabComponent<'a> {
         // we will show long-running, error indicators, etc. as applicable.
         let indicator = if active_pane_has_unsaved_code_changes {
             Indicator::UnsavedChanges
-        } else if is_being_shared {
-            Indicator::Shared
         } else if !should_show_indicators {
             Indicator::None
         } else if are_inputs_synced {
@@ -883,11 +861,6 @@ impl<'a> TabComponent<'a> {
             Indicator::Error => Some(
                 Icon::AlertTriangle
                     .to_warpui_icon(self.styles.error_color.into())
-                    .finish(),
-            ),
-            Indicator::Shared => Some(
-                Icon::Sharing
-                    .to_warpui_icon(self.styles.sharing_color.into())
                     .finish(),
             ),
             Indicator::Maximized => Some(
