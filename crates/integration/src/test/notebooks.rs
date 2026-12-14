@@ -35,6 +35,6 @@ pub fn test_open_in_warp_banner() -> Builder {
         )
         .with_step(
             new_step_with_default_assertions("Wait for Markdown file to open")
-                .add_assertion(assert_pane_title(0, 1, "README.md")),
+                .add_assertion(assert_pane_title(1, 0, "README.md")),
         )
 }

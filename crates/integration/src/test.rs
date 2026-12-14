@@ -232,7 +232,11 @@ impl AssetProvider for TestOnlyAssets {
 use super::util::{self, write_all_rc_files_for_test, write_rc_files_for_test};
 
 fn new_builder() -> Builder {
-    Builder::new()
+    // The tests were written against the former 12px UI font; menu geometry depends on it.
+    Builder::new().with_user_defaults(HashMap::from([(
+        "UiFontSize".to_owned(),
+        "12.0".to_owned(),
+    )]))
 }
 
 pub fn test_launch_warp_with_theme_in_warp_config() -> Builder {
