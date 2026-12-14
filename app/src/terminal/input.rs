@@ -63,9 +63,7 @@ use crate::{
     },
     pane_group::PaneGroupAction,
     prefix::longest_common_prefix,
-    report_if_error,
-    resource_center::{mark_feature_used_and_write_to_user_defaults, Tip, TipHint, TipsCompleted},
-    search::QueryFilter,
+    report_if_error,    search::QueryFilter,
     send_telemetry_from_ctx,
     server::telemetry::{CommandXRayTrigger, TelemetryEvent},
     session_management::SessionNavigationPromptElements,
@@ -846,7 +844,6 @@ impl CanExecuteCommand {
 pub struct Input {
     model: Arc<FairMutex<TerminalModel>>,
     menu_positioning_provider: Arc<dyn MenuPositioningProvider>,
-    tips_completed: ModelHandle<TipsCompleted>,
     editor: ViewHandle<EditorView>,
     input_suggestions: ViewHandle<InputSuggestions>,
     suggestions_mode_model: ModelHandle<InputSuggestionsModeModel>,
@@ -1096,7 +1093,6 @@ impl Input {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         model: Arc<FairMutex<TerminalModel>>,
-        tips_completed: ModelHandle<TipsCompleted>,
         sessions: ModelHandle<Sessions>,
         size_info: SizeInfo,
         menu_positioning_provider: Arc<dyn MenuPositioningProvider>,
@@ -1363,7 +1359,6 @@ impl Input {
             suggestions_mode_model,
             completions_menu_resizable_width: resizable_state_handle(completions_menu_width),
             completions_menu_resizable_height: resizable_state_handle(completions_menu_height),
-            tips_completed,
             editor,
             model,
             sessions,
@@ -1916,14 +1911,6 @@ impl Input {
             .active_block()
             .has_received_precmd()
         {
-            self.tips_completed.update(ctx, |tips, ctx| {
-                mark_feature_used_and_write_to_user_defaults(
-                    Tip::Hint(TipHint::CreateBlock),
-                    tips,
-                    ctx,
-                );
-                ctx.notify();
-            });
 
             if !command.is_empty() {
                 IgnoredSuggestionsModel::handle(ctx).update(ctx, |model, ctx| {

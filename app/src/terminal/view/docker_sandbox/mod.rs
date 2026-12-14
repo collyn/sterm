@@ -10,7 +10,6 @@ use warpui::ViewContext;
 use warpui::ViewHandle;
 
 #[cfg(feature = "local_tty")]
-use crate::pane_group::TerminalViewResources;
 #[cfg(feature = "local_tty")]
 use crate::persistence::ModelEvent;
 #[cfg(feature = "local_tty")]
@@ -37,7 +36,6 @@ pub(crate) const DEFAULT_DOCKER_SANDBOX_BASE_IMAGE: Option<&str> = None;
 #[cfg(feature = "local_tty")]
 #[allow(unused_variables)]
 fn create_docker_sandbox_view(
-    resources: TerminalViewResources,
     initial_size: Vector2F,
     model_event_sender: Option<SyncSender<ModelEvent>>,
     #[allow(dead_code)] sbx_path: std::path::PathBuf,
@@ -49,7 +47,6 @@ fn create_docker_sandbox_view(
     cfg_if::cfg_if! {
         if #[cfg(feature = "remote_tty")] {
             let terminal_manager = RemoteTtyTerminalManager::create_model(
-                resources,
                 initial_size,
                 model_event_sender,
                 ctx.window_id(),
@@ -67,7 +64,6 @@ fn create_docker_sandbox_view(
             let terminal_manager = crate::terminal::local_tty::TerminalManager::create_model(
                 None,
                 std::collections::HashMap::new(),
-                resources,
                 None, /* restored_blocks */
                 user_default_shell_unsupported_banner_model_handle,
                 initial_size,
@@ -87,7 +83,6 @@ fn create_docker_sandbox_view(
                     display_name: ShellName::blank(),
                     shell_type: ShellType::Bash,
                 },
-                resources,
                 None, /* restored_blocks */
                 initial_size,
                 ctx.window_id(),
@@ -142,14 +137,9 @@ impl TerminalView {
             return;
         };
 
-        let resources = TerminalViewResources {
-            tips_completed: self.tips_completed.clone(),
-            model_event_sender: self.model_event_sender.clone(),
-        };
         let pane_configuration = self.pane_configuration().clone();
 
         let (terminal_view, terminal_manager) = create_docker_sandbox_view(
-            resources,
             self.size_info().pane_size_px(),
             self.model_event_sender.clone(),
             sbx_path,

@@ -248,10 +248,7 @@ use crate::editor::{AutosuggestionType, EditorAction};
 use crate::features::FeatureFlag;
 use crate::pane_group::SplitPaneState;
 use crate::pane_group::{
-    CodeReviewPanelArg, PaneConfiguration, PaneEvent, PaneGroupAction, TerminalViewResources,
-};
-use crate::resource_center::{
-    mark_feature_used_and_write_to_user_defaults, Tip, TipHint, TipsCompleted,
+    CodeReviewPanelArg, PaneConfiguration, PaneEvent, PaneGroupAction,
 };
 use crate::server::telemetry::{
     CommandCorrectionAcceptedType, CommandCorrectionEvent, NotificationsTurnedOnSource,
@@ -1716,7 +1713,6 @@ pub struct TerminalView {
     >,
 
     last_focus_ts: Option<NaiveDateTime>,
-    tips_completed: ModelHandle<TipsCompleted>,
 
     /// Whether or not this terminal session was ever active.
     was_ever_visible: bool,
@@ -2010,7 +2006,6 @@ impl TerminalView {
 
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        resources: TerminalViewResources,
         wakeups_rx: Receiver<()>,
         model_events_handle: ModelHandle<ModelEventDispatcher>,
         model: Arc<FairMutex<TerminalModel>>,
@@ -2155,7 +2150,6 @@ impl TerminalView {
         let input: ViewHandle<Input> = ctx.add_typed_action_view(|ctx| {
             Input::new(
                 model.clone(),
-                resources.tips_completed.clone(),
                 sessions.clone(),
                 size_info,
                 menu_positioning_provider,
@@ -2518,7 +2512,6 @@ impl TerminalView {
             ))]
             remote_dir_listing_cache: indexmap::IndexMap::new(),
             last_focus_ts: None,
-            tips_completed: resources.tips_completed.clone(),
             was_ever_visible: false,
             view_id: ctx.view_id(),
             current_state: TerminalViewStateChange::default(),
@@ -8529,14 +8522,6 @@ impl TerminalView {
             },
             ctx
         );
-        self.tips_completed.update(ctx, |tips, ctx| {
-            mark_feature_used_and_write_to_user_defaults(
-                Tip::Hint(TipHint::BlockAction),
-                tips,
-                ctx,
-            );
-            ctx.notify();
-        });
     }
 
     fn alt_mouse_action(&mut self, mouse_state: &MouseState, ctx: &mut ViewContext<Self>) {
@@ -8723,14 +8708,6 @@ impl TerminalView {
                         }),
                         ctx
                     );
-                    self.tips_completed.update(ctx, |tips, ctx| {
-                        mark_feature_used_and_write_to_user_defaults(
-                            Tip::Hint(TipHint::BlockSelect),
-                            tips,
-                            ctx,
-                        );
-                        ctx.notify();
-                    });
                 } else {
                     // Clear the current block selection upon clicking on a rich content block
                     self.clear_selected_blocks(ctx);
@@ -8814,14 +8791,6 @@ impl TerminalView {
                             }),
                             ctx
                         );
-                        self.tips_completed.update(ctx, |tips, ctx| {
-                            mark_feature_used_and_write_to_user_defaults(
-                                Tip::Hint(TipHint::BlockSelect),
-                                tips,
-                                ctx,
-                            );
-                            ctx.notify();
-                        });
                     }
                 }
             }
@@ -9435,14 +9404,6 @@ impl TerminalView {
     }
 
     fn find_within_block(&mut self, ctx: &mut ViewContext<Self>) {
-        self.tips_completed.update(ctx, |tips, ctx| {
-            mark_feature_used_and_write_to_user_defaults(
-                Tip::Hint(TipHint::BlockAction),
-                tips,
-                ctx,
-            );
-            ctx.notify();
-        });
         self.update_find_selection(ctx);
         self.show_find_bar(ctx);
     }
@@ -9659,14 +9620,6 @@ impl TerminalView {
             TelemetryEvent::ContextMenuCopyPrompt { part: part.clone() },
             ctx
         );
-        self.tips_completed.update(ctx, |tips, ctx| {
-            mark_feature_used_and_write_to_user_defaults(
-                Tip::Hint(TipHint::BlockAction),
-                tips,
-                ctx,
-            );
-            ctx.notify();
-        });
         self.close_context_menu(ctx, true);
     }
 
@@ -9862,14 +9815,6 @@ impl TerminalView {
             ctx
         );
 
-        self.tips_completed.update(ctx, |tips, ctx| {
-            mark_feature_used_and_write_to_user_defaults(
-                Tip::Hint(TipHint::BlockSelect),
-                tips,
-                ctx,
-            );
-            ctx.notify();
-        });
 
         self.focus_terminal(ctx);
 
@@ -9920,14 +9865,6 @@ impl TerminalView {
                 ctx
             );
 
-            self.tips_completed.update(ctx, |tips, ctx| {
-                mark_feature_used_and_write_to_user_defaults(
-                    Tip::Hint(TipHint::BlockSelect),
-                    tips,
-                    ctx,
-                );
-                ctx.notify();
-            });
         } else {
             self.select_most_recent_blocks(1, ctx);
         }
@@ -9991,14 +9928,6 @@ impl TerminalView {
                     }),
                     ctx
                 );
-                self.tips_completed.update(ctx, |tips, ctx| {
-                    mark_feature_used_and_write_to_user_defaults(
-                        Tip::Hint(TipHint::BlockSelect),
-                        tips,
-                        ctx,
-                    );
-                    ctx.notify();
-                });
             } else if !is_most_recent_block_visible {
                 // Scroll to the bottom if the index hasn't changed.
                 // This happens when there is a second arrow down when the bottom
@@ -10342,14 +10271,6 @@ impl TerminalView {
             TelemetryEvent::ContextMenuCopy(entity, self.selected_blocks.cardinality()),
             ctx
         );
-        self.tips_completed.update(ctx, |tips, ctx| {
-            mark_feature_used_and_write_to_user_defaults(
-                Tip::Hint(TipHint::BlockAction),
-                tips,
-                ctx,
-            );
-            ctx.notify();
-        });
 
         let selected_block_contents = self.selected_block_contents_as_string(entity, "\n", ctx);
         ctx.clipboard()
@@ -10410,14 +10331,6 @@ impl TerminalView {
     }
 
     fn bookmark_selected_block(&mut self, ctx: &mut ViewContext<Self>) {
-        self.tips_completed.update(ctx, |tips, ctx| {
-            mark_feature_used_and_write_to_user_defaults(
-                Tip::Hint(TipHint::BlockAction),
-                tips,
-                ctx,
-            );
-            ctx.notify();
-        });
         if let Some(selected_block_index) = self.selected_blocks.tail() {
             self.bookmark_block(&selected_block_index, ctx);
             ctx.notify();

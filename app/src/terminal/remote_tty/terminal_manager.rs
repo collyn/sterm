@@ -1,5 +1,4 @@
 use crate::context_chips::prompt_type::PromptType;
-use crate::pane_group::TerminalViewResources;
 use crate::persistence::ModelEvent;
 use crate::terminal::event_listener::ChannelEventListener;
 use crate::terminal::model::session::Sessions;
@@ -39,7 +38,6 @@ pub struct TerminalManager {
 impl TerminalManager {
     /// Creates a terminal manager model that feeds bytes to/from a remote PTY.
     pub fn create_model(
-        resources: TerminalViewResources,
         initial_size: Vector2F,
         model_event_sender: Option<SyncSender<ModelEvent>>,
         window_id: WindowId,
@@ -108,7 +106,6 @@ impl TerminalManager {
             ctx.add_model(|ctx| PromptType::new_dynamic_from_sessions(sessions.clone(), ctx));
         let view = ctx.add_typed_action_view(window_id, |ctx| {
             TerminalView::new(
-                resources,
                 wakeups_rx,
                 model_events.clone(),
                 cloned_model,

@@ -26,7 +26,6 @@ use crate::banner::BannerState;
 use crate::context_chips::current_prompt::CurrentPrompt;
 use crate::context_chips::prompt_type::PromptType;
 use crate::features::FeatureFlag;
-use crate::pane_group::TerminalViewResources;
 use crate::persistence::ModelEvent;
 
 use crate::send_telemetry_on_executor;
@@ -158,7 +157,6 @@ impl TerminalManager {
     pub fn create_model(
         startup_directory: Option<PathBuf>,
         env_vars: HashMap<OsString, OsString>,
-        resources: TerminalViewResources,
         restored_blocks: Option<&Vec<SerializedBlockListItem>>,
         user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
         initial_size: Vector2F,
@@ -247,7 +245,6 @@ impl TerminalManager {
         let view = ctx.add_typed_action_view(window_id, |ctx| {
             let size_info = cloned_model.lock().block_list().size().to_owned();
             TerminalView::new(
-                resources,
                 wakeups_rx,
                 model_events.clone(),
                 cloned_model,

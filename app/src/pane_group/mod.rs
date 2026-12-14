@@ -71,9 +71,6 @@ use crate::code::view::CodeView;
 use crate::features::FeatureFlag;
 use crate::persistence::ModelEvent;
 use crate::report_if_error;
-use crate::resource_center::{
-    mark_feature_used_and_write_to_user_defaults, Tip, TipAction, TipsCompleted,
-};
 use crate::server::telemetry::{PaletteSource, TelemetryEvent};
 use crate::session_management::SessionNavigationData;
 use crate::terminal::general_settings::{GeneralSettings, GeneralSettingsChangedEvent};
@@ -628,7 +625,6 @@ pub enum PaneDragDropLocation {
 }
 
 pub struct PaneGroup {
-    tips_completed: ModelHandle<TipsCompleted>,
     user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
     model_event_sender: Option<SyncSender<ModelEvent>>,
     panes: PaneData,
@@ -671,13 +667,6 @@ pub enum PaneState {
 pub enum SplitPaneState {
     InSplitPane(PaneState),
     NotInSplitPane,
-}
-
-// Helper to group together certain structs necessary to instantiate a new terminal view.
-#[derive(Clone)]
-pub struct TerminalViewResources {
-    pub tips_completed: ModelHandle<TipsCompleted>,
-    pub model_event_sender: Option<SyncSender<ModelEvent>>,
 }
 
 impl SplitPaneState {
@@ -752,7 +741,6 @@ struct LeftmostPaneId {
 
 /// The [`InitialLayoutCallback`] provides state to pane group constructors
 /// to build the initial layout of the pane group. Specifically, it provides
-/// - resources ([`TerminalViewResources`]) to help construct terminal views,
 /// - a mutable mapping from [`PaneId`] to [`AnyPaneContent`],
 /// - a mutable list of [`PaneId`]s representing the pane history,
 /// - the view bounds, and
@@ -760,7 +748,6 @@ struct LeftmostPaneId {
 /// It expects a return type of [`(PaneData, InitialFocus)`].
 type InitialLayoutCallback = Box<
     dyn FnOnce(
-        TerminalViewResources,
         &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
         &mut Vec<PaneId>,
         RectF,
@@ -960,7 +947,6 @@ impl PaneGroup {
     fn restore_pane_tree(
         root: PaneNodeSnapshot,
         block_lists: Arc<HashMap<PaneUuid, Vec<SerializedBlockListItem>>>,
-        resources: TerminalViewResources,
         ctx: &mut ViewContext<PaneGroup>,
         pane_contents: &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
         user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
@@ -971,7 +957,6 @@ impl PaneGroup {
             PaneNodeSnapshot::Leaf(leaf) => Self::restore_pane_leaf(
                 leaf,
                 block_lists,
-                resources,
                 ctx,
                 pane_contents,
                 user_default_shell_unsupported_banner_model_handle,
@@ -1000,7 +985,6 @@ impl PaneGroup {
                     match PaneGroup::restore_pane_tree(
                         node,
                         block_lists.clone(),
-                        resources.clone(),
                         ctx,
                         pane_contents,
                         user_default_shell_unsupported_banner_model_handle.clone(),
@@ -1034,7 +1018,6 @@ impl PaneGroup {
     fn restore_pane_leaf(
         leaf: LeafSnapshot,
         block_lists: Arc<HashMap<PaneUuid, Vec<SerializedBlockListItem>>>,
-        resources: TerminalViewResources,
         ctx: &mut ViewContext<PaneGroup>,
         pane_contents: &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
         user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
@@ -1066,7 +1049,6 @@ impl PaneGroup {
                 let (terminal_view, terminal_manager) = PaneGroup::create_session(
                     startup_directory,
                     HashMap::new(),
-                    resources,
                     block_list,
                     user_default_shell_unsupported_banner_model_handle,
                     view_size,
@@ -1465,7 +1447,6 @@ impl PaneGroup {
     // Zap:删除 handle_share_session_modal_event(云端 shared session 弹窗)
 
     fn new_internal(
-        tips_completed: ModelHandle<TipsCompleted>,
         user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
         model_event_sender: Option<SyncSender<ModelEvent>>,
         initial_layout_callback: InitialLayoutCallback,
@@ -1476,17 +1457,12 @@ impl PaneGroup {
 
         let mut pane_contents = HashMap::new();
 
-        let resources = TerminalViewResources {
-            tips_completed: tips_completed.clone(),
-            model_event_sender: model_event_sender.clone(),
-        };
 
         let view_bounds = Self::estimated_view_bounds(ctx);
 
         let mut pane_history = Vec::new();
 
         let (pane_data, initial_focus) = initial_layout_callback(
-            resources,
             &mut pane_contents,
             &mut pane_history,
             view_bounds,
@@ -1567,7 +1543,6 @@ impl PaneGroup {
         let active_file_model = ctx.add_model(|_| ActiveFileModel::new());
 
         let mut pane_group = Self {
-            tips_completed,
             user_default_shell_unsupported_banner_model_handle,
             model_event_sender,
             panes: pane_data,
@@ -1620,7 +1595,6 @@ impl PaneGroup {
     #[allow(clippy::too_many_arguments)]
     fn initial_single_terminal_pane(
         options: NewTerminalOptions,
-        resources: TerminalViewResources,
         unsupported_banner_model_handle: ModelHandle<BannerState>,
         view_bounds: RectF,
         model_event_sender: Option<SyncSender<ModelEvent>>,
@@ -1631,7 +1605,6 @@ impl PaneGroup {
         let (view, terminal_manager) = PaneGroup::create_session(
             options.initial_directory,
             options.env_vars,
-            resources,
             None,
             unsupported_banner_model_handle,
             view_bounds.size(),
@@ -1663,7 +1636,6 @@ impl PaneGroup {
     /// to the specification of the provided [`PanesLayout`].
     #[allow(clippy::too_many_arguments)]
     pub fn new_with_panes_layout(
-        tips_completed: ModelHandle<TipsCompleted>,
         user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
         panes_layout: PanesLayout,
         block_lists: Arc<HashMap<PaneUuid, Vec<SerializedBlockListItem>>>,
@@ -1674,8 +1646,7 @@ impl PaneGroup {
             user_default_shell_unsupported_banner_model_handle.clone();
         let model_event_sender_clone = model_event_sender.clone();
 
-        let initial_layout = move |resources: TerminalViewResources,
-                                   pane_contents: &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
+        let initial_layout = move |pane_contents: &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
                                    pane_history: &mut Vec<PaneId>,
                                    view_bounds: RectF,
                                    ctx: &mut ViewContext<Self>| {
@@ -1683,7 +1654,6 @@ impl PaneGroup {
                 PanesLayout::Snapshot(panes_snapshot) => Self::restore_pane_tree(
                     *panes_snapshot,
                     block_lists,
-                    resources.clone(),
                     ctx,
                     pane_contents,
                     unsupported_banner_model_handle.clone(),
@@ -1694,7 +1664,6 @@ impl PaneGroup {
                     log::warn!("Error restoring pane tree: {err:#}");
                     Self::initial_single_terminal_pane(
                         NewTerminalOptions::default(),
-                        resources,
                         unsupported_banner_model_handle,
                         view_bounds,
                         model_event_sender_clone,
@@ -1705,7 +1674,6 @@ impl PaneGroup {
                 }),
                 PanesLayout::SingleTerminal(options) => Self::initial_single_terminal_pane(
                     *options,
-                    resources,
                     unsupported_banner_model_handle,
                     view_bounds,
                     model_event_sender_clone,
@@ -1717,7 +1685,6 @@ impl PaneGroup {
         };
 
         Self::new_internal(
-            tips_completed,
             user_default_shell_unsupported_banner_model_handle,
             model_event_sender.clone(),
             Box::new(initial_layout),
@@ -1727,14 +1694,12 @@ impl PaneGroup {
 
     pub fn new_from_existing_pane(
         pane: Box<dyn AnyPaneContent>,
-        tips_completed: ModelHandle<TipsCompleted>,
         user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
         model_event_sender: Option<SyncSender<ModelEvent>>,
         ctx: &mut ViewContext<Self>,
     ) -> Self {
         let pane_id = pane.as_pane().id();
-        let initial_layout = move |_,
-                                   pane_contents: &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
+        let initial_layout = move |pane_contents: &mut HashMap<PaneId, Box<dyn AnyPaneContent>>,
                                    pane_history: &mut Vec<PaneId>,
                                    _: RectF,
 
@@ -1748,7 +1713,6 @@ impl PaneGroup {
             (PaneData::new(pane_id), initial_focus)
         };
         Self::new_internal(
-            tips_completed,
             user_default_shell_unsupported_banner_model_handle,
             model_event_sender,
             Box::new(initial_layout),
@@ -3077,7 +3041,6 @@ impl PaneGroup {
     fn create_session(
         startup_directory: Option<PathBuf>,
         env_vars: HashMap<OsString, OsString>,
-        resources: TerminalViewResources,
         restored_blocks: Option<&Vec<SerializedBlockListItem>>,
         user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
         initial_size: Vector2F,
@@ -3091,7 +3054,6 @@ impl PaneGroup {
         cfg_if::cfg_if! {
             if #[cfg(feature = "remote_tty")] {
                 let terminal_manager: ModelHandle<Box<dyn TerminalManager>> = crate::terminal::remote_tty::TerminalManager::create_model(
-                    resources,
                     initial_size,
                     model_event_sender,
                     ctx.window_id(),
@@ -3101,7 +3063,6 @@ impl PaneGroup {
                 let terminal_manager: ModelHandle<Box<dyn TerminalManager>> = crate::terminal::local_tty::TerminalManager::create_model(
                     startup_directory,
                     env_vars,
-                    resources,
                     restored_blocks,
                     user_default_shell_unsupported_banner_model_handle,
                     initial_size,
@@ -3119,7 +3080,6 @@ impl PaneGroup {
                         display_name: ShellName::blank(),
                         shell_type: ShellType::Zsh
                     },
-                    resources,
                     None,
                     initial_size,
                     ctx.window_id(),
@@ -3201,16 +3161,11 @@ impl PaneGroup {
         ctx: &mut ViewContext<Self>,
     ) -> (TerminalPane, ViewHandle<TerminalView>) {
         let uuid = Uuid::new_v4();
-        let resources = TerminalViewResources {
-            tips_completed: self.tips_completed.clone(),
-            model_event_sender: self.model_event_sender.clone(),
-        };
 
         let view_bounds = Self::estimated_view_bounds(ctx);
         let (view, terminal_manager) = PaneGroup::create_session(
             startup_directory,
             env_vars,
-            resources,
             None,
             self.user_default_shell_unsupported_banner_model_handle
                 .clone(),
@@ -3362,14 +3317,6 @@ impl PaneGroup {
             send_telemetry_from_ctx!(TelemetryEvent::SplitPane, ctx);
         }
 
-        self.tips_completed.update(ctx, |tips_completed, ctx| {
-            mark_feature_used_and_write_to_user_defaults(
-                Tip::Action(TipAction::SplitPane),
-                tips_completed,
-                ctx,
-            );
-            ctx.notify();
-        });
         self.add_pane_with_options(
             new_pane,
             AddPaneOptions {
