@@ -1,6 +1,6 @@
 # Giao diện kiểu VS Code cho STerm: thiết kế
 
-Ngày: 2026-12-14. Nhánh: `chore/lighten-sterm`. Trạng thái: chờ duyệt.
+Ngày: 2026-12-14. Nhánh: `chore/lighten-sterm`. Trạng thái: người dùng yêu cầu "giống hệt UI VS Code" và cho làm (2026-12-14). Phạm vi đã mở rộng so với bản đầu: thêm status bar, breadcrumbs, kích thước và icon theo VS Code.
 
 ## Mục đích
 
@@ -14,14 +14,18 @@ Lý do chung: app đã được cắt gọn (không còn AI), người dùng ch�
 2. Mở file từ cây file, từ link trong terminal hoặc từ code review thì ra tab file trong thanh tab đó.
 3. Hành vi tab kiểu VS Code: tab xem trước, không mở trùng, chấm "chưa lưu", mở cạnh tab đang dùng.
 4. Activity bar: cột icon dọc ở mép trái, luôn hiện (Explorer, Search, Code review).
-5. Màu sắc giống VS Code: bộ màu "Dark Modern" (mặc định của VS Code) và "Light Modern", chọn được trong Settings. Màu cho từng bề mặt (activity bar, sidebar, thanh tab, editor, terminal) và màu cú pháp code.
+5. Giống hệt VS Code về hình thức, đo bằng ảnh chụp cạnh nhau ở cùng kích thước cửa sổ: kích thước (activity bar 48 px, thanh tab 35 px, status bar 22 px, sidebar mặc định 300 px), khoảng cách, viền 1 px, cỡ chữ UI 13 px, icon kiểu codicon, hiệu ứng rê chuột và chọn.
+6. Status bar ở đáy cửa sổ (nền accent xanh trong Dark Modern): bên trái nhánh git và số thay đổi; bên phải dòng:cột, mã hoá, kiểu xuống dòng, ngôn ngữ của file đang xem. Với tab terminal chỉ hiện nhánh git và thư mục.
+7. Breadcrumbs phía trên nội dung tab file (đường dẫn file, bấm từng đoạn để mở cây thư mục tương ứng).
+8. Màu sắc giống VS Code: bộ màu "Dark Modern" (mặc định của VS Code) và "Light Modern", chọn được trong Settings. Màu cho từng bề mặt (activity bar, sidebar, thanh tab, editor, terminal) và màu cú pháp code.
 
 ## Không làm (v1)
 
-- Editor group nhiều cột kéo thả như VS Code (`pane_group` giữ nguyên cây pane).
-- Status bar, breadcrumbs, minimap.
+- Đổi kiến trúc `pane_group` (giữ nguyên cây pane).
+- Minimap và editor group nhiều cột kéo thả: phạm vi kỹ thuật quá lớn so với `pane_group` hiện tại. Đây là chỗ duy nhất "giống hệt" không đạt; chia đôi vẫn dùng chia pane có sẵn trong tab.
 - Command palette hay phím tắt mới. Giữ phím hiện có.
 - Đổi cách lưu session. Restore phải tiếp tục chạy.
+- Title bar tuỳ biến và menu bar trong cửa sổ (giữ khung cửa sổ gốc của hệ điều hành).
 
 ## Hiện trạng (đã đọc code)
 
@@ -75,6 +79,12 @@ Người dùng chọn A + B. Mình bổ sung phần màu (mục Thiết kế 4),
 
 - Panel trái kéo rộng được như hiện tại, đóng mở bằng activity bar.
 - Thanh tab ngang là mặc định. Tab dọc (`VerticalTabs`) vẫn là cài đặt tuỳ chọn, hưởng cùng quy tắc mở file.
+
+### 3b. Status bar và breadcrumbs
+
+- Status bar là một view mới ở đáy `Workspace`, cao 22 px, nền theo token `status_bar` (accent xanh `#007ACC`-họ trong Dark Modern, bản Modern dùng giá trị chính thức khi builder đối chiếu). Mỗi mục là một nút nhỏ rê chuột có nền sáng hơn.
+- Dữ liệu: nhánh git và số thay đổi lấy từ chip context hiện có; dòng:cột, mã hoá, kiểu xuống dòng, ngôn ngữ lấy từ `CodeView`/editor của tab đang chọn. Chưa có thì ẩn mục đó.
+- Breadcrumbs là hàng cao 22 px phía trên nội dung tab file, chỉ cho tab file.
 
 ### 4. Màu sắc (giống VS Code)
 
