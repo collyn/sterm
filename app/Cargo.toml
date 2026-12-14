@@ -432,7 +432,6 @@ default = [
     "render_continuous_block_selections_with_single_border",
     "settings_import",
     "shared_with_me",
-    "block_toolbelt_save_as_workflow",
     "remove_alt_screen_padding",
     "less_horizontal_terminal_padding",
     "external_agent_mode_context",
@@ -440,9 +439,7 @@ default = [
     "minimalist_ui",
     "avatar_in_tab_bar",
     "full_screen_zen_mode",
-    "workflow_aliases",
     "ligatures",
-    "dynamic_workflow_enums",
     "rect_selection",
     "reload_stale_conversation_files",
     "warp_packs",
@@ -473,7 +470,6 @@ default = [
     "ai_context_menu_code",
     "agent_decides_command_execution",
     "linked_code_blocks",
-    "drive_objects_as_context",
     "profiles_design_revamp",
     "multi_profile",
     "tabbed_editor_view",
@@ -571,7 +567,6 @@ default = [
 # Enable this feature to automatically perform heap profiling.  NOTE: This will
 # substantially slow down program execution.
 dhat_heap_profiling = ["dep:dhat"]
-dynamic_workflow_enums = []
 editable_markdown_mermaid = []
 default_adeberry_theme = []
 drag_tabs_to_windows = []
@@ -695,7 +690,6 @@ integration_tests = [
     "warp_core/integration_tests",
 ]
 traces = []
-workflow_aliases = []
 rect_selection = []
 alacritty_settings_import = []
 shared_with_me = []
@@ -703,7 +697,6 @@ ai_rules = []
 am_workflows = []
 less_horizontal_terminal_padding = []
 shell_selector = []
-block_toolbelt_save_as_workflow = []
 blocklist_markdown_table_rendering = []
 blocklist_markdown_images = []
 minimalist_ui = []
@@ -716,7 +709,6 @@ cycle_next_command_suggestion = []
 multi_workspace = []
 ime_marked_text = []
 partial_next_command_suggestions = []
-drive_objects_as_context = []
 iterm_images = []
 validate_autosuggestions = []
 autoupdate_ui_revamp = []

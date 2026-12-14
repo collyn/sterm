@@ -103,9 +103,6 @@ pub enum FeatureFlag {
     /// Adds Alacritty as a supported terminal to import settings from.
     AlacrittySettingsImport,
 
-    /// Enable dynamic enum parameter types for workflow arguments
-    DynamicWorkflowEnums,
-
     /// Enables next action prediction within Zap, powered by AI.
     AgentPredict,
 
@@ -128,9 +125,6 @@ pub enum FeatureFlag {
     /// Enables the shell selector, allowing us to open a new tab in
     /// a shell other than the default shell.
     ShellSelector,
-
-    /// Replaces the bookmark button with a "save as workflow" button.
-    BlockToolbeltSaveAsWorkflow,
 
     /// Lazily builds scenes at render time instead of eagerly when a view
     /// changes.
@@ -155,9 +149,6 @@ pub enum FeatureFlag {
 
     /// Adds avatar to the tab bar.
     AvatarInTabBar,
-
-    /// Adds aliases for executing Zap Drive workflows.
-    WorkflowAliases,
 
     SshDragAndDrop,
     DragTabsToWindows,
@@ -291,9 +282,6 @@ pub enum FeatureFlag {
 
     /// Enables code symbols in AI context menu
     AIContextMenuCode,
-
-    /// Enables Zap Drive objects (like workflows) as context in AI context menu
-    DriveObjectsAsContext,
 
     /// Expands code diff edits to replace the current pane instead of opening in a new tab.
     ExpandEditToPane,
