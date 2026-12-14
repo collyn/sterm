@@ -2,7 +2,9 @@
 
 > 本文件是给在本仓库中工作的 AI/自动化 agent 的导航文档。它汇总了仓库的整体架构、Cargo 工作区中每个 crate 的职责、`app/` 主二进制下各子模块的边界,以及在做改动前必须遵守的工程约定。
 >
-> **Đang làm nhẹ STerm (nhánh `chore/lighten-sterm`):** nhiều tính năng đã hoặc sắp bị cắt, nên bản đồ code ở mục 1–4 và 6 có thể cũ. Kiểm lại bằng CodeGraph trước khi tin. Phạm vi giữ/cắt: `docs/superpowers/specs/`.
+> **Đang làm nhẹ STerm (nhánh `chore/lighten-sterm`):** nhiều tính năng đã bị cắt, nên bản đồ code ở mục 1–4 và 6 có thể cũ. Kiểm lại bằng CodeGraph trước khi tin. Phạm vi giữ/cắt: `docs/superpowers/specs/`.
+>
+> Đã cắt (không còn trong cây): AI chat/agent tích hợp, input classifier, Warp Drive, Workflows, Env var collections, cloud notebooks, Voltron, Vim mode, shared session, tab/launch configs, MCP (kể cả `rmcp`), onboarding (crate `onboarding`), welcome tips, changelog, voice, `genai`, `computer_use`. Resource center chỉ còn panel phím tắt (`ToggleKeybindingsPage`, cmd-/).
 
 ---
 
