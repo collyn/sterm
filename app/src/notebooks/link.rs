@@ -20,10 +20,7 @@ use warpui::{
 use crate::util::file::external_editor::EditorSettings;
 #[cfg(feature = "local_fs")]
 use crate::util::openable_file_type::{is_supported_image_file, resolve_file_target, FileTarget};
-use crate::{
-    terminal::model::session::Session,
-    workspace::ActiveSession,
-};
+use crate::{terminal::model::session::Session, workspace::ActiveSession};
 
 use super::file::is_markdown_file;
 

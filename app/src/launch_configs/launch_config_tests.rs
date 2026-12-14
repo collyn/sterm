@@ -1,4 +1,3 @@
-
 use crate::{
     app_state::{
         AppState, BranchSnapshot, LeafContents, LeafSnapshot, NotebookPaneSnapshot, PaneFlex,
@@ -73,7 +72,9 @@ fn test_config_from_snapshot_filters_tabs() {
             PaneNodeSnapshot::Leaf(LeafSnapshot {
                 is_focused: true,
                 custom_vertical_tabs_title: None,
-                contents: LeafContents::Notebook(NotebookPaneSnapshot::LocalFileNotebook { path: None }),
+                contents: LeafContents::Notebook(NotebookPaneSnapshot::LocalFileNotebook {
+                    path: None,
+                }),
             }),
         )],
     }));

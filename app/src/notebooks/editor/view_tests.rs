@@ -31,8 +31,7 @@ use crate::test_util::settings::initialize_settings_for_tests;
 use crate::workspace::ActiveSession;
 use crate::UserWorkspaces;
 use crate::{
-    search::files::model::FileSearchModel,
-    GlobalResourceHandles, GlobalResourceHandlesProvider,
+    search::files::model::FileSearchModel, GlobalResourceHandles, GlobalResourceHandlesProvider,
 };
 
 /// Container for a [`RichTextEditorView`] in unit tests.
@@ -544,22 +543,14 @@ fn test_run_command_from_text_selection() {
             // If the cursor is in a command block, cmd-enter should auto-select it.
             editor.selection_start(8.into(), false, ctx);
             editor.run_selected_commands(ctx);
-            let selected_command = editor
-                .model
-                .as_ref(ctx)
-                .selected_command_text(ctx)
-                .unwrap();
+            let selected_command = editor.model.as_ref(ctx).selected_command_text(ctx).unwrap();
             assert_eq!(selected_command, "echo hi");
 
             // If the text cursor was in one command block, but another is selected, cmd-enter
             // should run the selected command.
             editor.command_down(ctx);
             editor.run_selected_commands(ctx);
-            let selected_command = editor
-                .model
-                .as_ref(ctx)
-                .selected_command_text(ctx)
-                .unwrap();
+            let selected_command = editor.model.as_ref(ctx).selected_command_text(ctx).unwrap();
             assert_eq!(selected_command, "echo hello");
         });
     })

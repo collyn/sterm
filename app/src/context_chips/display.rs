@@ -3,7 +3,10 @@ use std::sync::Arc;
 use crate::context_chips::display_chip::format_git_branch_command;
 use crate::settings::InputSettings;
 use crate::terminal::model_events::ModelEventDispatcher;
-use crate::{completer::SessionContext, context_chips::display_chip::DisplayChipAction, terminal::input::MenuPositioningProvider};
+use crate::{
+    completer::SessionContext, context_chips::display_chip::DisplayChipAction,
+    terminal::input::MenuPositioningProvider,
+};
 use std::path::PathBuf;
 use warp_core::features::FeatureFlag;
 use warpui::{
@@ -63,7 +66,6 @@ pub struct PromptDisplay {
 
     /// Whether this terminal is viewing a shared session.
     is_shared_session_viewer: bool,
-
 }
 
 const PROMPT_CHIP_DISPLAY_ID: &str = "PromptChipDisplay";
@@ -76,9 +78,7 @@ pub enum PromptDisplayAction {
 pub enum PromptDisplayEvent {
     OpenFile(String),
     OpenTextFileInCodeEditor(String),
-    ToggleMenu {
-        open: bool,
-    },
+    ToggleMenu { open: bool },
     OpenCodeReview,
     OpenCommandPaletteFiles,
     TryExecuteCommand(String),

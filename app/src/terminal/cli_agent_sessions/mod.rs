@@ -7,7 +7,6 @@ use std::collections::{HashMap, HashSet};
 
 use warpui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 
-
 use self::listener::CLIAgentSessionListener;
 use super::CLIAgent;
 use event::{CLIAgentEvent, CLIAgentEventType};
@@ -20,8 +19,7 @@ pub enum CLIAgentSessionStatus {
     Blocked { message: Option<String> },
 }
 
-impl CLIAgentSessionStatus {
-}
+impl CLIAgentSessionStatus {}
 
 /// Rich context accumulated from CLI agent session events.
 #[derive(Debug, Clone, Default)]

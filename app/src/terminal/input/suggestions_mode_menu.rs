@@ -4,7 +4,10 @@
 //! - HistoryUp
 //! - CompletionSuggestions
 
-use super::{Input, InputAction, MenuPositioning, HISTORY_DETAILS_VIEW_WIDTH_REQUIREMENT, TERMINAL_VIEW_PADDING_LEFT};
+use super::{
+    Input, InputAction, MenuPositioning, HISTORY_DETAILS_VIEW_WIDTH_REQUIREMENT,
+    TERMINAL_VIEW_PADDING_LEFT,
+};
 use crate::appearance::Appearance;
 use crate::input_suggestions::{
     DETAILS_PANEL_MARGIN, DETAILS_PANEL_PADDING, HISTORY_DETAILS_PANEL_WIDTH,
@@ -12,9 +15,8 @@ use crate::input_suggestions::{
 };
 use crate::themes::theme::WarpTheme;
 use warpui::elements::{
-    Border, ConstrainedBox, Container, CornerRadius, DragBarSide,
-    DropShadow, Element, Empty, Flex, ParentElement, Radius, Resizable, Shrinkable,
-    SizeConstraintCondition, SizeConstraintSwitch,
+    Border, ConstrainedBox, Container, CornerRadius, DragBarSide, DropShadow, Element, Empty, Flex,
+    ParentElement, Radius, Resizable, Shrinkable, SizeConstraintCondition, SizeConstraintSwitch,
 };
 use warpui::presenter::ChildView;
 
@@ -186,5 +188,4 @@ impl Input {
             .with_margin_right(margin)
             .finish()
     }
-
 }

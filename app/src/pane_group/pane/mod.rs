@@ -22,7 +22,14 @@ use std::{any::Any, fmt::Display};
 
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::view_components::action_button::ActionButton;
-use crate::{code::view::CodeView, menu::MenuItem, notebooks::file::FileNotebookView, settings::PaneSettings, settings_view::SettingsView, terminal::{available_shells::AvailableShell, TerminalView}};
+use crate::{
+    code::view::CodeView,
+    menu::MenuItem,
+    notebooks::file::FileNotebookView,
+    settings::PaneSettings,
+    settings_view::SettingsView,
+    terminal::{available_shells::AvailableShell, TerminalView},
+};
 use serde::{Deserialize, Serialize};
 use url::Url;
 use warp_core::HostId;
@@ -164,14 +171,10 @@ impl PaneId {
         Self::new_from_ctx(IPaneType::Code, ctx)
     }
 
-
     /// Creates a [`PaneId`] from a [`ViewContext<PaneView<SettingsView>>`]
     pub fn from_settings_pane_ctx(ctx: &ViewContext<PaneView<SettingsView>>) -> Self {
         Self::new_from_ctx(IPaneType::Settings, ctx)
     }
-
-
-
 
     pub fn from_welcome_pane_ctx(ctx: &ViewContext<PaneView<WelcomeView>>) -> Self {
         Self::new_from_ctx(IPaneType::Welcome, ctx)
@@ -194,7 +197,6 @@ impl PaneId {
         Self::new(IPaneType::Code, code_pane_view)
     }
 
-
     // Zap Wave 7-3:`from_environment_management_pane_view` 随 ambient-agent UI 子系统
     // 物理删。
 
@@ -204,9 +206,6 @@ impl PaneId {
     ) -> Self {
         Self::new(IPaneType::Settings, settings_pane_view)
     }
-
-
-
 
     pub fn from_welcome_pane_view(welcome_pane_view: &ViewHandle<PaneView<WelcomeView>>) -> Self {
         Self::new(IPaneType::Welcome, welcome_pane_view)

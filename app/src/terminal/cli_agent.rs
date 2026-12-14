@@ -17,11 +17,11 @@ use warp_editor::content::{buffer::Buffer, markdown::MarkdownStyle};
 
 use warpui::{AppContext, SingletonEntity};
 
-use warp_core::ui::color::CLAUDE_ORANGE;
 use crate::server::telemetry::CLIAgentType;
 use crate::ui_components::icons::Icon;
 use crate::workspaces::user_workspaces::UserWorkspaces;
 use warp_completer::parsers::simple::top_level_command;
+use warp_core::ui::color::CLAUDE_ORANGE;
 use warp_util::path::EscapeChar;
 
 /// UID for the Uber team.
@@ -346,7 +346,6 @@ impl CLIAgent {
     }
 }
 
-
 fn export_review_comment_for_cli_prompt(comment: &str) -> String {
     let mut result = parse_markdown(comment)
         .map(|parsed| {
@@ -384,7 +383,6 @@ pub fn build_diff_hunk_prompt(
          -- run `git diff` to see the full context."
     )
 }
-
 
 /// Builds a prompt for a single-line text selection suitable for writing to a CLI agent's PTY.
 /// Prefixes the literal text with its file path and line number for context.

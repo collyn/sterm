@@ -385,7 +385,6 @@ impl Entity for KeyboardNavigableButtons {
     type Event = KeyboardNavigableButtonsEvent;
 }
 
-
 fn render_recommended_badge(appearance: &Appearance) -> Box<dyn Element> {
     let theme = appearance.theme();
     Container::new(

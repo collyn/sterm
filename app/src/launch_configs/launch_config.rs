@@ -149,9 +149,7 @@ impl TryFrom<PaneNodeSnapshot> for PaneTemplateType {
                 | LeafContents::Code(_)
                 | LeafContents::Settings(_)
                 | LeafContents::CodeReview(_)
-                | LeafContents::Welcome { .. } => {
-                    Err(())
-                }
+                | LeafContents::Welcome { .. } => Err(()),
             },
         }
     }

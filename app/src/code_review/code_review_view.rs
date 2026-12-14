@@ -7,11 +7,41 @@ use std::{
     sync::Arc,
 };
 
-use crate::{code::editor::comment_editor::DEFAULT_COMMENT_MAX_WIDTH, code_review::diff_state::InvalidationSource, coding_panel_enablement_state::CodingPanelEnablementState};
+use crate::{
+    code::editor::comment_editor::DEFAULT_COMMENT_MAX_WIDTH,
+    code_review::diff_state::InvalidationSource,
+    coding_panel_enablement_state::CodingPanelEnablementState,
+};
 
-use crate::{code::editor::view::CodeEditorRenderOptions, code::editor::{CommentEditor, CommentEditorEvent, EditorCommentsModel, EditorReviewComment}, code_review::comments::ReviewCommentBatch};
-use crate::{code::{editor::{view::{CodeEditorEvent, CodeEditorView}, GutterHoverTarget}, editor_management::CodeEditorStatus, local_code_editor::{render_unsaved_circle_with_tooltip, LocalCodeEditorEvent, LocalCodeEditorView}, view::PendingSaveIntent}, code_review::{comments::AttachedReviewCommentTarget, diff_state::{DiffHunk, DiffLineType, DiffMode, DiffState, DiffStateModel, DiffStateModelEvent, DiffStats, FileDiff, FileDiffAndContent, FileStatusInfo, GitDiffWithBaseContent, GitFileStatus, InvalidationBehavior}, editor_state::CodeReviewEditorState, hidden_lines::calculate_hidden_lines, telemetry_event::{CodeReviewTelemetryEvent, PaneStateChange}}};
-
+use crate::{
+    code::editor::view::CodeEditorRenderOptions,
+    code::editor::{CommentEditor, CommentEditorEvent, EditorCommentsModel, EditorReviewComment},
+    code_review::comments::ReviewCommentBatch,
+};
+use crate::{
+    code::{
+        editor::{
+            view::{CodeEditorEvent, CodeEditorView},
+            GutterHoverTarget,
+        },
+        editor_management::CodeEditorStatus,
+        local_code_editor::{
+            render_unsaved_circle_with_tooltip, LocalCodeEditorEvent, LocalCodeEditorView,
+        },
+        view::PendingSaveIntent,
+    },
+    code_review::{
+        comments::AttachedReviewCommentTarget,
+        diff_state::{
+            DiffHunk, DiffLineType, DiffMode, DiffState, DiffStateModel, DiffStateModelEvent,
+            DiffStats, FileDiff, FileDiffAndContent, FileStatusInfo, GitDiffWithBaseContent,
+            GitFileStatus, InvalidationBehavior,
+        },
+        editor_state::CodeReviewEditorState,
+        hidden_lines::calculate_hidden_lines,
+        telemetry_event::{CodeReviewTelemetryEvent, PaneStateChange},
+    },
+};
 
 use crate::{
     code::editor::line::EditorLineLocation,
@@ -31,9 +61,9 @@ use crate::{
     terminal::view::{TerminalAction, TerminalView},
     util::bindings::{custom_tag_to_keystroke, CustomAction},
     view_components::action_button::{
-            ActionButton, ActionButtonTheme, AdjoinedSide, ButtonSize, DangerPrimaryTheme,
-            KeystrokeSource, NakedTheme, PaneHeaderTheme, SecondaryTheme,
-        },
+        ActionButton, ActionButtonTheme, AdjoinedSide, ButtonSize, DangerPrimaryTheme,
+        KeystrokeSource, NakedTheme, PaneHeaderTheme, SecondaryTheme,
+    },
     workspace::{ToastStack, Workspace, WorkspaceAction},
 };
 
@@ -5502,8 +5532,6 @@ impl CodeReviewView {
     pub fn has_unsaved_changes(&self, ctx: &AppContext) -> bool {
         !self.get_unsaved_file_paths(ctx).is_empty()
     }
-
-
 
     /// Configures the code review view to display and scroll to a specific imported comment.
     /// Sets the diff base, expands the comment list, and queues a jump to the comment location.

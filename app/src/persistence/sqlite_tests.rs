@@ -2,7 +2,6 @@
 use std::fs;
 use std::{path::PathBuf, sync::Arc};
 
-
 use crate::{
     app_state::{
         AppState, CodePaneSnapShot, CodePaneTabSnapshot, LeafContents, LeafSnapshot,

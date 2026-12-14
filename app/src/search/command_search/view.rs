@@ -22,7 +22,25 @@ use warpui::{
     ViewContext, ViewHandle, WeakViewHandle,
 };
 
-use crate::{appearance::Appearance, auth::{AuthState, AuthStateProvider}, completer::SessionContext, search::{command_search::searcher::{CommandSearchItemAction, CommandSearchMixer}, result_renderer::{QueryResultRenderer, QueryResultRendererStyles}, search_bar::{SearchBar, SearchBarEvent, SearchBarState, SearchResultOrdering}, QueryFilter}, send_telemetry_from_ctx, server::telemetry::TelemetryEvent, terminal::{input::MenuPositioning, model::session::SessionId, resizable_data::{ModalType, ResizableData, DEFAULT_UNIVERSAL_SEARCH_WIDTH}, History, HistoryEvent}};
+use crate::{
+    appearance::Appearance,
+    auth::{AuthState, AuthStateProvider},
+    completer::SessionContext,
+    search::{
+        command_search::searcher::{CommandSearchItemAction, CommandSearchMixer},
+        result_renderer::{QueryResultRenderer, QueryResultRendererStyles},
+        search_bar::{SearchBar, SearchBarEvent, SearchBarState, SearchResultOrdering},
+        QueryFilter,
+    },
+    send_telemetry_from_ctx,
+    server::telemetry::TelemetryEvent,
+    terminal::{
+        input::MenuPositioning,
+        model::session::SessionId,
+        resizable_data::{ModalType, ResizableData, DEFAULT_UNIVERSAL_SEARCH_WIDTH},
+        History, HistoryEvent,
+    },
+};
 
 use super::{
     history::history_data_source_for_session,
@@ -212,8 +230,10 @@ impl CommandSearchView {
                     match history_event {
                         HistoryEvent::Initialized(id) => {
                             if id == &session_id {
-                                let source =
-                                    history_data_source_for_session(session_id, History::as_ref(ctx));
+                                let source = history_data_source_for_session(
+                                    session_id,
+                                    History::as_ref(ctx),
+                                );
                                 mixer.add_async_source(
                                     source,
                                     HashSet::from([QueryFilter::History]),

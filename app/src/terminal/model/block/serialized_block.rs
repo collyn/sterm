@@ -1,7 +1,5 @@
-
 use crate::terminal::model::block::{
-    has_block_failed, Block, BlockState, PromptInfo,
-    MAX_SERIALIZED_STYLIZED_OUTPUT_LINES,
+    has_block_failed, Block, BlockState, PromptInfo, MAX_SERIALIZED_STYLIZED_OUTPUT_LINES,
 };
 use crate::terminal::model::session::SessionId;
 use crate::terminal::model::BlockId;

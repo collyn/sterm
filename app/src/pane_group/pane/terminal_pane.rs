@@ -3,13 +3,23 @@
 use crate::pane_group::CodeSource;
 use std::sync::mpsc::SyncSender;
 
-
 use warpui::{
     AppContext, EntityId, ModelHandle, SingletonEntity, ViewContext, ViewHandle, WindowId,
 };
 
-use crate::{app_state::{LeafContents, TerminalPaneSnapshot}, pane_group::{self, Direction, PaneGroup}, persistence::{BlockCompleted, ModelEvent}, session_management::SessionNavigationData, terminal::cli_agent_sessions::CLIAgentSessionsModel, terminal::{general_settings::GeneralSettings, shared_session::SharedSessionStatus, view::Event, TerminalManager, TerminalView}, view_components::ToastFlavor, workspace::{sync_inputs::SyncedInputState, PaneViewLocator}};
-
+use crate::{
+    app_state::{LeafContents, TerminalPaneSnapshot},
+    pane_group::{self, Direction, PaneGroup},
+    persistence::{BlockCompleted, ModelEvent},
+    session_management::SessionNavigationData,
+    terminal::cli_agent_sessions::CLIAgentSessionsModel,
+    terminal::{
+        general_settings::GeneralSettings, shared_session::SharedSessionStatus, view::Event,
+        TerminalManager, TerminalView,
+    },
+    view_components::ToastFlavor,
+    workspace::{sync_inputs::SyncedInputState, PaneViewLocator},
+};
 
 use warp_core::execution_mode::AppExecutionMode;
 
@@ -177,7 +187,6 @@ impl PaneContent for TerminalPane {
                 group.send_sync_event_to_session(terminal_pane_id, &event, ctx);
             }
         }
-
     }
 
     fn detach(
@@ -623,4 +632,3 @@ fn handle_terminal_view_event(
         log::warn!("Session {terminal_pane_id:?} not found");
     }
 }
-

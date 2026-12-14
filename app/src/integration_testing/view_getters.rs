@@ -7,7 +7,20 @@
 
 use crate::view_components::find::FindEvent;
 use crate::view_components::find::FindModel;
-use crate::{input_suggestions::InputSuggestions, pane_group::{PaneGroup, PaneView}, root_view::RootView, search::{command_palette::{self}, command_search::view::CommandSearchView}, settings_view::keybindings::KeybindingsView, terminal::{input::Input, TerminalView}, themes::theme_chooser::ThemeChooser, view_components::find::Find, workspace::Workspace};
+use crate::{
+    input_suggestions::InputSuggestions,
+    pane_group::{PaneGroup, PaneView},
+    root_view::RootView,
+    search::{
+        command_palette::{self},
+        command_search::view::CommandSearchView,
+    },
+    settings_view::keybindings::KeybindingsView,
+    terminal::{input::Input, TerminalView},
+    themes::theme_chooser::ThemeChooser,
+    view_components::find::Find,
+    workspace::Workspace,
+};
 use warpui::Entity;
 use warpui::{async_assert, integration::AssertionCallback, App, View, ViewHandle, WindowId};
 

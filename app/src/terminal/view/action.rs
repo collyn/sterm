@@ -18,18 +18,18 @@ use crate::terminal::shared_session::SharedSessionActionSource;
 use crate::terminal::ssh::error::SshErrorBlockAction;
 use crate::terminal::view::RichContentSecretTooltipInfo;
 use crate::terminal::{
-        block_list_element::{
-            BlockHoverAction, BlockListMenuSource, BlockSelectAction, BlockTextSelectAction,
-        },
-        block_list_viewport::OverhangingBlock,
-        model::{
-            index::Point,
-            mouse::MouseState,
-            selection::{SelectAction, SelectionDirection},
-            terminal_model::{BlockIndex, WithinModel},
-            SecretHandle,
-        },
-    };
+    block_list_element::{
+        BlockHoverAction, BlockListMenuSource, BlockSelectAction, BlockTextSelectAction,
+    },
+    block_list_viewport::OverhangingBlock,
+    model::{
+        index::Point,
+        mouse::MouseState,
+        selection::{SelectAction, SelectionDirection},
+        terminal_model::{BlockIndex, WithinModel},
+        SecretHandle,
+    },
+};
 
 use super::inline_banner::{OpenInWarpBannerAction, VimModeBannerAction};
 use super::{

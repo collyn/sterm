@@ -1,7 +1,7 @@
 use warpui::{platform::WindowStyle, App};
 
 use crate::{
-    auth::AuthManager,    network::NetworkStatus,
+    auth::AuthManager, network::NetworkStatus,
     settings_view::keybindings::KeybindingChangedNotifier, system::SystemStats,
     test_util::settings::initialize_settings_for_tests,
     workspaces::user_workspaces::UserWorkspaces,

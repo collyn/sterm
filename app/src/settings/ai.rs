@@ -5,11 +5,8 @@
 
 use std::collections::HashMap;
 
-
 use crate::report_if_error;
-use warpui::{
-    AppContext, ModelContext, SingletonEntity,
-};
+use warpui::{AppContext, ModelContext, SingletonEntity};
 
 use settings::{
     define_settings_group, RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud,

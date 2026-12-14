@@ -22,7 +22,8 @@ use crate::ui_components::blended_colors;
 use crate::ui_components::icons;
 use crate::workspace::tab_settings::TabSettings;
 use warpui::elements::{
-    ConstrainedBox, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize, ParentElement, Shrinkable,
+    ConstrainedBox, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize, ParentElement,
+    Shrinkable,
 };
 use warpui::prelude::{ChildView, Container};
 use warpui::text_layout::ClipConfig;
@@ -90,7 +91,8 @@ impl TerminalView {
 
         // Prefer CLI agent session text before the terminal title,
         // matching the vertical-tab behavior in terminal_primary_line_data().
-        let new_pane_title = selected_cli_agent_title.unwrap_or_else(|| self.terminal_title.clone());
+        let new_pane_title =
+            selected_cli_agent_title.unwrap_or_else(|| self.terminal_title.clone());
         self.pane_configuration.update(ctx, |pane_config, ctx| {
             pane_config.set_title(new_pane_title, ctx);
             pane_config.notify_header_content_changed(ctx);

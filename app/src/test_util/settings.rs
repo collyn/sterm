@@ -14,7 +14,7 @@ pub fn initialize_settings_for_tests_with_mode(
     is_sandboxed: bool,
 ) {
     use crate::{
-            search::command_search::settings::CommandSearchSettings,
+        search::command_search::settings::CommandSearchSettings,
         settings::{
             app_icon::AppIconSettings, app_installation_detection::UserAppInstallDetectionSettings,
             init_and_register_user_preferences, language::LanguageSettings,
@@ -22,8 +22,8 @@ pub fn initialize_settings_for_tests_with_mode(
             AliasExpansionSettings, AppEditorSettings, AutoupdateSettings, BlockVisibilitySettings,
             CodeSettings, DebugSettings, EmacsBindingsSettings, FontSettings, GPUSettings,
             InputModeSettings, InputSettings, NativePreferenceSettings, PaneSettings,
-            SameLinePromptBlockSettings, ScrollSettings, SelectionSettings,
-            SshSettings, ThemeSettings, VimBannerSettings, WarpDrivePrivacySettings,
+            SameLinePromptBlockSettings, ScrollSettings, SelectionSettings, SshSettings,
+            ThemeSettings, VimBannerSettings, WarpDrivePrivacySettings,
         },
         terminal::{
             general_settings::GeneralSettings, keys_settings::KeysSettings,

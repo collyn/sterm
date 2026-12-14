@@ -1,12 +1,10 @@
-
 cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {
         use std::path::Path;
         use crate::code_review::{diff_state::DiffMode, DiffSetScope};
-        
+
     }
 }
-
 
 /// Creates attachment reference and key for a set of changes based on scope and diff mode
 #[cfg(feature = "local_fs")]
@@ -45,4 +43,3 @@ pub fn create_attachment_reference_and_key(
         }
     }
 }
-

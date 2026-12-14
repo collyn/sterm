@@ -22,15 +22,12 @@ mod testing;
 mod tooltips;
 mod zero_state_block;
 
-
 use std::ops::Deref as _;
 
 use crate::terminal::input::inline_menu::InlineMenuPositioner;
 pub use crate::terminal::view::rich_content::{
-    RichContent, RichContentInsertionPosition,
-    RichContentMetadata,
+    RichContent, RichContentInsertionPosition, RichContentMetadata,
 };
-
 
 use super::cli_agent;
 use super::CLIAgent;
@@ -38,9 +35,7 @@ use crate::ai::loading::shimmering_warp_loading_text;
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::{settings::EditorLayout, EditorSettings};
 
-use crate::code_review::comments::{
-    AttachedReviewComment, PendingImportedReviewComment,
-};
+use crate::code_review::comments::{AttachedReviewComment, PendingImportedReviewComment};
 use crate::code_review::diff_state::{DiffMode, GitDeltaPreference};
 #[cfg(feature = "local_fs")]
 use crate::code_review::git_status_update::{
@@ -72,12 +67,11 @@ pub use self::link_detection::GridHighlightedLink;
 pub use self::link_detection::{RichContentLink, RichContentLinkTooltipInfo};
 use crate::settings::CodeSettings;
 
-pub use action::{TerminalAction};
+pub use action::TerminalAction;
 
 use crate::terminal::shared_session::protocol::{SessionEndedReason, SessionSourceType};
 pub use block_banner::{WithinBlockBanner, BLOCK_BANNER_HEIGHT};
-pub use init::{
-    init, CANCEL_COMMAND_KEYBINDING, };
+pub use init::{init, CANCEL_COMMAND_KEYBINDING};
 pub use inline_banner::{NotificationsDiscoveryBannerAction, NotificationsErrorBannerAction};
 #[cfg(feature = "local_fs")]
 use repo_metadata::repositories::{DetectedRepositories, RepoDetectionSource};
@@ -86,7 +80,6 @@ use warp_core::channel::ChannelState;
 use warpui::elements::{shimmering_text::ShimmeringTextStateHandle, ChildView};
 use warpui::fonts::Properties;
 use warpui::{ViewHandle, WeakModelHandle};
-
 
 use crate::auth::AuthManager;
 use crate::auth::AuthState;
@@ -100,14 +93,16 @@ use crate::context_chips::prompt_type::PromptType;
 use crate::context_chips::ContextChipKind;
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::persistence::{self, FinishedCommandMetadata};
+use crate::report_if_error;
+use crate::safe_warn;
 #[cfg(feature = "local_fs")]
 use crate::settings::import::model::ImportedConfigModel;
 use crate::settings::{
-    AliasExpansionSettings, AppEditorSettings,
-    BlockVisibilitySettings, BlockVisibilitySettingsChangedEvent, DebugSettings,
-    DebugSettingsChangedEvent, EmacsBindingsSettings, FontSettings, FontSettingsChangedEvent,
-    InputModeSettings, InputModeSettingsChangedEvent, InputSettings, PaneSettings,
-    PaneSettingsChangedEvent, SelectionSettings, VimBannerSettings,
+    AliasExpansionSettings, AppEditorSettings, BlockVisibilitySettings,
+    BlockVisibilitySettingsChangedEvent, DebugSettings, DebugSettingsChangedEvent,
+    EmacsBindingsSettings, FontSettings, FontSettingsChangedEvent, InputModeSettings,
+    InputModeSettingsChangedEvent, InputSettings, PaneSettings, PaneSettingsChangedEvent,
+    SelectionSettings, VimBannerSettings,
 };
 use crate::settings_view::flags;
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
@@ -172,8 +167,6 @@ use crate::workspace::sync_inputs::SyncedInputState;
 use crate::workspace::{CommandSearchOptions, OneTimeModalModel, ToastStack, WorkspaceAction};
 use crate::workspaces::user_workspaces::UserWorkspaces;
 use crate::ActiveSession as WindowActiveSession;
-use crate::{report_if_error};
-use crate::safe_warn;
 
 use crate::terminal::shared_session::protocol::{
     ParticipantId, Role, WindowSize as SessionSharingWindowSize,
@@ -265,17 +258,18 @@ use crate::editor::{AutosuggestionType, CrdtOperation, EditorAction};
 use crate::features::FeatureFlag;
 use crate::pane_group::SplitPaneState;
 use crate::pane_group::{
-    CodeReviewPanelArg, PaneConfiguration, PaneEvent, PaneGroupAction,
-    TerminalViewResources,
+    CodeReviewPanelArg, PaneConfiguration, PaneEvent, PaneGroupAction, TerminalViewResources,
 };
 use crate::resource_center::{
     mark_feature_used_and_write_to_user_defaults, Tip, TipHint, TipsCompleted,
 };
 use crate::server::telemetry::{
-    LinkOpenMethod, NotificationAgentVariant, PaletteSource, SecretInteraction, SlowBootstrapInfo, ToggleBlockFilterSource,
+    CommandCorrectionAcceptedType, CommandCorrectionEvent, NotificationsTurnedOnSource,
+    TelemetryEvent,
 };
 use crate::server::telemetry::{
-    CommandCorrectionAcceptedType, CommandCorrectionEvent, NotificationsTurnedOnSource, TelemetryEvent,
+    LinkOpenMethod, NotificationAgentVariant, PaletteSource, SecretInteraction, SlowBootstrapInfo,
+    ToggleBlockFilterSource,
 };
 use crate::session_management::{CommandContext, SessionNavigationPromptElements};
 use crate::terminal::alt_screen::alt_screen_element::AltScreenElement;
@@ -308,7 +302,10 @@ use crate::terminal::model::{
     ansi::{ClearMode, Handler},
     blocks::BlockListPoint,
 };
-use crate::terminal::view::inline_banner::{AliasExpansionBannerState, NotificationsDiscoveryBannerState, NotificationsErrorBannerState, VimModeBannerState};
+use crate::terminal::view::inline_banner::{
+    AliasExpansionBannerState, NotificationsDiscoveryBannerState, NotificationsErrorBannerState,
+    VimModeBannerState,
+};
 use crate::terminal::view::ssh_file_upload::FileUploadId;
 use crate::terminal::waterfall_gap_element::WaterfallGapElement;
 use crate::terminal::ShellHost;
@@ -342,9 +339,7 @@ use super::block_list_viewport::FindMatchScrollLocation;
 use super::event::SshLoginStatus;
 use super::find::FindOptions;
 use super::model::ansi::{SystemDetails, WarpificationUnavailableReason};
-use super::model::block::{
-    BlockSection, LONG_RUNNING_COMMAND_DURATION_MS,
-};
+use super::model::block::{BlockSection, LONG_RUNNING_COMMAND_DURATION_MS};
 use super::model::completions::ShellCompletion;
 use super::model::rich_content::RichContentType;
 use super::model::secrets::RichContentSecretTooltipInfo;
@@ -380,12 +375,12 @@ use bookmarks::render_floating_block_snapshot;
 use command_corrections::rules::generic::history::History as CommandCorrectionsHistoryRule;
 use init::{INPUT_BOX_VISIBLE_KEY, TOGGLE_BLOCK_FILTER_KEYBINDING};
 use inline_banner::{
-    render_alias_expansion_banner,  render_inline_notifications_discovery_banner,
+    render_alias_expansion_banner, render_inline_notifications_discovery_banner,
     render_inline_notifications_error_banner, render_inline_shared_session_ended_banner,
     render_inline_shared_session_started_banner, render_inline_ssh_wrapper_banner,
     render_open_in_warp_banner, render_shell_process_terminated_banner, render_vim_mode_banner,
-    AliasExpansionBanner, AliasExpansionBannerAction,  OpenInWarpBannerState, SSHBannerAction, SSHBannerState,
-    VimModeBannerAction,
+    AliasExpansionBanner, AliasExpansionBannerAction, OpenInWarpBannerState, SSHBannerAction,
+    SSHBannerState, VimModeBannerAction,
 };
 use warp_core::command::ExitCode;
 
@@ -791,8 +786,7 @@ impl InlineBannerType {
     pub fn is_visible_in_agent_view(&self) -> bool {
         match self {
             // Agent-related banners: visible in agent view
-            Self::PromptSuggestions
-            => true,
+            Self::PromptSuggestions => true,
             // Terminal-context banners: hidden in agent view
             Self::NotificationsDiscovery
             | Self::NotificationsError
@@ -836,7 +830,6 @@ struct InlineBannersState {
     /// this view.
     ssh_banners: HashMap<InlineBannerId, SSHBannerState>,
 
-
     alias_expansion_banner: AliasExpansionBanner,
 
     shared_session_banner_state: SharedSessionBanners,
@@ -849,7 +842,6 @@ struct InlineBannersState {
     open_in_warp_banner: Option<OpenInWarpBannerState>,
 
     vim_banner_state: Option<VimModeBannerState>,
-
 }
 
 impl InlineBannersState {
@@ -1504,7 +1496,6 @@ pub enum ContextMenuType {
     Prompt { position: Vector2F },
     /// Opened via right-clicking on the input box.
     Input { position: Vector2F },
-
 }
 
 impl ContextMenuType {
@@ -1930,8 +1921,6 @@ pub struct TerminalView {
     show_snackbar: bool,
     hover_near_snackbar_area: bool,
 
-
-
     // TODO(suraj): consider flattening this to the [`SharedSessionKind`]
     // and adding a `Unshared` variant to it. This would require [`SharedSessionKind::Sharer`]
     // and [`SharedSessionKind::Viewer`] to store some common struct for common fields.
@@ -2015,7 +2004,6 @@ pub struct TerminalView {
 
     is_todo_popup_visible: bool,
 
-
     /// Per-repo git status model for the current repository, if any.
     #[cfg(feature = "local_fs")]
     git_repo_status: Option<ModelHandle<GitRepoStatusModel>>,
@@ -2029,17 +2017,12 @@ pub struct TerminalView {
     /// A list of callbacks to run on the next [`ModelEvent::AfterBlockCompleted`] received.
     block_completed_callbacks: Vec<TerminalViewCallback>,
 
-
-
     /// The title of the terminal view to show when there is no selected conversation.
     terminal_title: String,
 
     // If there is a selected conversation in the view before bootstrapping (from loading a conversation into a new pane),
     // we want to keep the title as the conversation title, so we should ignore the model event setting the title after bootstrapping finishes
     ignore_next_set_title_event: bool,
-
-
-
 
     /// Mouse state handle for the ambient agent cancel button in the pane header.
 
@@ -2062,12 +2045,9 @@ pub struct TerminalView {
     /// (tab close, update relaunch, etc.) are not attributed to agent commands.
     manual_pty_shutdown_requested: bool,
 
-
     /// Tracks the view ID of an inserted pending user query block, if any.
     /// Used to remove the block when summarization completes or is cancelled.
     pending_user_query_view_id: Option<EntityId>,
-
-
 
     /// When viewer-driven sizing is active on the sharer, this stores the
     /// viewer's last reported (rows, cols).
@@ -3033,13 +3013,10 @@ impl TerminalView {
         self.block_completed_callbacks.push(Box::new(callback));
     }
 
-
     fn can_pop_nested_ambient_agent_view(&self, _ctx: &AppContext) -> bool {
         // openWarp:ambient_agent 已删除,nested agent view 永远不存在。
         false
     }
-
-
 
     #[cfg(feature = "local_fs")]
     fn handle_git_repo_status_event(&mut self, ctx: &mut ViewContext<Self>) {
@@ -3154,9 +3131,6 @@ impl TerminalView {
         }
     }
 
-
-
-
     pub fn attach_path_as_context(&mut self, path: &Path, ctx: &mut ViewContext<Self>) {
         // If a CLI agent is running, write the path directly to the PTY.
         if self.active_cli_agent(ctx).is_some() {
@@ -3172,16 +3146,6 @@ impl TerminalView {
             ctx.notify();
         });
     }
-
-
-
-
-
-
-
-
-
-
 
     /// Returns true if the window is wide enough to auto-open side panels.
     pub fn can_auto_open_panel(&self) -> bool {
@@ -3276,11 +3240,6 @@ impl TerminalView {
         )
     }
 
-
-
-
-
-
     /// Gets the DiffMode for the given branch name by fetching the main branch name
     /// for this session and comparing it to the given branch name.
     #[cfg_attr(not(feature = "local_fs"), allow(unused_variables))]
@@ -3303,7 +3262,6 @@ impl TerminalView {
             None => DiffMode::MainBranch,
         }
     }
-
 
     fn handle_windowing_state_update(
         &mut self,
@@ -3468,15 +3426,6 @@ impl TerminalView {
         &self.input
     }
 
-
-
-
-
-
-
-
-
-
     pub fn active_session(&self) -> &ModelHandle<ActiveSession> {
         &self.active_session
     }
@@ -3623,7 +3572,6 @@ impl TerminalView {
         true
     }
 
-
     /// Shuts down the pty and event loop, terminating the shell process.
     /// Also marks this view as manually shut down for telemetry attribution.
     pub fn shutdown_pty(&mut self, ctx: &mut ViewContext<Self>) {
@@ -3702,7 +3650,6 @@ impl TerminalView {
         self.ctrl_c_to_active_block(is_long_running, ctx);
     }
 
-
     #[cfg(not(windows))]
     fn ctrl_c_internal(
         &mut self,
@@ -3720,17 +3667,11 @@ impl TerminalView {
         self.ctrl_c_to_active_block(is_long_running, ctx);
     }
 
-    fn ctrl_c_to_active_block(
-        &mut self,
-        is_long_running: bool,
-        ctx: &mut ViewContext<Self>,
-    ) {
+    fn ctrl_c_to_active_block(&mut self, is_long_running: bool, ctx: &mut ViewContext<Self>) {
         if is_long_running {
             self.user_write_ctrl_c_to_pty(ctx);
         }
     }
-
-
 
     fn ctrl_d(&mut self, ctx: &mut ViewContext<Self>) {
         let arc = self.model.clone();
@@ -3781,8 +3722,7 @@ impl TerminalView {
     pub fn is_long_running_and_user_controlled(&self) -> bool {
         let model = self.model.lock();
         let active_block = model.block_list().active_block();
-        active_block.is_active_and_long_running()
-            && !model.is_read_only()
+        active_block.is_active_and_long_running() && !model.is_read_only()
     }
 
     pub fn was_ever_visible(&self) -> bool {
@@ -5105,10 +5045,6 @@ impl TerminalView {
         );
     }
 
-
-
-
-
     fn insert_alias_expansion_banner(
         &mut self,
         aliased_command: AliasedCommand,
@@ -5196,11 +5132,6 @@ impl TerminalView {
                 .set_value(BannerState::Dismissed, model_ctx));
         });
     }
-
-
-
-
-
 
     /// Inserts a banner notifying the user that the shell process has terminated.
     fn insert_shell_process_terminated_banner(
@@ -5473,9 +5404,6 @@ impl TerminalView {
     }
 
     // Abort any pending prompt or code suggestions, which may now be irrelevant.
-
-
-
 
     fn handle_terminal_event(&mut self, event: &ModelEvent, ctx: &mut ViewContext<Self>) {
         match event {
@@ -5771,8 +5699,10 @@ impl TerminalView {
 
                                     // 使用 OSC 9 通知的 agent 不会发结构化 SessionStart 事件，
                                     // 因此在命令检测时主动创建监听器。
-                                    if let Some((agent @ (CLIAgent::Codex | CLIAgent::DeepSeek), _)) =
-                                        detection
+                                    if let Some((
+                                        agent @ (CLIAgent::Codex | CLIAgent::DeepSeek),
+                                        _,
+                                    )) = detection
                                     {
                                         me.register_cli_agent_listener_without_session_start_event(
                                             agent, ctx,
@@ -6156,23 +6086,33 @@ impl TerminalView {
                                         ctx.emit(Event::Pane(PaneEvent::RepoChanged));
                                     }
 
-                                    let callbacks = me.block_completed_callbacks.drain(..).collect_vec();
+                                    let callbacks =
+                                        me.block_completed_callbacks.drain(..).collect_vec();
                                     for callback in callbacks {
                                         callback(me, ctx);
                                     }
 
-                                    let Some(active_directory) = me.active_session_path_if_local(ctx) else {
+                                    let Some(active_directory) =
+                                        me.active_session_path_if_local(ctx)
+                                    else {
                                         me.clear_git_repo_status(ctx);
                                         return;
                                     };
 
                                     if let Some(repo_path) = &repo_path_opt {
-                                        let Ok(active_directory) = repo_metadata::CanonicalizedPath::try_from(active_directory) else {
+                                        let Ok(active_directory) =
+                                            repo_metadata::CanonicalizedPath::try_from(
+                                                active_directory,
+                                            )
+                                        else {
                                             return;
                                         };
 
                                         // Make sure the repo path is still an ancestor of the active directory.
-                                        let is_ancestor = active_directory.as_path_buf().ancestors().any(|ancestor| ancestor == repo_path.as_path());
+                                        let is_ancestor = active_directory
+                                            .as_path_buf()
+                                            .ancestors()
+                                            .any(|ancestor| ancestor == repo_path.as_path());
                                         if !is_ancestor {
                                             return;
                                         }
@@ -6189,7 +6129,6 @@ impl TerminalView {
                                         me.input.update(ctx, |input, ctx| {
                                             input.update_repo_path(Some(repo_path.clone()), ctx);
                                         });
-
                                     } else {
                                         me.clear_git_repo_status(ctx);
                                         ctx.notify();
@@ -6885,7 +6824,6 @@ impl TerminalView {
         self.register_cli_agent_listener_from_event(&notification, ctx);
     }
 
-
     /// Handles CLI agent session status changes from the singleton model.
     /// Sends a desktop notification when a CLI agent reaches a completed state
     /// (blocked or succeeded) and the user is in a different window.
@@ -7163,12 +7101,6 @@ impl TerminalView {
         vi_mode_in_plugins || vi_mode_in_opts
     }
 
-
-
-
-
-
-
     /// Opens a folder that the user may or may not have opened in the past
     pub fn open_repo_folder(&mut self, path: String, ctx: &mut ViewContext<Self>) {
         self.input.update(ctx, |input, ctx| {
@@ -7177,16 +7109,6 @@ impl TerminalView {
 
         self.toggle_left_panel_file_tree(true, ctx);
     }
-
-
-
-
-
-
-
-
-
-
 
     /// Gets the selected text from the terminal, if any.
     pub fn selected_text(&self, ctx: &AppContext) -> Option<String> {
@@ -7217,13 +7139,7 @@ impl TerminalView {
     }
 }
 
-
 impl TerminalView {
-
-
-
-
-
     // Redundantly issues resize changes to increase the chances that the alt-screen program
     // gets the latest winsize when it has a resize handler setup.
     //
@@ -7406,10 +7322,6 @@ impl TerminalView {
         }
     }
 
-
-
-
-
     #[cfg(not(target_family = "wasm"))]
     pub(crate) fn remove_plugin_instructions_block(
         &mut self,
@@ -7425,12 +7337,6 @@ impl TerminalView {
             .remove_rich_content(block_id);
         ctx.notify();
     }
-
-
-
-
-
-
 
     /// Generates command corrections, if applicable.
     fn maybe_generate_command_suggestions(
@@ -7590,7 +7496,6 @@ impl TerminalView {
             _ => {}
         }
     }
-
 
     /// Shared logic for sending a desktop notification (or showing a discovery banner)
     /// for any agent status change (both Zap's agent and any CLI agent).
@@ -8972,9 +8877,6 @@ impl TerminalView {
         }
     }
 
-
-
-
     fn show_context_menu(
         &mut self,
         menu_state: ContextMenuState,
@@ -9113,7 +9015,6 @@ impl TerminalView {
             log::error!("end_selection dispatched with no pending selection");
         }
     }
-
 
     // Additionally handles side effects of changing block selections (i.e. CMD + F results,
     // Agent Mode context, etc.). The field `self.selected_blocks` should only be mutated as part of
@@ -9628,7 +9529,6 @@ impl TerminalView {
         ctx.emit(Event::OpenCodeInWarp { source, layout })
     }
 
-
     fn toggle_grid_secret(
         &mut self,
         secret_handle: &WithinModel<SecretHandle>,
@@ -9839,7 +9739,6 @@ impl TerminalView {
     pub fn clear_buffer_for_testing(&mut self, ctx: &mut ViewContext<Self>) {
         self.clear_buffer(ctx);
     }
-
 
     fn clear_buffer(&mut self, ctx: &mut ViewContext<Self>) {
         self.clear_selected_blocks(ctx);
@@ -10162,9 +10061,6 @@ impl TerminalView {
     fn edit_prompt(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.emit(Event::OpenPromptEditor);
     }
-
-
-
 
     fn show_find_bar(&mut self, ctx: &mut ViewContext<Self>) {
         let model = self.model.lock();
@@ -10639,22 +10535,10 @@ impl TerminalView {
         ctx.notify();
     }
 
-
     fn focus_block_filter_editor(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.focus(&self.block_filter_editor);
         ctx.notify();
     }
-
-
-
-
-
-
-
-
-
-
-
 
     /// Examines the local state of the [`TerminalView`] and chooses where best to assign focus.
     ///
@@ -11022,9 +10906,7 @@ impl TerminalView {
                 ctx.emit(Event::ExecuteCommand(event.as_ref().clone()));
             }
             InputEvent::ClearSelectedBlock => self.clear_selected_blocks(ctx),
-            InputEvent::SelectRecentBlocks { count } => {
-                self.select_most_recent_blocks(*count, ctx)
-            }
+            InputEvent::SelectRecentBlocks { count } => self.select_most_recent_blocks(*count, ctx),
             InputEvent::Copy => self.copy(ctx),
             InputEvent::UnhandledModifierKeyOnEditor(keystroke) => {
                 send_telemetry_from_ctx!(
@@ -11054,9 +10936,7 @@ impl TerminalView {
                 }
                 ctx.notify()
             }
-            InputEvent::Escape => {
-                ctx.emit(Event::Escape)
-            }
+            InputEvent::Escape => ctx.emit(Event::Escape),
             InputEvent::InputStateChanged(_) => {}
             InputEvent::InputEmptyStateChanged { .. } => {}
             InputEvent::SyncInput(input) => {
@@ -11193,8 +11073,6 @@ impl TerminalView {
             }
         }
     }
-
-
 
     fn update_block_filter_for_block_with_active_editor(
         &mut self,
@@ -11806,7 +11684,6 @@ impl TerminalView {
         );
     }
 
-
     #[cfg(any(test, feature = "integration_tests"))]
     pub fn selected_blocks_tail_index(&self) -> Option<BlockIndex> {
         self.selected_blocks.tail()
@@ -11864,8 +11741,6 @@ impl TerminalView {
             Some(CliAgentRouting::Pty)
         }
     }
-
-
 
     /// Sends a diff hunk location to a running CLI agent, routing to the
     /// rich input when open or the PTY when closed.
@@ -13327,8 +13202,6 @@ impl TerminalView {
             CopyBlockFilteredOutputs => self.context_menu_copy_filtered_block_outputs(ctx),
         }
     }
-
-
 
     fn handle_input_context_menu_action(
         &mut self,
@@ -15062,7 +14935,6 @@ impl View for TerminalView {
             if !model_lock.is_alt_screen_active() {
                 context.set.insert("LongRunningCommand");
             }
-
         }
 
         // Add keyboard protocol context if enabled.
@@ -15481,4 +15353,3 @@ fn maybe_wrap_terminal_element_in_scrollable(
         (false, false) => element.finish(),
     }
 }
-

@@ -22,8 +22,7 @@ use super::util::{
     parse_single_theme_dir_entry, parse_tab_config_dir_entry,
 };
 use super::{
-    launch_configs_dir, tab_configs_dir, themes_dir, WarpConfigUpdateEvent,
-    LAUNCH_CONFIG_COMMENT,
+    launch_configs_dir, tab_configs_dir, themes_dir, WarpConfigUpdateEvent, LAUNCH_CONFIG_COMMENT,
 };
 
 impl super::WarpConfig {

@@ -761,7 +761,6 @@ pub enum AIAgentInput {
     PassiveSuggestionResult,
 }
 
-
 /// The origin of an agent view entry, for telemetry purposes.
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -804,7 +803,6 @@ pub enum TelemetryAgentViewEntryOrigin {
     LinearDeepLink,
     ThirdPartyAmbientAgent,
 }
-
 
 #[derive(Clone, Copy, Debug, Serialize)]
 pub enum SlashMenuSource {
@@ -1386,7 +1384,6 @@ pub enum TelemetryEvent {
         entrypoint: AgentModeEntrypoint,
     },
 
-
     /// User opened the rewind confirmation dialog.
     AgentModeRewindDialogOpened {
         entrypoint: AgentModeRewindEntrypoint,
@@ -1420,12 +1417,10 @@ pub enum TelemetryEvent {
         origin: AgentModeAutoDetectionSettingOrigin,
     },
 
-
     /// Emitted when the user manually toggles the terminal input from AI mode to shell mode when
     /// the current input text has been auto-detected as AI input -- this is likely a natural
     /// language auto-detection false-positive.
     AgentModePotentialAutoDetectionFalsePositive(AgentModeAutoDetectionFalsePositivePayload),
-
 
     /// Keeps track of number of times the user is presented with a Prompt Suggestions banner.
     PromptSuggestionShown {
@@ -1437,7 +1432,6 @@ pub enum TelemetryEvent {
         /// suggestion. Zap keeps it optional for local diagnostics only.
         server_request_token: Option<String>,
     },
-
 
     /// Keeps track of number of times the user falls back to a prompt suggestion from a suggested code diff banner.
     SuggestedCodeDiffFailed {
@@ -1470,13 +1464,6 @@ pub enum TelemetryEvent {
         view: PromptSuggestionViewType,
         interaction_source: InteractionSource,
     },
-
-
-
-
-
-
-
 
     /// Emitted when the user toggles the "Intelligent autosuggestions" setting in the AI settings page.
     ToggleIntelligentAutosuggestionsSetting {

@@ -1,10 +1,11 @@
+use super::left_panel::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
 use crate::code_review::code_review_header::HEADER_BUTTON_PADDING;
 #[cfg(feature = "local_fs")]
 use crate::code_review::code_review_view::CodeReviewAction;
+use crate::code_review::code_review_view::CodeReviewViewEvent;
 use crate::code_review::code_review_view::{
     render_file_navigation_button, CodeReviewView, CONTENT_LEFT_MARGIN, CONTENT_RIGHT_MARGIN,
 };
-use crate::code_review::code_review_view::CodeReviewViewEvent;
 use crate::pane_group::pane::view::header::{components::HEADER_EDGE_PADDING, PANE_HEADER_HEIGHT};
 use crate::pane_group::WorkingDirectoriesEvent;
 use crate::pane_group::{PaneGroup, WorkingDirectoriesModel};
@@ -19,7 +20,6 @@ use crate::view_components::action_button::{NakedTheme, TooltipAlignment};
 use crate::view_components::{Dropdown, DropdownItem};
 use crate::workspace::view::TOGGLE_RIGHT_PANEL_BINDING_NAME;
 use crate::workspace::WorkspaceAction;
-use super::left_panel::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
 use crate::{
     appearance::Appearance,
     terminal::resizable_data::{ModalType, ResizableData},
@@ -443,7 +443,7 @@ impl RightPanelView {
                     self.ensure_code_review_view_exists(path, ctx);
                 }
 
-                        ctx.notify();
+                ctx.notify();
             }
             WorkingDirectoriesEvent::FocusedRepoChanged {
                 pane_group_id,
@@ -463,7 +463,7 @@ impl RightPanelView {
                     state.set_focused_repo(focused_repo.clone(), ctx);
                 }
 
-                        ctx.notify();
+                ctx.notify();
             }
             _ => {}
         }
@@ -535,7 +535,7 @@ impl RightPanelView {
                 view.set_terminal_view(terminal_view);
                 view.on_open(Some(repo_path.clone()), ctx);
             });
-            } else if let Some(view) = self.create_code_review_view(
+        } else if let Some(view) = self.create_code_review_view(
             repo_path,
             diff_state_model.clone(),
             pane_group_id,
@@ -545,7 +545,7 @@ impl RightPanelView {
             view.update(ctx, |view, ctx| {
                 view.on_open(Some(repo_path.clone()), ctx);
             });
-            };
+        };
         ctx.notify();
     }
 

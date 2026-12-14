@@ -5,8 +5,8 @@ use warp_core::ui::theme::{Fill as WarpThemeFill, WarpTheme};
 use warpui::{
     assets::asset_cache::AssetSource,
     elements::{
-        CacheOption, ConstrainedBox, Container, CornerRadius, Element,
-        Fill as ElementFill, Image, Radius,
+        CacheOption, ConstrainedBox, Container, CornerRadius, Element, Fill as ElementFill, Image,
+        Radius,
     },
 };
 
@@ -64,9 +64,7 @@ pub(crate) enum IconWithStatusVariant {
     /// A pre-built icon element on an overlay background.
     NeutralElement { icon_element: Box<dyn Element> },
     /// A CLI agent icon on the agent's brand color background.
-    CLIAgent {
-        agent: CLIAgent,
-    },
+    CLIAgent { agent: CLIAgent },
 }
 
 /// Renders an icon inside a circle with an optional status badge overlay.

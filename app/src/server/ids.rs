@@ -4,7 +4,6 @@ use itertools::Itertools;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
 
-
 /// Convert ID enums into and from a hashed UUID.
 pub trait HashableId: Sized + Send + Sync {
     fn to_hash(&self) -> String;
@@ -195,7 +194,6 @@ impl ServerId {
     pub fn uid(&self) -> ObjectUid {
         (*self).into()
     }
-
 }
 
 impl TryFrom<&str> for ServerId {

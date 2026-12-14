@@ -1,5 +1,5 @@
-use warpui::elements::Container;
 use super::inline_action_icons::icon_size;
+use warpui::elements::Container;
 use warpui::{AppContext, Element};
 
 /// Horizontal padding of a content item.

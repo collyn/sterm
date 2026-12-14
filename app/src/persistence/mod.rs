@@ -45,7 +45,6 @@ pub use sqlite::database_file_path;
 #[allow(unused_imports)]
 pub use sqlite::establish_ro_connection;
 
-
 /// Initializes the persistence "subsystem".
 ///
 /// Returns the previously-persisted data, if any, and handles for

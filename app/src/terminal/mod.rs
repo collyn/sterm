@@ -20,11 +20,11 @@ pub use {history::History, history::HistoryEntry, history::HistoryEvent, history
 mod block_list_settings;
 
 mod alias;
-pub(crate) mod inline_action;
 mod alt_screen;
 pub mod alt_screen_reporting;
-pub mod autosuggestion;
 mod audible_bell;
+pub mod autosuggestion;
+pub(crate) mod inline_action;
 pub use audible_bell::AudibleBell;
 pub mod available_shells;
 

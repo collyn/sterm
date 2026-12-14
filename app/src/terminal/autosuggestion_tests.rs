@@ -12,7 +12,6 @@ use super::*;
 use itertools::Itertools;
 use std::sync::Arc;
 
-
 #[test]
 fn test_find_autosuggestion_from_history_same_directory() {
     let history_entries = [

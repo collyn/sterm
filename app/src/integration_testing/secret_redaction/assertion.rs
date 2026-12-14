@@ -3,7 +3,12 @@ use warpui::{
     integration::{AssertionCallback, AssertionOutcome},
 };
 
-use crate::{integration_testing::view_getters::single_terminal_view, terminal::{model::secrets::find_secrets_in_text, safe_mode_settings::get_secret_obfuscation_mode}};
+use crate::{
+    integration_testing::view_getters::single_terminal_view,
+    terminal::{
+        model::secrets::find_secrets_in_text, safe_mode_settings::get_secret_obfuscation_mode,
+    },
+};
 
 pub fn assert_secret_tooltip_open(open: bool) -> AssertionCallback {
     Box::new(move |app, window_id| {

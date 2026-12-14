@@ -30,7 +30,6 @@ pub const CANCEL_COMMAND_KEYBINDING: &str = "terminal:cancel_command";
 const SELECT_NEXT_BLOCK_ACTION_NAME: &str = "terminal:select_next_block";
 pub const SELECT_PREVIOUS_BLOCK_ACTION_NAME: &str = "terminal:select_previous_block";
 
-
 pub const INPUT_BOX_VISIBLE_KEY: &str = "InputVisible";
 pub const KEYBOARD_PROTOCOL_ENABLED_KEY: &str = "KeyboardProtocolEnabled";
 pub const CLI_AGENT_SESSION_ACTIVE_KEY: &str = "CLIAgentSessionActive";
@@ -153,7 +152,8 @@ pub fn init(app: &mut AppContext) {
             warpui::actions::StandardAction::Paste,
             TerminalAction::Paste,
             id!("Terminal") & !id!("IMEOpen"),
-        ),]);
+        ),
+    ]);
     if cfg!(target_os = "macos") {
         // On MacOS, if the user has the 'Option as meta' setting enabled, the cmd-alt-y binding
         // above will not match.
@@ -212,7 +212,8 @@ pub fn init(app: &mut AppContext) {
                 cmd_or_ctrl_shift("c"),
                 TerminalAction::Copy,
                 id!("Terminal") & !id!("IMEOpen"),
-            ),]);
+            ),
+        ]);
     }
 
     // By default, Windows Terminal recognizes both `ctrl-v` and `ctrl-shift-v` to paste into the
@@ -439,7 +440,8 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(
             id!("Terminal") & !id!("IMEOpen") & (id!("LongRunningCommand") | id!("AltScreen")),
         )
-        .with_key_binding("shift-tab"),]);
+        .with_key_binding("shift-tab"),
+    ]);
 
     app.register_editable_bindings([
         EditableBinding::new(
@@ -648,8 +650,6 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(id!("Terminal"))]);
     }
 
-
-
     // Zap:删除 terminal:share_current_session / terminal:stop_sharing_current_session keybindings(云端 shared session)
 
     app.register_editable_bindings([EditableBinding::new(
@@ -666,9 +666,4 @@ pub fn init(app: &mut AppContext) {
         TerminalAction::ToggleSnackbarInActivePane,
     )
     .with_context_predicate(id!("Terminal"))]);
-
-
-
-
-
 }

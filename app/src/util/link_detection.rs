@@ -3,7 +3,6 @@ use std::ops::Range;
 use string_offset::ByteOffset;
 use urlocator::{UrlLocation, UrlLocator};
 
-
 use crate::terminal::model::grid::grid_handler::FILE_LINK_SEPARATORS;
 use crate::terminal::ShellLaunchData;
 
@@ -388,9 +387,6 @@ fn detect_line_ranges_after_file_path(
 
     (!detected_ranges.is_empty()).then_some(detected_ranges)
 }
-
-
-
 
 #[cfg(test)]
 #[path = "link_detection_test.rs"]

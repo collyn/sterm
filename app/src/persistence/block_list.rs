@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use diesel::{prelude::*, result::Error, sqlite::SqliteConnection};
 
-use crate::terminal::model::block::SerializedBlock;
 use crate::app_state::PaneUuid;
+use crate::terminal::model::block::SerializedBlock;
 
 use super::model::Block;
 use super::{model, schema};
@@ -14,7 +14,6 @@ use super::{model, schema};
 const MAX_TERMINAL_BLOCKS_TO_PERSIST_PER_SESSION: i64 = 100;
 
 type PersistedBlocks = HashMap<PaneUuid, Vec<SerializedBlockListItem>>;
-
 
 /// Returns the most recent [`MAX_BLOCK_COUNT_PER_SESSION`] block list items for each session. The
 /// items are in chronological order.

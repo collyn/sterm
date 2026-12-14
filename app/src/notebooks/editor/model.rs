@@ -15,11 +15,7 @@ use warpui::{
     AppContext, Entity, ModelAsRef, ModelContext, ModelHandle, SingletonEntity, WindowId,
 };
 
-use crate::{
-    debounce::debounce,
-    editor::InteractionState,
-    notebooks::telemetry::BlockInfo,
-};
+use crate::{debounce::debounce, editor::InteractionState, notebooks::telemetry::BlockInfo};
 use crate::{
     notebooks::editor::interaction_state_model::InteractionStateModelEvent,
     terminal::ShellLaunchData,
@@ -183,9 +179,7 @@ impl NotebooksEditorModel {
         rte_window_id: Option<WindowId>,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
-        let content = ctx.add_model(|_| {
-            Buffer::new(Box::new(notebook_tab_indentation))
-        });
+        let content = ctx.add_model(|_| Buffer::new(Box::new(notebook_tab_indentation)));
         ctx.subscribe_to_model(&content, |me, event, ctx| {
             me.handle_content_model_event(event, ctx);
         });
@@ -2042,8 +2036,7 @@ impl ChildModels {
         // We have to add new models in a separate pass, because creating anchors requires a
         // mutable borrow of `content`, while the `outline_blocks` iterator already immutably
         // borrows it.
-        self.models
-            .reserve(to_add.len() + reset_selection.len());
+        self.models.reserve(to_add.len() + reset_selection.len());
 
         for (model_start, model) in reset_selection {
             model.set_selected(false, ctx);

@@ -5105,7 +5105,6 @@ fn render_detail_badge(
     badge.finish()
 }
 
-
 fn render_detail_wrapping_text(
     text: impl Into<String>,
     font_size: f32,

@@ -7,7 +7,11 @@ use serde::{Deserialize, Serialize};
 use warp_util::path::LineAndColumnArg;
 use warpui::{AppContext, Entity, EntityId, SingletonEntity, ViewHandle, WindowId};
 
-use crate::{code_review::code_review_view::CodeReviewView, pane_group::{PaneGroup, PaneId}, workspace::PaneViewLocator};
+use crate::{
+    code_review::code_review_view::CodeReviewView,
+    pane_group::{PaneGroup, PaneId},
+    workspace::PaneViewLocator,
+};
 
 use super::buffer_location::BufferLocation;
 use super::view::CodeView;
@@ -138,9 +142,9 @@ impl CodeSource {
     pub fn path(&self) -> Option<PathBuf> {
         match self {
             Self::New { .. } | Self::RemoteFileTree { .. } => None,
-            Self::Link { path, .. }
-            | Self::FileTree { path }
-            | Self::Finder { path } => Some(path.clone()),
+            Self::Link { path, .. } | Self::FileTree { path } | Self::Finder { path } => {
+                Some(path.clone())
+            }
         }
     }
 
@@ -154,9 +158,9 @@ impl CodeSource {
             Self::RemoteFileTree { remote_path } => {
                 Some(BufferLocation::Remote(remote_path.clone()))
             }
-            Self::Link { path, .. }
-            | Self::FileTree { path }
-            | Self::Finder { path } => Some(BufferLocation::Local(path.clone())),
+            Self::Link { path, .. } | Self::FileTree { path } | Self::Finder { path } => {
+                Some(BufferLocation::Local(path.clone()))
+            }
         }
     }
 

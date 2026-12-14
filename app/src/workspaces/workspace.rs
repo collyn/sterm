@@ -1,6 +1,4 @@
-use crate::{
-    auth::UserUid, pricing::StripeSubscriptionPlan, server::ids::ServerId,
-};
+use crate::{auth::UserUid, pricing::StripeSubscriptionPlan, server::ids::ServerId};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;

@@ -19,7 +19,22 @@ use crate::pricing::PricingInfoModel;
 use crate::suggestions::ignored_suggestions_model::IgnoredSuggestionsModel;
 use crate::undo_close::UndoCloseStack;
 use crate::workspace::{OneTimeModalModel, WorkspaceRegistry};
-use crate::{context_chips::prompt::Prompt, experiments, network::NetworkStatus, search::files::model::FileSearchModel, settings::PrivacySettings, settings_view::keybindings::KeybindingChangedNotifier, system::SystemInfo, system::SystemStats, terminal::{alt_screen_reporting::AltScreenReporting, keys::TerminalKeybindings, resizable_data::ResizableData, History, TerminalView}, workspace::{sync_inputs::SyncedInputState, ActiveSession}, workspaces::user_workspaces::UserWorkspaces};
+use crate::{
+    context_chips::prompt::Prompt,
+    experiments,
+    network::NetworkStatus,
+    search::files::model::FileSearchModel,
+    settings::PrivacySettings,
+    settings_view::keybindings::KeybindingChangedNotifier,
+    system::SystemInfo,
+    system::SystemStats,
+    terminal::{
+        alt_screen_reporting::AltScreenReporting, keys::TerminalKeybindings,
+        resizable_data::ResizableData, History, TerminalView,
+    },
+    workspace::{sync_inputs::SyncedInputState, ActiveSession},
+    workspaces::user_workspaces::UserWorkspaces,
+};
 use repo_metadata::watcher::DirectoryWatcher;
 
 /// Initializes all of the necessary models to use a terminal view.
@@ -53,7 +68,6 @@ pub fn initialize_app_for_terminal_view(app: &mut App) {
     // Zap:RepoOutlines 已删除,不再注册。
     app.add_singleton_model(HomeDirectoryWatcher::new_for_test);
     app.add_singleton_model(WarpManagedPathsWatcher::new_for_testing);
-
 
     #[cfg(not(target_family = "wasm"))]
     app.add_singleton_model(SystemInfo::new);

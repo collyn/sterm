@@ -4,7 +4,14 @@ use warpui::{
     View, ViewContext,
 };
 
-use crate::{auth::AuthStateProvider, menu::MenuItemFields, pane_group::{focus_state::PaneFocusHandle, BackingView, PaneConfiguration, PaneId, PaneView}, settings_view::keybindings::KeybindingChangedNotifier, test_util::settings::initialize_settings_for_tests, NetworkStatus, UserProfiles, UserWorkspaces};
+use crate::{
+    auth::AuthStateProvider,
+    menu::MenuItemFields,
+    pane_group::{focus_state::PaneFocusHandle, BackingView, PaneConfiguration, PaneId, PaneView},
+    settings_view::keybindings::KeybindingChangedNotifier,
+    test_util::settings::initialize_settings_for_tests,
+    NetworkStatus, UserProfiles, UserWorkspaces,
+};
 
 use super::{Event, OpenOverlay};
 

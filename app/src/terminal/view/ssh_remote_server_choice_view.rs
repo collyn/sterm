@@ -30,12 +30,12 @@ use warpui::{
 };
 
 use crate::{
+    send_telemetry_from_ctx,
+    server::telemetry::TelemetryEvent,
     terminal::inline_action::{
         inline_action_header::{HeaderConfig, INLINE_ACTION_HORIZONTAL_PADDING},
         keyboard_navigable_buttons::{rich_navigation_button, KeyboardNavigableButtons},
     },
-    send_telemetry_from_ctx,
-    server::telemetry::TelemetryEvent,
     terminal::model::session::SessionId,
     terminal::warpify::settings::{SshExtensionInstallMode, WarpifySettings},
     ui_components::blended_colors,

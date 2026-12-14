@@ -16,7 +16,9 @@ use warpui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewCon
 
 use crate::appearance::Appearance;
 use crate::notifications::item::NotificationFilter;
-use crate::notifications::item_rendering::{render_notification_item_content, NotificationRenderContext};
+use crate::notifications::item_rendering::{
+    render_notification_item_content, NotificationRenderContext,
+};
 use crate::notifications::model::{NotificationsEvent, NotificationsModel};
 use crate::notifications::{NotificationId, NotificationItem, NotificationItems};
 use crate::ui_components::icons::Icon;
@@ -214,12 +216,7 @@ impl NotificationMailboxView {
         };
 
         let is_selected = self.selected_index == Some(index);
-        self.render_notification_item(
-            item,
-            mouse_state,
-            is_selected,
-            Appearance::as_ref(app),
-        )
+        self.render_notification_item(item, mouse_state, is_selected, Appearance::as_ref(app))
     }
 }
 

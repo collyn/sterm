@@ -8,8 +8,8 @@ use crate::terminal::model::{
     grid::RespectDisplayedOutput,
     index::{Direction, Point},
     secrets::{
-        find_secrets_in_text_with_levels, IsObfuscated, ObfuscateSecrets, Secret, SecretAndHandle, SecretHandle, SecretLevel,
-        SECRETS_DFA,
+        find_secrets_in_text_with_levels, IsObfuscated, ObfuscateSecrets, Secret, SecretAndHandle,
+        SecretHandle, SecretLevel, SECRETS_DFA,
     },
 };
 

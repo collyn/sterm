@@ -1,5 +1,4 @@
 use crate::appearance::Appearance;
-use crate::terminal::model::block::SerializedBlockListItem;
 use crate::auth::AuthOverrideWarningModalVariant;
 use crate::auth::AuthStateProvider;
 use crate::auth::NeedsSsoLinkView;
@@ -8,7 +7,7 @@ use crate::autoupdate::{AutoupdateState, AutoupdateStateEvent};
 use crate::experiments::{BlockOnboarding, Experiment};
 use crate::interval_timer::IntervalTimer;
 use crate::launch_configs::launch_config;
-
+use crate::terminal::model::block::SerializedBlockListItem;
 
 use crate::auth::UserAuthenticationError;
 use crate::persistence::ModelEvent;
@@ -59,7 +58,6 @@ use std::{collections::HashMap, path::PathBuf};
 use warp_core::context_flag::ContextFlag;
 use warpui::keymap::{EditableBinding, FixedBinding};
 use warpui::windowing::WindowManager;
-
 
 use warpui::elements::{
     Border, ChildAnchor, OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Stack,
@@ -251,7 +249,6 @@ pub fn init(app: &mut AppContext) {
     );
     app.add_action("root_view:toggle_fullscreen", RootView::toggle_fullscreen);
 
-
     app.add_global_action(
         "root_view:open_settings_page_in_new_window",
         open_settings_page_in_new_window,
@@ -260,7 +257,6 @@ pub fn init(app: &mut AppContext) {
         "root_view:open_settings_page_in_existing_window",
         RootView::open_settings_page_in_existing_window,
     );
-
 
     app.add_action("root_view:add_file_pane", RootView::add_file_pane);
     app.add_global_action(
@@ -691,7 +687,6 @@ pub(crate) fn open_new_from_path(
         ctx,
     )
 }
-
 
 fn open_settings_page_in_new_window(section: &SettingsSection, ctx: &mut AppContext) {
     let root_handle = open_new_window_get_handles(None, ctx).1;
@@ -1888,4 +1883,3 @@ impl AuthOnboardingTarget {
         }
     }
 }
-

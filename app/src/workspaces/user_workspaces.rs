@@ -5,7 +5,9 @@ use super::{
         UgcCollectionEnablementSetting, Workspace, WorkspaceUid,
     },
 };
-use crate::{auth::UserUid, channel::ChannelState, server::ids::ServerId, settings::PrivacySettings};
+use crate::{
+    auth::UserUid, channel::ChannelState, server::ids::ServerId, settings::PrivacySettings,
+};
 use regex::Regex;
 use warp_core::settings::{ChangeEventReason, Setting};
 use warpui::{Entity, ModelContext, SingletonEntity, Tracked};

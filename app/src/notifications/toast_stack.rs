@@ -17,7 +17,9 @@ use warpui::ui_components::keyboard_shortcut::KeyboardShortcut;
 use warpui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 
 use crate::appearance::Appearance;
-use crate::notifications::item_rendering::{render_notification_item_content, NotificationRenderContext, OnExpandClick};
+use crate::notifications::item_rendering::{
+    render_notification_item_content, NotificationRenderContext, OnExpandClick,
+};
 use crate::notifications::model::{NotificationsEvent, NotificationsModel};
 use crate::notifications::{NotificationId, NotificationItem};
 use crate::terminal::session_settings::SessionSettings;
@@ -183,7 +185,6 @@ impl AgentNotificationToastStack {
             }
         }
     }
-
 
     fn start_dismissal_timeout(&mut self, id: NotificationId, ctx: &mut ViewContext<Self>) {
         if let Some(entry) = self.toasts.iter_mut().find(|e| e.notification_id == id) {

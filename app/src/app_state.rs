@@ -8,10 +8,10 @@ use warpui::platform::FullscreenState;
 use warpui::AppContext;
 
 use crate::code::editor_management::CodeSource;
-use crate::terminal::model::block::SerializedBlockListItem;
 use crate::root_view::quake_mode_window_id;
 use crate::settings_view::SettingsSection;
 use crate::tab::SelectedTabColor;
+use crate::terminal::model::block::SerializedBlockListItem;
 use crate::terminal::ShellLaunchData;
 use crate::themes::theme::AnsiColorIdentifier;
 use crate::workspace::view::left_panel::ToolPanelView;
@@ -30,8 +30,7 @@ pub struct PaneUuid(pub Vec<u8>);
 
 /// Wrapper for persisting agent management filters to restore.
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PersistedAgentManagementFilters {
-}
+pub struct PersistedAgentManagementFilters {}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct WindowSnapshot {

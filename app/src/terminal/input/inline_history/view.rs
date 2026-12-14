@@ -30,8 +30,12 @@ use crate::workspace::WorkspaceAction;
 
 #[derive(Debug, Clone)]
 pub enum InlineHistoryMenuEvent {
-    AcceptCommand { command: String },
-    SelectCommand { command: String },
+    AcceptCommand {
+        command: String,
+    },
+    SelectCommand {
+        command: String,
+    },
     NoResults,
     /// Emitted when the inline menu should be closed and additionally restore the
     /// original input buffer contents.

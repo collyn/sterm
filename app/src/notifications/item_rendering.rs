@@ -1,14 +1,11 @@
-
 use warp_core::ui::icons::Icon;
 use warp_core::ui::theme::WarpTheme;
 use warpui::elements::{
-    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
-    Element, EventHandler, Flex, MainAxisAlignment, MainAxisSize, ParentElement, Radius, Rect,
-    Shrinkable,
+    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, Element,
+    EventHandler, Flex, MainAxisAlignment, MainAxisSize, ParentElement, Radius, Rect, Shrinkable,
 };
 use warpui::fonts::Weight;
 use warpui::ui_components::components::{UiComponent, UiComponentStyles};
-
 
 use crate::appearance::Appearance;
 use crate::notifications::item::NotificationSourceAgent;
@@ -184,10 +181,7 @@ fn render_simple_text_column(
 }
 
 /// 把 extra content 追加到 text column。
-fn append_trailing_content(
-    content: &mut Flex,
-    extra_content: Option<Box<dyn Element>>,
-) {
+fn append_trailing_content(content: &mut Flex, extra_content: Option<Box<dyn Element>>) {
     if let Some(extra) = extra_content {
         content.add_child(extra);
     }
@@ -354,14 +348,9 @@ const NOTIFICATION_AVATAR_SIZING: IconWithStatusSizing = IconWithStatusSizing {
     badge_offset: (6., 6.),
 };
 
-fn render_agent_avatar(
-    agent: NotificationSourceAgent,
-    theme: &WarpTheme,
-) -> Box<dyn Element> {
+fn render_agent_avatar(agent: NotificationSourceAgent, theme: &WarpTheme) -> Box<dyn Element> {
     let variant = match agent {
-        NotificationSourceAgent::CLI(cli) => IconWithStatusVariant::CLIAgent {
-            agent: cli,
-        },
+        NotificationSourceAgent::CLI(cli) => IconWithStatusVariant::CLIAgent { agent: cli },
     };
     render_icon_with_status(variant, &NOTIFICATION_AVATAR_SIZING, theme)
 }

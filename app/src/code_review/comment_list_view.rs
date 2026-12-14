@@ -16,7 +16,7 @@ use crate::view_components::action_button::{
 };
 use crate::{
     appearance::Appearance, code_review::code_review_view::CodeReviewView,
-    ui_components::icons::Icon, 
+    ui_components::icons::Icon,
 };
 use indexmap::IndexMap;
 use pathfinder_color::ColorU;
@@ -46,10 +46,7 @@ use warpui::{
         Stack, Text,
     },
     platform::Cursor,
-    ui_components::{
-        button::ButtonVariant,
-        components::UiComponent,
-    },
+    ui_components::{button::ButtonVariant, components::UiComponent},
     units::Pixels,
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle,

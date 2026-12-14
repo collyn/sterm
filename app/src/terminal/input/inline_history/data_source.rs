@@ -10,8 +10,8 @@ use crate::input_suggestions::{HistoryInputSuggestion, HistoryOrder};
 use crate::search::data_source::{Query, QueryFilter, QueryResult};
 use crate::search::mixer::DataSourceRunErrorWrapper;
 use crate::search::SyncDataSource;
-use crate::terminal::history::UpArrowHistoryConfig;
 use crate::terminal::history::History;
+use crate::terminal::history::UpArrowHistoryConfig;
 use crate::terminal::input::inline_history::search_item::InlineHistoryItem;
 use crate::terminal::input::inline_menu::{
     InlineMenuAction, InlineMenuClickBehavior, InlineMenuType,
@@ -23,9 +23,7 @@ use warpui::{AppContext, Entity, EntityId, ModelHandle, SingletonEntity};
 
 #[derive(Clone, Debug)]
 pub enum AcceptHistoryItem {
-    Command {
-        command: String,
-    },
+    Command { command: String },
 }
 
 impl AcceptHistoryItem {
@@ -129,11 +127,8 @@ impl SyncDataSource for InlineHistoryMenuDataSource {
         let mut results: Vec<QueryResult<AcceptHistoryItem>> = Vec::new();
         for entry in entries {
             let score = OrderedFloat(results.len() as f64);
-            let search_item = InlineHistoryItem::command(
-                entry.command,
-                entry.display_timestamp,
-            )
-            .with_prefix_match_len(entry.prefix_match_len);
+            let search_item = InlineHistoryItem::command(entry.command, entry.display_timestamp)
+                .with_prefix_match_len(entry.prefix_match_len);
 
             results.push(QueryResult::from(search_item.with_score(score)));
         }

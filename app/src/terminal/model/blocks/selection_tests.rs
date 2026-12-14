@@ -1,7 +1,17 @@
 use float_cmp::assert_approx_eq;
 use warpui::App;
 
-use crate::{terminal::{event_listener::ChannelEventListener, model::{ansi::{self, Handler as _, PreexecValue}, blocks::{insert_block, tests::{command_finished_and_precmd, input_string, new_bootstrapped_block_list}}, test_utils}}};
+use crate::terminal::{
+    event_listener::ChannelEventListener,
+    model::{
+        ansi::{self, Handler as _, PreexecValue},
+        blocks::{
+            insert_block,
+            tests::{command_finished_and_precmd, input_string, new_bootstrapped_block_list},
+        },
+        test_utils,
+    },
+};
 
 use super::*;
 

@@ -739,23 +739,23 @@ impl InputSuggestions {
 
                             if let Some(icon_type) = item.icon_type.as_ref() {
                                 let icon_container = {
-                                let icon_width = font_size
-                                    * icon_type.width_font_size_multiplication_factor();
-                                Container::new(
-                                    ConstrainedBox::new(
-                                        Icon::new(
-                                            icon_type.icon_path(),
-                                            theme.main_text_color(background_color),
+                                    let icon_width = font_size
+                                        * icon_type.width_font_size_multiplication_factor();
+                                    Container::new(
+                                        ConstrainedBox::new(
+                                            Icon::new(
+                                                icon_type.icon_path(),
+                                                theme.main_text_color(background_color),
+                                            )
+                                            .finish(),
                                         )
+                                        .with_width(icon_width)
+                                        .with_height(icon_width)
                                         .finish(),
                                     )
-                                    .with_width(icon_width)
-                                    .with_height(icon_width)
-                                    .finish(),
-                                )
-                                .with_padding_left(icon_type.left_padding())
-                                .with_padding_right(icon_type.right_padding())
-                                .finish()
+                                    .with_padding_left(icon_type.left_padding())
+                                    .with_padding_right(icon_type.right_padding())
+                                    .finish()
                                 };
 
                                 row.add_child(icon_container);

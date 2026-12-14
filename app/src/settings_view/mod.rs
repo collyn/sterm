@@ -1,5 +1,22 @@
 use crate::pane_group::focus_state::PaneFocusHandle;
-use crate::{appearance::Appearance, editor::{EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions, TextColors, TextOptions}, menu::{self, Menu, MenuItem, MenuItemFields}, pane_group::{pane::view, BackingView, Direction, PaneConfiguration, PaneEvent, SplitPaneState}, settings::{BlockVisibilitySettings, SettingsFileError}, terminal::{model::blockgrid::BlockGrid, SizeInfo}, ui_components::icons, util::bindings::{keybinding_name_to_display_string, BindingGroup, CustomAction}, view_components::ToastFlavor, workspace::WorkspaceAction, GlobalResourceHandlesProvider};
+use crate::{
+    appearance::Appearance,
+    editor::{
+        EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
+        TextColors, TextOptions,
+    },
+    menu::{self, Menu, MenuItem, MenuItemFields},
+    pane_group::{
+        pane::view, BackingView, Direction, PaneConfiguration, PaneEvent, SplitPaneState,
+    },
+    settings::{BlockVisibilitySettings, SettingsFileError},
+    terminal::{model::blockgrid::BlockGrid, SizeInfo},
+    ui_components::icons,
+    util::bindings::{keybinding_name_to_display_string, BindingGroup, CustomAction},
+    view_components::ToastFlavor,
+    workspace::WorkspaceAction,
+    GlobalResourceHandlesProvider,
+};
 use about_page::AboutPageView;
 use appearance_page::{AppearancePageAction, AppearanceSettingsPageView};
 use code_page::CodeSettingsPageAction;
@@ -1299,7 +1316,6 @@ impl SettingsView {
             }
         }
     }
-
 
     pub fn current_settings_section(&self) -> SettingsSection {
         self.current_settings_page

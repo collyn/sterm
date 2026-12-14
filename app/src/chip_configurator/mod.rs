@@ -43,8 +43,6 @@ pub enum ConfigurableItem {
 }
 
 impl ConfigurableItem {
-
-
     pub fn chip_kind(&self) -> Option<&ContextChipKind> {
         match self {
             Self::ContextChip(r) => Some(r.chip_kind()),
@@ -113,7 +111,6 @@ pub struct ControlItemRenderer {
 }
 
 impl ControlItemRenderer {
-
     pub fn new_with_label_and_icon(label: String, icon: crate::ui_components::icons::Icon) -> Self {
         Self {
             custom_label: Some(label),
@@ -345,8 +342,6 @@ impl ChipConfigurator {
         self.unused_chips.clear();
         self.current_dragging_state = None;
     }
-
-
 
     pub fn handle_action<V: View>(
         &mut self,

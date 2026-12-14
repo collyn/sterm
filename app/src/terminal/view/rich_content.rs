@@ -62,7 +62,6 @@ impl RichContent {
         self
     }
 
-
     /// Build a new `ChildView` element for this rich content
     fn element(&self) -> Box<dyn Element> {
         (self.element_builder)()

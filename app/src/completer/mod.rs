@@ -46,7 +46,6 @@ pub struct SessionContext {
     js_ctx: Option<js::SessionJsExecutionContext>,
 
     cached_directory_entries: dashmap::DashMap<TypedPathBuf, Arc<Vec<EngineDirEntry>>>,
-
 }
 
 impl SessionContext {
@@ -267,9 +266,7 @@ impl CompletionContext for SessionContext {
     }
 
     fn top_level_commands(&self) -> Box<dyn Iterator<Item = &str> + '_> {
-        Box::new(
-            self.session.top_level_commands(),
-        )
+        Box::new(self.session.top_level_commands())
     }
 
     fn command_case_sensitivity(&self) -> TopLevelCommandCaseSensitivity {

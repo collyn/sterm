@@ -51,7 +51,6 @@ use warpui::{
 };
 use warpui::{EntityId, ModelHandle};
 
-
 pub struct AltScreenElement {
     model: Arc<FairMutex<TerminalModel>>,
     find_model: ModelHandle<TerminalFindModel>,

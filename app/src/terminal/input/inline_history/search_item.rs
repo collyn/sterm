@@ -28,16 +28,11 @@ pub struct InlineHistoryItem {
 
 #[derive(Debug, Clone)]
 enum HistoryItemType {
-    Command {
-        command: String,
-    },
+    Command { command: String },
 }
 
 impl InlineHistoryItem {
-    pub fn command(
-        command: String,
-        timestamp: DateTime<Local>,
-    ) -> Self {
+    pub fn command(command: String, timestamp: DateTime<Local>) -> Self {
         Self {
             item_type: HistoryItemType::Command { command },
             prefix_match_len: 0,

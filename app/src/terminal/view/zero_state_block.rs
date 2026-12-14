@@ -16,7 +16,21 @@ use warpui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext,
 };
 
-use crate::{appearance::Appearance, settings::{AISettings, InputModeSettings}, terminal::{self, input::message_bar::{common::render_standard_message, Message, MessageItem}, settings::TerminalSettings, view::TerminalAction}, ui_components::blended_colors, util::bindings::keybinding_name_to_keystroke, workspace::tab_settings::TabSettings, workspace::view::TOGGLE_RIGHT_PANEL_BINDING_NAME, WorkspaceAction};
+use crate::{
+    appearance::Appearance,
+    settings::{AISettings, InputModeSettings},
+    terminal::{
+        self,
+        input::message_bar::{common::render_standard_message, Message, MessageItem},
+        settings::TerminalSettings,
+        view::TerminalAction,
+    },
+    ui_components::blended_colors,
+    util::bindings::keybinding_name_to_keystroke,
+    workspace::tab_settings::TabSettings,
+    workspace::view::TOGGLE_RIGHT_PANEL_BINDING_NAME,
+    WorkspaceAction,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TerminalViewZeroStateAction {
@@ -39,8 +53,7 @@ pub struct TerminalViewZeroStateBlock {
     should_render_nld_checkbox: bool,
 }
 
-impl TerminalViewZeroStateBlock {
-}
+impl TerminalViewZeroStateBlock {}
 
 impl View for TerminalViewZeroStateBlock {
     fn ui_name() -> &'static str {
@@ -93,24 +106,22 @@ impl View for TerminalViewZeroStateBlock {
                     .finish(),
             );
 
-        let mut items = vec![
-            render_standard_message(
-                Message::new(vec![MessageItem::clickable(
-                    vec![
-                        MessageItem::keystroke(Keystroke {
-                            key: "up".to_owned(),
-                            ..Default::default()
-                        }),
-                        MessageItem::text(crate::t!("terminal-zero-state-cycle-history")),
-                    ],
-                    |ctx| {
-                        ctx.dispatch_typed_action(TerminalAction::OpenInlineHistoryMenu);
-                    },
-                    self.state_handles.open_history_menu.clone(),
-                )]),
-                app,
-            ),
-        ];
+        let mut items = vec![render_standard_message(
+            Message::new(vec![MessageItem::clickable(
+                vec![
+                    MessageItem::keystroke(Keystroke {
+                        key: "up".to_owned(),
+                        ..Default::default()
+                    }),
+                    MessageItem::text(crate::t!("terminal-zero-state-cycle-history")),
+                ],
+                |ctx| {
+                    ctx.dispatch_typed_action(TerminalAction::OpenInlineHistoryMenu);
+                },
+                self.state_handles.open_history_menu.clone(),
+            )]),
+            app,
+        )];
 
         if *TabSettings::as_ref(app).show_code_review_button {
             if let Some(keystroke) =

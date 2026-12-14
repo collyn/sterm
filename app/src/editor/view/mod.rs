@@ -45,9 +45,7 @@ use crate::vim_registers::{RegisterContent, VimRegisters};
 use crate::editor::RangeExt;
 use crate::features::FeatureFlag;
 use crate::settings::{AppEditorSettings, CursorBlink};
-use crate::settings::{
-    AppEditorSettingsChangedEvent, CursorDisplayType, SelectionSettings,
-};
+use crate::settings::{AppEditorSettingsChangedEvent, CursorDisplayType, SelectionSettings};
 use crate::terminal::grid_size_util::grid_cell_dimensions;
 use crate::terminal::model::block::BlockId;
 use crate::themes::theme::Fill;
@@ -89,9 +87,7 @@ use warp_completer::completer::Description;
 use warp_editor::editor::NavigationKey;
 use warpui::actions::StandardAction;
 use warpui::clipboard::ClipboardContent;
-use warpui::elements::{
-    CornerRadius, Hoverable, DEFAULT_UI_LINE_HEIGHT_RATIO,
-};
+use warpui::elements::{CornerRadius, Hoverable, DEFAULT_UI_LINE_HEIGHT_RATIO};
 use warpui::elements::{MouseStateHandle, Radius};
 use warpui::fonts::{FamilyId, Properties, Weight};
 use warpui::keymap::{Keystroke, PerPlatformKeystroke};
@@ -116,7 +112,6 @@ const DEFAULT_TAB_SIZE: usize = 4;
 pub const ACCEPT_AUTOSUGGESTION_KEYBINDING_NAME: &str = "editor_view:insert_autosuggestion";
 pub const MAX_IMAGES_PER_CONVERSATION: usize = 200;
 
-
 #[derive(Clone, Copy)]
 pub enum AutosuggestionLocation {
     EndOfBuffer,
@@ -134,8 +129,7 @@ pub enum AutosuggestionType {
     },
 }
 
-impl AutosuggestionType {
-}
+impl AutosuggestionType {}
 
 impl fmt::Display for AutosuggestionLocation {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -1831,14 +1825,12 @@ pub struct EditorView {
     show_autosuggestion_keybinding_hint: bool,
     show_autosuggestion_ignore_button: bool,
 
-
     /// Whether this editor should delegate handling of paste events to its parent.
     delegate_paste_handling: bool,
 
     /// Optional hook that transforms each dropped path before it is escaped and inserted into
     /// the buffer. See [`EditorOptions::drag_drop_path_transformer`].
     drag_drop_path_transformer: Option<PathTransformerFn>,
-
 
     is_password: bool,
 
@@ -2872,7 +2864,6 @@ impl EditorView {
         Self::new_internal("", options, ctx)
     }
 
-
     /// Creates an [`EditorView`] with the initial text
     /// equal to `base_text` and with behaviour specified by `options`.
     #[cfg(test)]
@@ -3199,7 +3190,6 @@ impl EditorView {
         let char_offset = offset.to_char_offset(buffer)?;
         buffer.to_point(char_offset)
     }
-
 
     /// Set an autosuggestion that is rendered natively within the editor as "ghosted" text. This
     /// autosuggestion will continue to be displayed as long as the text in the editor stays the
@@ -4014,7 +4004,7 @@ impl EditorView {
         if !self.vim_mode_enabled(ctx)
             || self
                 .vim_mode(ctx)
-                .is_some_and(|vim_mode| matches![vim_mode, VimMode::Normal | VimMode::Insert]) 
+                .is_some_and(|vim_mode| matches![vim_mode, VimMode::Normal | VimMode::Insert])
         {
             cleared_buffer_len = self.buffer_size(ctx).as_usize();
             self.clear_buffer(ctx);
@@ -7269,7 +7259,6 @@ impl EditorView {
             editor_model.clear_marked_text(ctx);
         });
     }
-
 }
 
 /// Try to convert display point to an anchor. If it is not possible, clamp to anchoring at end of buffer.

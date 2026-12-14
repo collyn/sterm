@@ -1,6 +1,6 @@
-use crate::terminal::model::block::SerializedBlockListItem;
 use crate::auth::AuthState;
 use crate::auth::AuthStateProvider;
+use crate::terminal::model::block::SerializedBlockListItem;
 use crate::terminal::model::terminal_model::ExitReason;
 use crate::terminal::shell::ShellName;
 use crate::terminal::warpify::settings::WarpifySettings;
@@ -21,7 +21,6 @@ use pathfinder_geometry::vector::Vector2F;
 use settings::Setting as _;
 use warpui::r#async::executor::Background;
 use warpui::{AppContext, ModelContext, ModelHandle, SingletonEntity, ViewHandle, WindowId};
-
 
 use crate::banner::BannerState;
 use crate::context_chips::current_prompt::CurrentPrompt;

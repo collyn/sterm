@@ -2,11 +2,12 @@ use std::collections::HashMap;
 
 use super::{
     settings_page::{
-        render_sub_header, MatchData, PageType, SettingsPageMeta,
-        SettingsPageViewHandle, SettingsWidget,
+        render_sub_header, MatchData, PageType, SettingsPageMeta, SettingsPageViewHandle,
+        SettingsWidget,
     },
     SettingsSection,
 };
+use crate::search_bar::SearchBar;
 use crate::send_telemetry_from_ctx;
 use crate::{appearance::Appearance, themes};
 use crate::{
@@ -18,7 +19,6 @@ use crate::{
     },
     keyboard::UserDefinedKeybinding,
 };
-use crate::search_bar::SearchBar;
 use crate::{
     util::bindings::{
         filter_bindings_including_keystroke, reset_keybinding_to_default, set_custom_keybinding,

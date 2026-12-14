@@ -1,4 +1,14 @@
-use crate::{terminal::{model::{session::command_executor::testing::TestCommandExecutor, session::{BootstrapSessionType, Session, SessionId, SessionInfo}}, shell::ShellType, History}, test_util::{Stub, VirtualFS}};
+use crate::{
+    terminal::{
+        model::{
+            session::command_executor::testing::TestCommandExecutor,
+            session::{BootstrapSessionType, Session, SessionId, SessionInfo},
+        },
+        shell::ShellType,
+        History,
+    },
+    test_util::{Stub, VirtualFS},
+};
 use chrono::Local;
 use futures::future::join_all;
 use futures::Future;

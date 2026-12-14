@@ -48,9 +48,7 @@ pub use action::{
     VerticalTabsPaneContextMenuTarget, WorkspaceAction,
 };
 pub use active_session::ActiveSession;
-pub use global_actions::{
-    ForkFromExchange, ForkedConversationDestination,
-};
+pub use global_actions::{ForkFromExchange, ForkedConversationDestination};
 pub use util::{active_terminal_in_window, PaneViewLocator, TabMovement};
 pub use view::{
     Workspace, NEW_SESSION_MENU_BUTTON_POSITION_ID, NEW_TAB_BUTTON_POSITION_ID,
@@ -64,8 +62,7 @@ pub fn panel_header_corner_radius() -> warpui::elements::CornerRadius {
 
 use crate::workspace::view::{
     LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME, LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
-    NEW_TAB_BINDING_NAME,
-    NEW_TERMINAL_TAB_BINDING_NAME, OPEN_GLOBAL_SEARCH_BINDING_NAME,
+    NEW_TAB_BINDING_NAME, NEW_TERMINAL_TAB_BINDING_NAME, OPEN_GLOBAL_SEARCH_BINDING_NAME,
     TOGGLE_NOTIFICATION_MAILBOX_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
     TOGGLE_RIGHT_PANEL_BINDING_NAME, TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME,
     TOGGLE_VERTICAL_TABS_PANEL_BINDING_NAME,
@@ -895,8 +892,7 @@ pub fn init(app: &mut AppContext) {
         .with_custom_action(CustomAction::ToggleResourceCenter)]);
     }
 
-    if cfg!(not(target_family = "wasm")) {
-    }
+    if cfg!(not(target_family = "wasm")) {}
 
     // CLI install/uninstall actions (macOS only)
     #[cfg(target_os = "macos")]
@@ -950,7 +946,6 @@ pub fn init(app: &mut AppContext) {
     // We use the same binding name for the AI Assistant and block list AI to preserve custom
     // keybindings between them.
 
-
     app.register_editable_bindings([
         EditableBinding::new(
             "workspace:shift_focus_left",
@@ -968,7 +963,6 @@ pub fn init(app: &mut AppContext) {
         .with_key_binding("cmdorctrl-shift-)"),
     ]);
 
-
     // Register a debug-only action for writing the user's access token to the system clipboard
     // to aid debugging and development.
     #[cfg(not(feature = "skip_login"))]
@@ -981,22 +975,18 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(id!("Workspace"))]);
     }
 
-    app.register_editable_bindings([
-        EditableBinding::new(
-            "workspace:open_repository",
-            BindingDescription::new(crate::t!("keybinding-desc-workspace-open-repository"))
-                .with_custom_description(
-                    bindings::MAC_MENUS_CONTEXT,
-                    crate::t!("keybinding-desc-workspace-open-repository-menu"),
-                ),
-            WorkspaceAction::OpenRepository { path: None },
-        )
-        .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::OpenRepository)
-        .with_group(bindings::BindingGroup::Folders.as_str()),
-    ]);
-
-
+    app.register_editable_bindings([EditableBinding::new(
+        "workspace:open_repository",
+        BindingDescription::new(crate::t!("keybinding-desc-workspace-open-repository"))
+            .with_custom_description(
+                bindings::MAC_MENUS_CONTEXT,
+                crate::t!("keybinding-desc-workspace-open-repository-menu"),
+            ),
+        WorkspaceAction::OpenRepository { path: None },
+    )
+    .with_context_predicate(id!("Workspace"))
+    .with_custom_action(CustomAction::OpenRepository)
+    .with_group(bindings::BindingGroup::Folders.as_str())]);
 
     app.register_editable_bindings([EditableBinding::new(
         TOGGLE_NOTIFICATION_MAILBOX_BINDING_NAME,

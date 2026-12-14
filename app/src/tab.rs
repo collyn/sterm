@@ -697,10 +697,7 @@ impl<'a> TabComponent<'a> {
     }
 
     /// Get the tooltip message for tabs - handles both agent tasks and regular tab titles
-    fn get_tooltip_message(
-        tab: &TabData,
-        ctx: &AppContext,
-    ) -> Option<String> {
+    fn get_tooltip_message(tab: &TabData, ctx: &AppContext) -> Option<String> {
         let original_title = tab
             .pane_group
             .as_ref(ctx)

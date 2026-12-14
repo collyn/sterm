@@ -1,4 +1,4 @@
-use crate::{code::editor::{line::EditorLineLocation, EditorReviewComment}};
+use crate::code::editor::{line::EditorLineLocation, EditorReviewComment};
 use chrono::{DateTime, Local};
 use std::fmt::{Display, Formatter};
 use std::path::PathBuf;
@@ -150,7 +150,6 @@ impl AttachedReviewComment {
             origin: CommentOrigin::Native,
         }
     }
-
 
     pub fn origin(&self) -> &CommentOrigin {
         &self.origin

@@ -107,7 +107,6 @@ impl InlineDiffView {
         model
     }
 
-
     /// Common registration logic: subscribes to events and sets the
     /// backing file ID after a file has been registered with `FileModel`.
     #[cfg(not(target_family = "wasm"))]

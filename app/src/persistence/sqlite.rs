@@ -30,14 +30,11 @@ use persistence::model::AMBIENT_AGENT_PANE_KIND;
 use warpui::platform::FullscreenState;
 use warpui::{AppContext, SingletonEntity};
 
-use super::block_list::{
-    delete_blocks, save_block,
-    };
+use super::block_list::{delete_blocks, save_block};
 use super::model::{
-    self, CurrentUserInformation,
-    NewApp, NewCommand, NewServerExperiment, NewTab, NewTeam, NewWindow,
-    NewWorkspace, NewWorkspaceTeam, Project, Tab, Window,
-    AI_DOCUMENT_PANE_KIND, AI_FACT_PANE_KIND, CODE_PANE_KIND, ENV_VAR_COLLECTION_PANE_KIND,
+    self, CurrentUserInformation, NewApp, NewCommand, NewServerExperiment, NewTab, NewTeam,
+    NewWindow, NewWorkspace, NewWorkspaceTeam, Project, Tab, Window, AI_DOCUMENT_PANE_KIND,
+    AI_FACT_PANE_KIND, CODE_PANE_KIND, ENV_VAR_COLLECTION_PANE_KIND,
     EXECUTION_PROFILE_EDITOR_PANE_KIND, MCP_SERVER_PANE_KIND, NOTEBOOK_PANE_KIND,
     SETTINGS_PANE_KIND, TERMINAL_PANE_KIND, WELCOME_PANE_KIND, WORKFLOW_PANE_KIND,
 };
@@ -47,8 +44,7 @@ use super::{
     WriterHandles,
 };
 use crate::app_state::{
-    CodeReviewPaneSnapshot,
-    LeftPanelSnapshot, RightPanelSnapshot, SettingsPaneSnapshot,
+    CodeReviewPaneSnapshot, LeftPanelSnapshot, RightPanelSnapshot, SettingsPaneSnapshot,
 };
 use crate::auth::AuthStateProvider;
 use crate::auth::PersistedCurrentUserInformation;
@@ -88,7 +84,6 @@ diesel::define_sql_function! {
 // events to queue.
 const CHANNEL_SIZE: usize = 1024;
 const COMMANDS_COUNT_LIMIT: i64 = 10000;
-
 
 const WARP_SQLITE_FILE_NAME: &str = "warp.sqlite";
 const ZAP_APP_GROUP_SQLITE_MIGRATION_MARKER: &str = ".zap-app-group-sqlite-migrated";
@@ -1589,7 +1584,6 @@ fn set_current_workspace(conn: &mut SqliteConnection, workspace_uid: WorkspaceUi
     Ok(())
 }
 
-
 fn read_root_node(conn: &mut SqliteConnection, tab_id_val: i32) -> Result<PaneNodeSnapshot> {
     use schema::pane_nodes::dsl::*;
 
@@ -1633,9 +1627,11 @@ fn read_node(conn: &mut SqliteConnection, node: model::PaneNode) -> Result<PaneN
                         .first(conn)?;
 
                     match notebook_pane.local_path.map(decode_path) {
-                        Some(path) => LeafContents::Notebook(
-                            NotebookPaneSnapshot::LocalFileNotebook { path: Some(path) },
-                        ),
+                        Some(path) => {
+                            LeafContents::Notebook(NotebookPaneSnapshot::LocalFileNotebook {
+                                path: Some(path),
+                            })
+                        }
                         // Notebook trên cloud đã bị gỡ.
                         None => LeafContents::Welcome {
                             startup_directory: None,

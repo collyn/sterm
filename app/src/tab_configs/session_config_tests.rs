@@ -583,7 +583,6 @@ fn snapshot_round_trip_toml() {
 
 // ── snapshot pane_type derivation ──
 
-
 // ── nested / multi-level pane layout edge cases ──
 
 #[test]

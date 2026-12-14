@@ -65,7 +65,6 @@ use warpui::keymap::Keystroke;
 use warpui::platform::WindowStyle;
 use warpui::{App, UpdateView, WindowId};
 
-
 use warp_util::user_input::UserInput;
 
 use crate::context_chips::prompt::Prompt;

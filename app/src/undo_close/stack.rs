@@ -1,9 +1,16 @@
 use uuid::Uuid;
 use warpui::{
-    r#async::SpawnedFutureHandle, AppContext, ClosedWindowData, Entity, EntityId, ModelContext, SingletonEntity, ViewHandle, WeakViewHandle, WindowId,
+    r#async::SpawnedFutureHandle, AppContext, ClosedWindowData, Entity, EntityId, ModelContext,
+    SingletonEntity, ViewHandle, WeakViewHandle, WindowId,
 };
 
-use crate::{pane_group::{PaneGroup, PaneId}, send_telemetry_from_app_ctx, server::telemetry::{TelemetryEvent, UndoCloseItemType}, tab::TabData, workspace::Workspace};
+use crate::{
+    pane_group::{PaneGroup, PaneId},
+    send_telemetry_from_app_ctx,
+    server::telemetry::{TelemetryEvent, UndoCloseItemType},
+    tab::TabData,
+    workspace::Workspace,
+};
 
 use super::{settings::UndoCloseSettingsChangedEvent, UndoCloseSettings};
 
