@@ -969,9 +969,6 @@ pub enum TelemetryEvent {
         link: GridHighlightedLink,
         open_with: LinkOpenMethod,
     },
-    OpenChangelogLink {
-        url: String,
-    },
     ShowInFileExplorer,
     CommandXRayTriggered {
         trigger: CommandXRayTrigger,
@@ -1976,7 +1973,6 @@ impl TelemetryEvent {
             TelemetryEvent::OpenLink { link, open_with } => {
                 Some(json!({"link_type": link, "open_with": open_with}))
             }
-            TelemetryEvent::OpenChangelogLink { url } => Some(json!({ "url": url })),
             TelemetryEvent::CommandXRayTriggered { trigger } => Some(json!({ "trigger": trigger })),
             TelemetryEvent::CommandCorrection { event } => Some(json!({ "event": event })),
             TelemetryEvent::SetLineHeight { new_value } => Some(json!({ "new_value": new_value })),
@@ -2900,7 +2896,6 @@ impl TelemetryEvent {
             | TelemetryEvent::ToggleJumpToBottomofBlockButton { .. }
             | TelemetryEvent::ToggleShowBlockDividers { .. }
             | TelemetryEvent::OpenLink { .. }
-            | TelemetryEvent::OpenChangelogLink { .. }
             | TelemetryEvent::ShowInFileExplorer
             | TelemetryEvent::CommandXRayTriggered { .. }
             | TelemetryEvent::ToggleApprovalsModal

@@ -7,7 +7,6 @@ pub use overrides::{get_overrides, set_overrides};
 
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Sequence)]
 pub enum FeatureFlag {
-    Changelog,
     CrashReporting,
     DebugMode,
     Autoupdate,
@@ -705,7 +704,6 @@ pub const PREVIEW_FLAGS: &[FeatureFlag] = &[
 /// want to enable the feature by default in app/Cargo.toml, rather than add it to RELEASE_FLAGS.
 pub const RELEASE_FLAGS: &[FeatureFlag] = &[
     FeatureFlag::Autoupdate,
-    FeatureFlag::Changelog,
     FeatureFlag::CrashReporting,
     // winit 的 IME 路径在 macOS 和 Windows 都已支持 marked text。
     // Windows 必须开启该 flag 才能渲染 IME preedit / 输入合成文本,

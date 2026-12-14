@@ -13,7 +13,6 @@ mod app_state;
 mod auth;
 mod autoupdate;
 mod banner;
-mod changelog_model;
 mod chip_configurator;
 mod code;
 mod code_review;
@@ -161,7 +160,6 @@ use warpui::platform::app::ApproveTerminateResult;
 use window_settings::WindowSettings;
 
 use crate::autoupdate::{AutoupdateState, RelaunchModel};
-use crate::changelog_model::ChangelogModel;
 use crate::code::global_buffer_model::GlobalBufferModel;
 use crate::context_chips::prompt::Prompt;
 use crate::default_terminal::DefaultTerminal;
@@ -1384,7 +1382,6 @@ fn initialize_app(
     ctx.add_singleton_model(|_| DisplayCount(display_count));
 
     ctx.add_singleton_model(|_| RelaunchModel::new());
-    ctx.add_singleton_model(|_| ChangelogModel::new(update_http_client.clone()));
     ctx.add_singleton_model(|_| NetworkStatus::new());
     ctx.add_singleton_model(|_| SystemStats::new());
     ctx.add_singleton_model(|_| KeybindingChangedNotifier::new());
@@ -1995,8 +1992,6 @@ pub fn enabled_features() -> HashSet<FeatureFlag> {
     let extra_flags: &[FeatureFlag] = &[
         #[cfg(feature = "autoupdate")]
         FeatureFlag::Autoupdate,
-        #[cfg(feature = "changelog")]
-        FeatureFlag::Changelog,
         #[cfg(feature = "crash_reporting")]
         FeatureFlag::CrashReporting,
         #[cfg(feature = "record_app_active_events")]

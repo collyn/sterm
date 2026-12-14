@@ -2,7 +2,6 @@ use crate::terminal::model::block::SerializedBlockListItem;
 use repo_metadata::repositories::DetectedRepositories;
 #[cfg(feature = "local_fs")]
 use repo_metadata::RepoMetadataModel;
-use std::sync::Arc;
 use warp_core::ui::appearance::Appearance;
 
 use crate::code_review::git_status_update::GitStatusUpdateModel;
@@ -14,7 +13,6 @@ use watcher::HomeDirectoryWatcher;
 use super::settings::initialize_settings_for_tests;
 use crate::auth::AuthManager;
 use crate::auth::AuthStateProvider;
-use crate::changelog_model::ChangelogModel;
 use crate::pricing::PricingInfoModel;
 use crate::suggestions::ignored_suggestions_model::IgnoredSuggestionsModel;
 use crate::undo_close::UndoCloseStack;
@@ -41,7 +39,6 @@ use repo_metadata::watcher::DirectoryWatcher;
 pub fn initialize_app_for_terminal_view(app: &mut App) {
     initialize_settings_for_tests(app);
 
-    app.add_singleton_model(|_| ChangelogModel::new(Arc::new(http_client::Client::new())));
     app.add_singleton_model(|_| NetworkStatus::new());
     app.add_singleton_model(|_| SystemStats::new());
     app.add_singleton_model(|_| Prompt::mock());
