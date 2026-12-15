@@ -243,6 +243,7 @@ pub struct CodeView {
     window_id: WindowId,
     drag_position: Option<TabBarDragPosition>,
     markdown_mode_segmented_control: Option<ViewHandle<MarkdownToggleView>>,
+    breadcrumb_mouse_state: MouseStateHandle,
     /// 等待远端 SaveBuffer 异步完成的 callback,key 为 `LocalCodeEditorView`
     /// 的 `EntityId`。远端 buffer 的 `save_local` 立刻返回 `Ok(())`,daemon 实际
     /// 落盘要等 `LocalCodeEditorEvent::FileSaved` / `FailedToSave` 异步事件;
@@ -265,6 +266,7 @@ impl CodeView {
             window_id,
             drag_position: None,
             markdown_mode_segmented_control: None,
+            breadcrumb_mouse_state: MouseStateHandle::default(),
             pending_remote_save_callbacks: HashMap::new(),
         }
     }
@@ -2149,7 +2151,11 @@ impl View for CodeView {
         let root = DetectedRepositories::as_ref(app).get_root_for_path(&path);
         let segments = breadcrumb_segments(&path, root.as_deref());
         Flex::column()
-            .with_child(render_breadcrumbs(segments, Appearance::as_ref(app)))
+            .with_child(render_breadcrumbs(
+                segments,
+                self.breadcrumb_mouse_state.clone(),
+                Appearance::as_ref(app),
+            ))
             .with_child(Shrinkable::new(1.0, body).finish())
             .finish()
     }

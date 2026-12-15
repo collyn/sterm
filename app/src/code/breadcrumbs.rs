@@ -3,10 +3,13 @@
 use std::path::Path;
 
 use warpui::elements::{
-    ConstrainedBox, Container, CrossAxisAlignment, Element, Flex, MainAxisSize, ParentElement, Text,
+    ConstrainedBox, Container, CrossAxisAlignment, Element, Flex, Hoverable, MainAxisSize,
+    MouseStateHandle, ParentElement, Text,
 };
+use warpui::platform::Cursor;
 
 use crate::appearance::Appearance;
+use crate::workspace::WorkspaceAction;
 
 const BREADCRUMB_HEIGHT: f32 = 22.;
 const SEPARATOR: &str = "›";
@@ -36,7 +39,12 @@ pub fn breadcrumb_segments(path: &Path, root: Option<&Path>) -> Vec<String> {
     components
 }
 
-pub fn render_breadcrumbs(segments: Vec<String>, appearance: &Appearance) -> Box<dyn Element> {
+/// Clicking the row reveals the project explorer.
+pub fn render_breadcrumbs(
+    segments: Vec<String>,
+    mouse_state: MouseStateHandle,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
     let theme = appearance.theme();
     let ui_font = appearance.ui_font_family();
     let font_size = appearance.ui_font_size();
@@ -64,8 +72,13 @@ pub fn render_breadcrumbs(segments: Vec<String>, appearance: &Appearance) -> Box
         }
     }
 
+    let row = Hoverable::new(mouse_state, |_| row.finish())
+        .on_click(|ctx, _, _| ctx.dispatch_typed_action(WorkspaceAction::RevealProjectExplorer))
+        .with_cursor(Cursor::PointingHand)
+        .finish();
+
     ConstrainedBox::new(
-        Container::new(row.finish())
+        Container::new(row)
             .with_horizontal_padding(12.)
             .with_background(theme.editor_background())
             .finish(),

@@ -351,6 +351,8 @@ pub enum WorkspaceAction {
     NavigatePrevPaneOrPanel,
     NavigateNextPaneOrPanel,
     ToggleProjectExplorer,
+    /// Open the project explorer without toggling it closed.
+    RevealProjectExplorer,
     ToggleGlobalSearch,
     OpenGlobalSearch,
     /// Open the Zap Launch Modal (for debugging)
@@ -537,6 +539,7 @@ impl WorkspaceAction {
             | NavigatePrevPaneOrPanel
             | NavigateNextPaneOrPanel
             | ToggleProjectExplorer
+            | RevealProjectExplorer
             | ToggleGlobalSearch
             | OpenGlobalSearch
             | ToggleNotificationMailbox { .. }
