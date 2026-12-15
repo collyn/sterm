@@ -124,6 +124,7 @@ impl PaneContent for CodePane {
                 CodeViewEvent::Pane(pane_event) => {
                     pane_group.handle_pane_event(pane_id, pane_event, ctx)
                 }
+                CodeViewEvent::CursorMoved => ctx.emit(crate::pane_group::Event::CursorMoved),
                 CodeViewEvent::TabChanged { file_path, .. } => {
                     if let Some(path) = file_path {
                         pane_group.active_file_model().update(ctx, |model, ctx| {

@@ -185,6 +185,7 @@ pub enum CodeViewEvent {
         file_path: PathBuf,
         tab_index: usize,
     },
+    CursorMoved,
 }
 
 #[derive(Default, Clone)]
@@ -539,6 +540,7 @@ impl CodeView {
                 }
                 me.set_title_after_content_update(ctx);
             }
+            CodeEditorEvent::SelectionChanged => ctx.emit(CodeViewEvent::CursorMoved),
             _ => {}
         });
 
@@ -683,6 +685,13 @@ impl CodeView {
                     .map(|p| p.to_path_buf())
             })
         })
+    }
+
+    /// Line, column (1-based) and CRLF flag of the active tab's cursor.
+    pub fn cursor_status(&self, ctx: &AppContext) -> Option<(usize, usize, bool)> {
+        let tab = self.tab_at(self.active_tab_index)?;
+        let editor = tab.editor_view.as_ref(ctx).editor();
+        Some(editor.as_ref(ctx).cursor_status(ctx))
     }
 
     pub fn pane_configuration(&self) -> ModelHandle<PaneConfiguration> {

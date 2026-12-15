@@ -12,9 +12,7 @@ use warpui::{
 };
 
 use crate::{
-    appearance::Appearance,
-    ui_components::buttons::icon_button,
-    workspace::WorkspaceAction,
+    appearance::Appearance, ui_components::buttons::icon_button, workspace::WorkspaceAction,
 };
 
 /// Width of the activity bar column, as in VS Code.

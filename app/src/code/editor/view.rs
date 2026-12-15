@@ -1521,6 +1521,18 @@ impl CodeEditorView {
         self.model.as_ref(ctx).selections(ctx).first().head
     }
 
+    /// Cursor position as 1-based line and column, plus whether the buffer uses CRLF.
+    pub fn cursor_status(&self, ctx: &AppContext) -> (usize, usize, bool) {
+        let model = self.model.as_ref(ctx);
+        let buffer = model.content().as_ref(ctx);
+        let point = self.cursor_head_offset(ctx).to_buffer_point(buffer);
+        (
+            point.row as usize + 1,
+            point.column as usize + 1,
+            matches!(buffer.line_ending_mode(), line_ending::LineEnding::CRLF),
+        )
+    }
+
     pub fn hovered_symbol_range<'a>(
         &'a self,
         ctx: &'a AppContext,

@@ -7067,7 +7067,7 @@ impl Workspace {
                 self.insert_in_input(command.trim(), true, true, ctx);
                 ctx.notify();
             }
-            pane_group::Event::MaximizePaneToggled => {
+            pane_group::Event::MaximizePaneToggled | pane_group::Event::CursorMoved => {
                 ctx.notify();
             }
             pane_group::Event::FocusPaneGroup => {
@@ -10822,6 +10822,7 @@ impl Workspace {
                 .and_then(languages::language_by_filename)
                 .map(|language| language.display_name().to_string()),
             is_terminal: file_path.is_none(),
+            cursor: pane_group.focused_code_cursor_status(app),
         };
         render_status_bar(build_items(context), Appearance::as_ref(app))
     }

@@ -35,6 +35,8 @@ pub struct StatusContext {
     pub git_changes: Option<usize>,
     pub language: Option<String>,
     pub is_terminal: bool,
+    /// 1-based line, 1-based column and whether the file uses CRLF.
+    pub cursor: Option<(usize, usize, bool)>,
 }
 
 /// Terminal tabs show the branch and change count; file tabs add the language.
@@ -53,6 +55,15 @@ pub fn build_items(context: StatusContext) -> StatusBarItems {
         items.left.push(StatusItem::new(text));
     }
     if !context.is_terminal {
+        if let Some((line, column, crlf)) = context.cursor {
+            items
+                .right
+                .push(StatusItem::new(format!("Ln {line}, Col {column}")));
+            items.right.push(StatusItem::new("UTF-8"));
+            items
+                .right
+                .push(StatusItem::new(if crlf { "CRLF" } else { "LF" }));
+        }
         if let Some(language) = context.language {
             items.right.push(StatusItem::new(language));
         }

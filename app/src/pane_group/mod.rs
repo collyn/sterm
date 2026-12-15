@@ -407,6 +407,8 @@ pub enum Event {
     ToggleCodeReviewPane(CodeReviewPanelArg),
     /// Dirty the workspace so the tab indicator shows.
     MaximizePaneToggled,
+    /// The cursor of a code pane moved; the status bar shows its position.
+    CursorMoved,
     /// A remote server resolved the repo root for a session in this pane group.
     RemoteRepoNavigated {
         host_id: HostId,
@@ -1304,6 +1306,17 @@ impl PaneGroup {
         for pane_id in pane_ids {
             self.close_pane(pane_id, ctx);
         }
+    }
+
+    /// Cursor line, column and CRLF flag of the focused code pane.
+    pub fn focused_code_cursor_status(&self, ctx: &AppContext) -> Option<(usize, usize, bool)> {
+        let focused = self.focused_pane_id(ctx);
+        if !focused.is_code_pane() {
+            return None;
+        }
+        self.code_view_from_pane_id(focused, ctx)?
+            .as_ref(ctx)
+            .cursor_status(ctx)
     }
 
     /// Path of the file shown by the focused pane when that pane is a code pane.
