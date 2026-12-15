@@ -133,7 +133,9 @@ pub struct CommitStat {
 }
 
 /// Arguments that make `git log` print what [`parse_log`] reads.
-const LOG_FORMAT_ARGS: [&str; 3] = [
+const LOG_FORMAT_ARGS: [&str; 5] = [
+    "--no-ext-diff",
+    "--no-textconv",
     "--pretty=format:%x1e%H%x1f%P%x1f%an%x1f%ar%x1f%D%x1f%s%x1f%ad%x1f%b%x1f",
     "--date=format:%Y-%m-%d at %H:%M",
     "--shortstat",
