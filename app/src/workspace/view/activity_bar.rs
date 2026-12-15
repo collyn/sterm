@@ -14,26 +14,13 @@ use warpui::{
 use crate::{
     appearance::Appearance,
     ui_components::buttons::icon_button,
-    workspace::{view::left_panel::ToolPanelView, WorkspaceAction},
+    workspace::WorkspaceAction,
 };
 
 /// Width of the activity bar column, as in VS Code.
 pub const ACTIVITY_BAR_WIDTH: f32 = 48.;
 const ACTIVE_MARKER_WIDTH: f32 = 2.;
 const ICON_BUTTON_SIZE: f32 = 32.;
-
-/// What the left panel should show after the user clicks `clicked`: clicking the view that is
-/// already open collapses the panel, any other click opens that view.
-pub fn next_left_panel_state(
-    current: Option<ToolPanelView>,
-    clicked: ToolPanelView,
-) -> Option<ToolPanelView> {
-    if current == Some(clicked) {
-        None
-    } else {
-        Some(clicked)
-    }
-}
 
 /// One icon in the activity bar.
 pub struct ActivityBarItem {
@@ -121,7 +108,3 @@ pub fn render_activity_bar(
     .with_width(ACTIVITY_BAR_WIDTH)
     .finish()
 }
-
-#[cfg(test)]
-#[path = "activity_bar_tests.rs"]
-mod tests;
