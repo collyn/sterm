@@ -28,7 +28,9 @@ use crate::util::git::run_git_command;
 /// A repository's own config can name programs git runs on `status` (`core.fsmonitor`), so
 /// read-only calls switch that off: opening an untrusted checkout must not run its code.
 async fn run_safe_git(root: &Path, args: &[&str]) -> anyhow::Result<String> {
-    let mut full = vec!["-c", "core.fsmonitor=false"];
+    // File names reach git as pathspecs: take them literally so a file called `:(glob)*` cannot
+    // widen a restore or clean to other files.
+    let mut full = vec!["--literal-pathspecs", "-c", "core.fsmonitor=false"];
     full.extend_from_slice(args);
     run_git_command(root, &full).await
 }
