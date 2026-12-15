@@ -728,6 +728,7 @@ pub struct Workspace {
     vertical_tabs_panel: VerticalTabsPanelState,
     left_panel_view: ViewHandle<LeftPanelView>,
     activity_bar_mouse_states: [MouseStateHandle; 5],
+    status_bar_mouse_states: [MouseStateHandle; 2],
     left_panel_views: Vec<ToolPanelView>,
     right_panel_view: ViewHandle<RightPanelView>,
     working_directories_model: ModelHandle<pane_group::WorkingDirectoriesModel>,
@@ -1567,6 +1568,7 @@ impl Workspace {
             vertical_tabs_panel: Default::default(),
             left_panel_view,
             activity_bar_mouse_states: Default::default(),
+            status_bar_mouse_states: Default::default(),
             left_panel_views,
             right_panel_view,
             working_directories_model,
@@ -10846,7 +10848,11 @@ impl Workspace {
             is_terminal: file_path.is_none(),
             cursor: pane_group.focused_code_cursor_status(app),
         };
-        render_status_bar(build_items(context), Appearance::as_ref(app))
+        render_status_bar(
+            build_items(context),
+            &self.status_bar_mouse_states,
+            Appearance::as_ref(app),
+        )
     }
 
     fn render_activity_bar(&self, app: &AppContext) -> Box<dyn Element> {

@@ -1,9 +1,12 @@
 //! VS Code style status bar along the bottom edge of the window.
 
 use warpui::elements::{
-    ConstrainedBox, Container, CrossAxisAlignment, Element, Flex, MainAxisAlignment, MainAxisSize,
-    ParentElement, Text,
+    ConstrainedBox, Container, CrossAxisAlignment, Element, Flex, Hoverable, MainAxisAlignment,
+    MainAxisSize, MouseStateHandle, ParentElement, Text,
 };
+use warpui::platform::Cursor;
+
+use crate::workspace::WorkspaceAction;
 
 use crate::appearance::Appearance;
 
@@ -14,11 +17,23 @@ const HORIZONTAL_PADDING: f32 = 10.;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusItem {
     pub text: String,
+    /// Opens the Source Control view when clicked.
+    pub opens_source_control: bool,
 }
 
 impl StatusItem {
     fn new(text: impl Into<String>) -> Self {
-        Self { text: text.into() }
+        Self {
+            text: text.into(),
+            opens_source_control: false,
+        }
+    }
+
+    fn source_control(text: impl Into<String>) -> Self {
+        Self {
+            opens_source_control: true,
+            ..Self::new(text)
+        }
     }
 }
 
@@ -46,13 +61,13 @@ pub fn build_items(context: StatusContext) -> StatusBarItems {
         .git_branch
         .filter(|branch| !branch.trim().is_empty())
     {
-        items.left.push(StatusItem::new(branch));
+        items.left.push(StatusItem::source_control(branch));
     }
     if let Some(changes) = context.git_changes.filter(|changes| *changes > 0) {
         // Fluent wraps arguments in invisible bidi isolates, which text layout may draw as boxes.
         let text = crate::t!("status-bar-files-changed", count = changes)
             .replace(['\u{2068}', '\u{2069}'], "");
-        items.left.push(StatusItem::new(text));
+        items.left.push(StatusItem::source_control(text));
     }
     if !context.is_terminal {
         if let Some((line, column, crlf)) = context.cursor {
@@ -71,21 +86,42 @@ pub fn build_items(context: StatusContext) -> StatusBarItems {
     items
 }
 
-pub fn render_status_bar(items: StatusBarItems, appearance: &Appearance) -> Box<dyn Element> {
+pub fn render_status_bar(
+    items: StatusBarItems,
+    mouse_states: &[MouseStateHandle; 2],
+    appearance: &Appearance,
+) -> Box<dyn Element> {
     let theme = appearance.theme();
     let text_color = theme.status_bar_foreground();
     let ui_font = appearance.ui_font_family();
     let font_size = appearance.ui_font_size();
 
-    let render_group = |group: Vec<StatusItem>| -> Box<dyn Element> {
+    // The branch and the change count are the only clickable items, one mouse state each.
+    let mut next_state = 0;
+    let mut render_group = |group: Vec<StatusItem>| -> Box<dyn Element> {
         Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(ITEM_SPACING)
             .with_main_axis_size(MainAxisSize::Min)
             .with_children(group.into_iter().map(|item| {
-                Text::new_inline(item.text, ui_font, font_size)
-                    .with_color(text_color)
-                    .finish()
+                let label = item.text;
+                let text = move || {
+                    Text::new_inline(label.clone(), ui_font, font_size)
+                        .with_color(text_color)
+                        .finish()
+                };
+                match mouse_states.get(next_state) {
+                    Some(state) if item.opens_source_control => {
+                        next_state += 1;
+                        Hoverable::new(state.clone(), move |_| text())
+                            .on_click(|ctx, _, _| {
+                                ctx.dispatch_typed_action(WorkspaceAction::ToggleSourceControl)
+                            })
+                            .with_cursor(Cursor::PointingHand)
+                            .finish()
+                    }
+                    _ => text(),
+                }
             }))
             .finish()
     };
