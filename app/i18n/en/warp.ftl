@@ -1686,3 +1686,5 @@ source-control-detached = HEAD (detached)
 workspace-activity-bar-source-control = Source Control
 source-control-title = SOURCE CONTROL
 source-control-timeline = Timeline
+source-control-in-branches = In branches
+source-control-loading-branches = Loading branches…

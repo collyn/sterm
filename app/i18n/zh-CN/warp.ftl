@@ -1645,3 +1645,5 @@ source-control-detached = HEAD(游离)
 workspace-activity-bar-source-control = 源代码管理
 source-control-title = 源代码管理
 source-control-timeline = 时间线
+source-control-in-branches = 所在分支
+source-control-loading-branches = 正在加载分支…

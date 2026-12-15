@@ -1632,3 +1632,5 @@ source-control-detached = HEAD (デタッチ)
 workspace-activity-bar-source-control = ソース管理
 source-control-title = ソース管理
 source-control-timeline = タイムライン
+source-control-in-branches = 含まれるブランチ
+source-control-loading-branches = ブランチを読み込み中…
