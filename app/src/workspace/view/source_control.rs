@@ -4,16 +4,16 @@
 use std::path::{Path, PathBuf};
 
 use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use warp_core::ui::appearance::Appearance;
 use warp_core::ui::Icon;
 use warpui::{
     elements::{
-        Align, Border, ChildAnchor, ChildView, ClippedScrollStateHandle, ClippedScrollable,
+        Align, AnchorPair, Border, ChildView, ClippedScrollStateHandle, ClippedScrollable,
         ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Element, Empty,
         Fill as ElementFill, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
-        OffsetPositioning, ParentElement, PositionedElementAnchor, PositionedElementOffsetBounds,
-        Radius, Rect, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
+        OffsetPositioning, OffsetType, ParentElement, PositionedElementOffsetBounds,
+        PositioningAxis, Radius, Rect, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
+        XAxisAnchor, YAxisAnchor,
     },
     platform::Cursor,
     text_layout::ClipConfig,
@@ -35,6 +35,7 @@ async fn run_safe_git(root: &Path, args: &[&str]) -> anyhow::Result<String> {
 
 const ROW_HEIGHT: f32 = 22.;
 const TOOLTIP_WIDTH: f32 = 440.;
+const PANEL_POSITION_ID: &str = "source-control-panel";
 const LANE_WIDTH: f32 = 12.;
 const MAX_GRAPH_COMMITS: usize = 100;
 const LANE_COLORS: [(u8, u8, u8); 6] = [
@@ -1135,8 +1136,6 @@ impl SourceControlView {
     /// The popup shown while hovering a commit: author, date, message, stats, and the branches
     /// that contain it.
     fn render_commit_tooltip(&self, commit: &GraphCommit, app: &AppContext) -> Box<dyn Element> {
-        let appearance = Appearance::as_ref(app);
-        let theme = appearance.theme();
         let text_color = ColorU::new(0xcc, 0xcc, 0xcc, 255);
         let dim = ColorU::new(0x99, 0x99, 0x99, 255);
         let blue = ColorU::new(0x4d, 0xaa, 0xfc, 255);
@@ -1230,8 +1229,8 @@ impl SourceControlView {
         ConstrainedBox::new(
             Container::new(column.finish())
                 .with_uniform_padding(12.)
-                .with_background(theme.tooltip_background())
-                .with_border(Border::all(1.).with_border_color(ColorU::new(255, 255, 255, 40)))
+                .with_background(ColorU::new(0x25, 0x25, 0x26, 255))
+                .with_border(Border::all(1.).with_border_color(ColorU::new(0x45, 0x45, 0x45, 255)))
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
                 .finish(),
         )
@@ -1659,15 +1658,25 @@ impl View for SourceControlView {
         };
         // Drawn here rather than inside the scrolling list so the list cannot clip it or
         // re-trigger hover.
-        let mut stack = Stack::new().with_child(panel);
+        // Rows can be wider than the visible panel, so x follows the panel edge and only y
+        // follows the hovered row.
+        let mut stack =
+            Stack::new().with_child(SavePosition::new(panel, PANEL_POSITION_ID).finish());
         stack.add_positioned_overlay_child(
             self.render_commit_tooltip(commit, app),
-            OffsetPositioning::offset_from_save_position_element(
-                Self::commit_position_id(&commit.hash),
-                vec2f(8., 0.),
-                PositionedElementOffsetBounds::WindowByPosition,
-                PositionedElementAnchor::TopRight,
-                ChildAnchor::TopLeft,
+            OffsetPositioning::from_axes(
+                PositioningAxis::relative_to_stack_child(
+                    PANEL_POSITION_ID,
+                    PositionedElementOffsetBounds::WindowByPosition,
+                    OffsetType::Pixel(8.),
+                    AnchorPair::new(XAxisAnchor::Right, XAxisAnchor::Left),
+                ),
+                PositioningAxis::relative_to_stack_child(
+                    Self::commit_position_id(&commit.hash),
+                    PositionedElementOffsetBounds::WindowByPosition,
+                    OffsetType::Pixel(0.),
+                    AnchorPair::new(YAxisAnchor::Top, YAxisAnchor::Top),
+                ),
             ),
         );
         stack.finish()
