@@ -689,6 +689,14 @@ impl CodeView {
         })
     }
 
+    /// Shows the active tab's differences from `base` inline.
+    pub fn compare_active_tab_with_base(&self, base: String, ctx: &mut ViewContext<Self>) {
+        if let Some(tab) = self.tab_at(self.active_tab_index) {
+            tab.editor_view
+                .update(ctx, |editor, ctx| editor.compare_with_base(base, ctx));
+        }
+    }
+
     /// Line, column (1-based) and CRLF flag of the active tab's cursor.
     pub fn cursor_status(&self, ctx: &AppContext) -> Option<(usize, usize, bool)> {
         let tab = self.tab_at(self.active_tab_index)?;

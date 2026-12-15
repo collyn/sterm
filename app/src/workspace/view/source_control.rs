@@ -14,6 +14,7 @@ use warpui::{
         ScrollbarWidth, Shrinkable, Text,
     },
     platform::Cursor,
+    text_layout::ClipConfig,
     AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 
@@ -209,7 +210,11 @@ pub fn layout_graph(commits: &[GraphCommit]) -> Vec<GraphRow> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SourceControlAction {
     Refresh,
-    OpenFile(String),
+    /// Opens the file as a diff against HEAD and loads its history.
+    Compare(String),
+    /// Opens the selected file as a diff against its content at a past commit.
+    CompareWithRevision(String),
+    ToggleTimeline,
     Stage(String),
     Unstage(String),
     StageAll,
@@ -220,7 +225,8 @@ pub enum SourceControlAction {
 }
 
 pub enum SourceControlEvent {
-    OpenFile(PathBuf),
+    /// Open the file as a diff against `base` (empty for a file git does not know yet).
+    OpenDiff { path: PathBuf, base: String },
 }
 
 #[derive(Default)]
@@ -248,6 +254,13 @@ pub struct SourceControlView {
     staged_open: bool,
     changes_open: bool,
     graph_open: bool,
+    /// File whose history is listed in the timeline, relative to the repository root.
+    selected: Option<String>,
+    timeline: Vec<GraphCommit>,
+    timeline_open: bool,
+    timeline_rows: Vec<MouseStateHandle>,
+    timeline_header: MouseStateHandle,
+    timeline_scroll: ClippedScrollStateHandle,
     staged_rows: Vec<RowHandles>,
     change_rows: Vec<RowHandles>,
     staged_group: GroupHandles,
@@ -303,6 +316,12 @@ impl SourceControlView {
             staged_open: true,
             changes_open: true,
             graph_open: true,
+            selected: None,
+            timeline: Vec::new(),
+            timeline_open: true,
+            timeline_rows: Vec::new(),
+            timeline_header: Default::default(),
+            timeline_scroll: Default::default(),
             staged_rows: Vec::new(),
             change_rows: Vec::new(),
             staged_group: Default::default(),
@@ -366,7 +385,61 @@ impl SourceControlView {
         self.graph.clear();
         self.staged_rows.clear();
         self.change_rows.clear();
+        self.selected = None;
+        self.timeline.clear();
+        self.timeline_rows.clear();
         ctx.notify();
+    }
+
+    /// Opens `path` as a diff against `revision` (`HEAD`, or a commit hash).
+    fn compare(&mut self, path: String, revision: String, ctx: &mut ViewContext<Self>) {
+        let Some(root) = self.repo_root.clone() else {
+            return;
+        };
+        let spec = format!("{revision}:{path}");
+        let full_path = root.join(&path);
+        ctx.spawn(
+            async move {
+                run_safe_git(&root, &["show", &spec])
+                    .await
+                    .unwrap_or_default()
+            },
+            move |_, base, ctx| {
+                ctx.emit(SourceControlEvent::OpenDiff {
+                    path: full_path,
+                    base,
+                });
+            },
+        );
+    }
+
+    fn load_timeline(&mut self, path: String, ctx: &mut ViewContext<Self>) {
+        let Some(root) = self.repo_root.clone() else {
+            return;
+        };
+        self.selected = Some(path.clone());
+        ctx.spawn(
+            async move {
+                run_safe_git(
+                    &root,
+                    &[
+                        "log",
+                        "--follow",
+                        "-n",
+                        "50",
+                        "--pretty=format:%H%x1f%P%x1f%an%x1f%ar%x1f%D%x1f%s%x1e",
+                        "--",
+                        &path,
+                    ],
+                )
+                .await
+            },
+            |me, result, ctx| {
+                me.timeline = result.map(|output| parse_log(&output)).unwrap_or_default();
+                me.timeline_rows = me.timeline.iter().map(|_| Default::default()).collect();
+                ctx.notify();
+            },
+        );
     }
 
     /// Re-reads status and history from git.
@@ -467,6 +540,7 @@ impl SourceControlView {
             appearance.ui_font_size(),
         )
         .with_color(color)
+        .with_clip(ClipConfig::ellipsis())
         .finish()
     }
 
@@ -522,6 +596,7 @@ impl SourceControlView {
             let mut row = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                .with_main_axis_size(MainAxisSize::Max)
                 .with_child(
                     Flex::row()
                         .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -584,12 +659,23 @@ impl SourceControlView {
         };
         let button =
             Self::small_icon_button(button_icon, button_action, handles.button.clone(), app);
-        let open_action = SourceControlAction::OpenFile(file.path.clone());
+        let open_action = SourceControlAction::Compare(file.path.clone());
+        let file_path = file.path.clone();
         Hoverable::new(handles.row.clone(), move |state| {
+            let appearance = Appearance::as_ref(app);
+            // Same icons as the file explorer.
+            let icon = crate::code::icon_from_file_path(&file_path, appearance)
+                .unwrap_or_else(|| Icon::File.to_warpui_icon(name_color.into()).finish());
             let mut label = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_spacing(6.)
                 .with_main_axis_size(MainAxisSize::Min)
+                .with_child(
+                    ConstrainedBox::new(icon)
+                        .with_width(16.)
+                        .with_height(16.)
+                        .finish(),
+                )
                 .with_child(Self::text(name.clone(), name_color, app));
             if !directory.is_empty() {
                 label.add_child(Self::text(directory.clone(), dim, app));
@@ -609,6 +695,7 @@ impl SourceControlView {
             let row = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                .with_main_axis_size(MainAxisSize::Max)
                 .with_child(Shrinkable::new(1., label.finish()).finish())
                 .with_child(right.finish())
                 .finish();
@@ -645,17 +732,13 @@ impl SourceControlView {
             ColorU::new(255, 255, 255, if can_commit { 255 } else { 140 }),
             app,
         );
-        let accent = theme.accent_button_color().into_solid();
+        // VS Code's `button.background`, whatever accent the theme has.
+        let accent = ColorU::new(0x00, 0x78, 0xd4, 255);
         let button = Hoverable::new(self.commit_button.clone(), move |state| {
             let background = if !can_commit {
                 ColorU::new(accent.r, accent.g, accent.b, 90)
             } else if state.is_hovered() {
-                ColorU::new(
-                    accent.r.saturating_add(16),
-                    accent.g.saturating_add(16),
-                    accent.b.saturating_add(16),
-                    255,
-                )
+                ColorU::new(0x02, 0x6e, 0xc1, 255)
             } else {
                 accent
             };
@@ -923,6 +1006,117 @@ impl SourceControlView {
         column.finish()
     }
 
+    fn render_title(app: &AppContext) -> Box<dyn Element> {
+        ConstrainedBox::new(
+            Container::new(Self::text(
+                crate::t!("source-control-title"),
+                ColorU::new(0xcc, 0xcc, 0xcc, 255),
+                app,
+            ))
+            .with_horizontal_padding(12.)
+            .finish(),
+        )
+        .with_height(ROW_HEIGHT + 6.)
+        .finish()
+    }
+
+    fn render_timeline(&self, app: &AppContext) -> Box<dyn Element> {
+        let theme = Appearance::as_ref(app).theme();
+        let color = theme.foreground().into_solid();
+        let dim = ColorU::new(0x99, 0x99, 0x99, 255);
+        let chevron = if self.timeline_open {
+            Icon::ChevronDown
+        } else {
+            Icon::ChevronRight
+        };
+        let name = self
+            .selected
+            .as_deref()
+            .and_then(|path| Path::new(path).file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let title = format!("{} · {name}", crate::t!("source-control-timeline"));
+        let header = Hoverable::new(self.timeline_header.clone(), move |_| {
+            ConstrainedBox::new(
+                Container::new(
+                    Flex::row()
+                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                        .with_spacing(4.)
+                        .with_child(
+                            ConstrainedBox::new(chevron.to_warpui_icon(color.into()).finish())
+                                .with_width(14.)
+                                .with_height(14.)
+                                .finish(),
+                        )
+                        .with_child(Self::text(title.clone(), color, app))
+                        .finish(),
+                )
+                .with_horizontal_padding(6.)
+                .finish(),
+            )
+            .with_height(ROW_HEIGHT)
+            .finish()
+        })
+        .on_click(|ctx, _, _| ctx.dispatch_typed_action(SourceControlAction::ToggleTimeline))
+        .with_cursor(Cursor::PointingHand)
+        .finish();
+        let mut column = Flex::column()
+            .with_main_axis_size(MainAxisSize::Max)
+            .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+            .with_child(header);
+        if self.timeline_open {
+            let mut rows = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Stretch);
+            for (commit, handle) in self.timeline.iter().zip(&self.timeline_rows) {
+                let action = SourceControlAction::CompareWithRevision(commit.hash.clone());
+                let subject = commit.subject.clone();
+                let detail = format!("{} · {}", commit.author, commit.when);
+                rows.add_child(
+                    Hoverable::new(handle.clone(), move |state| {
+                        let mut container = Container::new(
+                            Flex::row()
+                                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                                .with_spacing(8.)
+                                .with_main_axis_size(MainAxisSize::Max)
+                                .with_child(
+                                    Shrinkable::new(1., Self::text(subject.clone(), color, app))
+                                        .finish(),
+                                )
+                                .with_child(Self::text(detail.clone(), dim, app))
+                                .finish(),
+                        )
+                        .with_horizontal_padding(18.);
+                        if state.is_hovered() {
+                            container = container.with_background(ColorU::new(255, 255, 255, 18));
+                        }
+                        ConstrainedBox::new(container.finish())
+                            .with_height(ROW_HEIGHT)
+                            .finish()
+                    })
+                    .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
+                    .with_cursor(Cursor::PointingHand)
+                    .finish(),
+                );
+            }
+            column.add_child(
+                Shrinkable::new(
+                    1.,
+                    ClippedScrollable::vertical(
+                        self.timeline_scroll.clone(),
+                        rows.finish(),
+                        ScrollbarWidth::Custom(4.),
+                        theme.nonactive_ui_detail().into(),
+                        theme.active_ui_detail().into(),
+                        ElementFill::None,
+                    )
+                    .with_overlayed_scrollbar()
+                    .finish(),
+                )
+                .finish(),
+            );
+        }
+        column.finish()
+    }
+
     fn render_branch_row(&self, app: &AppContext) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
         let branch = self.branch.clone().filter(|name| !name.is_empty());
@@ -932,6 +1126,7 @@ impl SourceControlView {
                 Flex::row()
                     .with_cross_axis_alignment(CrossAxisAlignment::Center)
                     .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                    .with_main_axis_size(MainAxisSize::Max)
                     .with_child(
                         Flex::row()
                             .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -979,13 +1174,17 @@ impl View for SourceControlView {
             .with_uniform_padding(12.)
             .finish();
         }
-        Flex::column()
+        let mut column = Flex::column()
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+            .with_child(Self::render_title(app))
             .with_child(self.render_branch_row(app))
             .with_child(Shrinkable::new(1., self.render_changes(app)).finish())
-            .with_child(Shrinkable::new(1., self.render_graph(app)).finish())
-            .finish()
+            .with_child(Shrinkable::new(1., self.render_graph(app)).finish());
+        if self.selected.is_some() {
+            column.add_child(Shrinkable::new(1., self.render_timeline(app)).finish());
+        }
+        column.finish()
     }
 }
 
@@ -995,10 +1194,18 @@ impl TypedActionView for SourceControlView {
     fn handle_action(&mut self, action: &SourceControlAction, ctx: &mut ViewContext<Self>) {
         match action {
             SourceControlAction::Refresh => self.refresh(ctx),
-            SourceControlAction::OpenFile(path) => {
-                if let Some(root) = &self.repo_root {
-                    ctx.emit(SourceControlEvent::OpenFile(root.join(path)));
+            SourceControlAction::Compare(path) => {
+                self.compare(path.clone(), "HEAD".into(), ctx);
+                self.load_timeline(path.clone(), ctx);
+            }
+            SourceControlAction::CompareWithRevision(hash) => {
+                if let Some(path) = self.selected.clone() {
+                    self.compare(path, hash.clone(), ctx);
                 }
+            }
+            SourceControlAction::ToggleTimeline => {
+                self.timeline_open = !self.timeline_open;
+                ctx.notify();
             }
             SourceControlAction::Stage(path) => {
                 self.run_and_refresh(vec!["add".into(), "--".into(), path.clone()], ctx);

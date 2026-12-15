@@ -1630,3 +1630,5 @@ source-control-graph = グラフ
 source-control-no-repository = 現在のフォルダーは git リポジトリではありません。
 source-control-detached = HEAD (デタッチ)
 workspace-activity-bar-source-control = ソース管理
+source-control-title = ソース管理
+source-control-timeline = タイムライン

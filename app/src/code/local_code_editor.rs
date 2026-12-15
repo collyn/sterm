@@ -339,6 +339,14 @@ impl LocalCodeEditorView {
         self.default_directory = directory;
     }
 
+    /// Shows this file's differences from `base` inline once the file has loaded.
+    pub fn compare_with_base(&mut self, base: String, ctx: &mut ViewContext<Self>) {
+        ctx.spawn(self.file_loaded.wait(), move |me, _, ctx| {
+            me.editor
+                .update(ctx, |editor, ctx| editor.set_base(&base, true, ctx));
+        });
+    }
+
     pub fn reset_with_state(&mut self, state: InitialBufferState, ctx: &mut ViewContext<Self>) {
         self.base_content_version = Some(state.version);
         self.editor

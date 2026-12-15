@@ -93,6 +93,7 @@ pub fn render_status_bar(items: StatusBarItems, appearance: &Appearance) -> Box<
     let row = Flex::row()
         .with_cross_axis_alignment(CrossAxisAlignment::Center)
         .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+        .with_main_axis_size(MainAxisSize::Max)
         .with_child(render_group(items.left))
         .with_child(render_group(items.right))
         .finish();

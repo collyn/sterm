@@ -82,6 +82,13 @@ pub enum LeftPanelEvent {
         preview: bool,
     },
     /// 用户在远端文件树里点击一个文件 → 主窗口应以远端 buffer 方式打开它。
+    /// Open a file and show its differences from `base` (source control compare).
+    #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
+    OpenDiff {
+        path: PathBuf,
+        target: FileTarget,
+        base: String,
+    },
     #[cfg_attr(not(feature = "local_tty"), allow(dead_code))]
     OpenRemoteFile {
         remote_path: crate::code::buffer_location::RemotePath,
@@ -635,7 +642,7 @@ impl LeftPanelView {
         event: &SourceControlEvent,
         ctx: &mut ViewContext<Self>,
     ) {
-        let SourceControlEvent::OpenFile(path) = event;
+        let SourceControlEvent::OpenDiff { path, base } = event;
         let settings = EditorSettings::as_ref(ctx);
         let target = resolve_file_target_with_editor_choice(
             path,
@@ -644,11 +651,10 @@ impl LeftPanelView {
             *settings.open_file_layout,
             None,
         );
-        ctx.emit(LeftPanelEvent::OpenFileWithTarget {
+        ctx.emit(LeftPanelEvent::OpenDiff {
             path: path.clone(),
             target,
-            line_col: None,
-            preview: true,
+            base: base.clone(),
         });
     }
 

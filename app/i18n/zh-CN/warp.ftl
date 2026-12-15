@@ -1643,3 +1643,5 @@ source-control-graph = 图表
 source-control-no-repository = 当前文件夹不是 git 仓库。
 source-control-detached = HEAD(游离)
 workspace-activity-bar-source-control = 源代码管理
+source-control-title = 源代码管理
+source-control-timeline = 时间线

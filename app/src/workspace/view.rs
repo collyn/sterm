@@ -3277,6 +3277,20 @@ impl Workspace {
                     ctx,
                 );
             }
+            LeftPanelEvent::OpenDiff { path, target, base } => {
+                self.open_file_with_target_internal(
+                    path.clone(),
+                    target.clone(),
+                    None,
+                    CodeSource::FileTree { path: path.clone() },
+                    false,
+                    ctx,
+                );
+                let base = base.clone();
+                self.active_tab_pane_group().update(ctx, |pane_group, ctx| {
+                    pane_group.compare_focused_code_with_base(base, ctx);
+                });
+            }
             #[cfg(feature = "local_tty")]
             LeftPanelEvent::OpenRemoteFile { remote_path } => {
                 self.open_remote_file(remote_path.clone(), ctx);

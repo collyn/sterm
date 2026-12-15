@@ -1684,3 +1684,5 @@ source-control-graph = Graph
 source-control-no-repository = The current folder is not a git repository.
 source-control-detached = HEAD (detached)
 workspace-activity-bar-source-control = Source Control
+source-control-title = SOURCE CONTROL
+source-control-timeline = Timeline

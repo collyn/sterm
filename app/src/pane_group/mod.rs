@@ -1308,6 +1308,19 @@ impl PaneGroup {
         }
     }
 
+    /// Shows the focused code pane's file as a diff against `base`.
+    pub fn compare_focused_code_with_base(&self, base: String, ctx: &mut ViewContext<Self>) {
+        let focused = self.focused_pane_id(ctx);
+        if !focused.is_code_pane() {
+            return;
+        }
+        if let Some(view) = self.code_view_from_pane_id(focused, ctx) {
+            view.update(ctx, |view, ctx| {
+                view.compare_active_tab_with_base(base, ctx)
+            });
+        }
+    }
+
     /// Cursor line, column and CRLF flag of the focused code pane.
     pub fn focused_code_cursor_status(&self, ctx: &AppContext) -> Option<(usize, usize, bool)> {
         let focused = self.focused_pane_id(ctx);
