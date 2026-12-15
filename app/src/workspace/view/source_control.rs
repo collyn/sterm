@@ -4,14 +4,16 @@
 use std::path::{Path, PathBuf};
 
 use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 use warp_core::ui::appearance::Appearance;
 use warp_core::ui::Icon;
 use warpui::{
     elements::{
-        Align, Border, ChildView, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
-        Container, CornerRadius, CrossAxisAlignment, Element, Empty, Fill as ElementFill, Flex,
-        Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, Rect,
-        ScrollbarWidth, Shrinkable, Text,
+        Align, Border, ChildAnchor, ChildView, ClippedScrollStateHandle, ClippedScrollable,
+        ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Element, Empty,
+        Fill as ElementFill, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
+        OffsetPositioning, ParentElement, PositionedElementAnchor, PositionedElementOffsetBounds,
+        Radius, Rect, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
     },
     platform::Cursor,
     text_layout::ClipConfig,
@@ -109,12 +111,49 @@ pub struct GraphCommit {
     pub hash: String,
     pub parents: Vec<String>,
     pub author: String,
+    /// Relative time, such as `7 hours ago`.
     pub when: String,
     pub refs: Vec<String>,
     pub subject: String,
+    /// Absolute author date, such as `2026-12-15 at 18:26` (numeric so it ignores the locale).
+    pub date: String,
+    pub body: String,
+    pub stat: Option<CommitStat>,
 }
 
-/// Parses the output of `git log --pretty=format:%H%x1f%P%x1f%an%x1f%ar%x1f%D%x1f%s%x1e`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CommitStat {
+    pub files: usize,
+    pub insertions: usize,
+    pub deletions: usize,
+}
+
+/// Arguments that make `git log` print what [`parse_log`] reads.
+const LOG_FORMAT_ARGS: [&str; 3] = [
+    "--pretty=format:%x1e%H%x1f%P%x1f%an%x1f%ar%x1f%D%x1f%s%x1f%ad%x1f%b%x1f",
+    "--date=format:%Y-%m-%d at %H:%M",
+    "--shortstat",
+];
+
+/// Reads the number in front of `word` in a `--shortstat` line.
+fn stat_number(line: &str, word: &str) -> usize {
+    line.split(',')
+        .find(|part| part.contains(word))
+        .and_then(|part| part.split_whitespace().next())
+        .and_then(|number| number.parse().ok())
+        .unwrap_or(0)
+}
+
+fn parse_stat(text: &str) -> Option<CommitStat> {
+    let line = text.lines().find(|line| line.contains("changed"))?;
+    Some(CommitStat {
+        files: stat_number(line, "file"),
+        insertions: stat_number(line, "insertion"),
+        deletions: stat_number(line, "deletion"),
+    })
+}
+
+/// Parses the output of `git log` run with [`LOG_FORMAT_ARGS`].
 pub fn parse_log(output: &str) -> Vec<GraphCommit> {
     output
         .split('\x1e')
@@ -138,6 +177,9 @@ pub fn parse_log(output: &str) -> Vec<GraphCommit> {
                 .map(str::to_string)
                 .collect();
             let subject = fields.next()?.to_string();
+            let date = fields.next()?.to_string();
+            let body = fields.next()?.trim().to_string();
+            let stat = fields.next().and_then(parse_stat);
             Some(GraphCommit {
                 hash,
                 parents,
@@ -145,9 +187,27 @@ pub fn parse_log(output: &str) -> Vec<GraphCommit> {
                 when,
                 refs,
                 subject,
+                date,
+                body,
+                stat,
             })
         })
         .collect()
+}
+
+/// Parses `git diff-tree --name-status` lines such as `M\tpath` or `R100\told\tnew`.
+pub fn parse_name_status(output: &str) -> Vec<(char, String)> {
+    let mut files: Vec<(char, String)> = output
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split('\t');
+            let status = fields.next()?.chars().next()?;
+            let path = fields.last()?.to_string();
+            Some((status, path))
+        })
+        .collect();
+    files.sort_by(|a, b| a.1.cmp(&b.1));
+    files
 }
 
 /// What to draw for one commit row of the graph. Lane `i` has a line above the dot when
@@ -215,6 +275,13 @@ pub enum SourceControlAction {
     /// Opens the selected file as a diff against its content at a past commit.
     CompareWithRevision(String),
     ToggleTimeline,
+    /// Expands or collapses the list of files a graph commit changed.
+    ToggleCommit(String),
+    /// Opens a file of the expanded commit as a diff against its content in that commit.
+    CompareCommitFile {
+        hash: String,
+        path: String,
+    },
     Stage(String),
     Unstage(String),
     StageAll,
@@ -266,6 +333,11 @@ pub struct SourceControlView {
     staged_group: GroupHandles,
     changes_group: GroupHandles,
     graph_header: MouseStateHandle,
+    graph_rows: Vec<MouseStateHandle>,
+    /// Commit whose changed files are listed under its row in the graph.
+    expanded: Option<String>,
+    expanded_files: Vec<(char, String)>,
+    expanded_rows: Vec<MouseStateHandle>,
     commit_button: MouseStateHandle,
     refresh_button: MouseStateHandle,
     changes_scroll: ClippedScrollStateHandle,
@@ -327,6 +399,10 @@ impl SourceControlView {
             staged_group: Default::default(),
             changes_group: Default::default(),
             graph_header: Default::default(),
+            graph_rows: Vec::new(),
+            expanded: None,
+            expanded_files: Vec::new(),
+            expanded_rows: Vec::new(),
             commit_button: Default::default(),
             refresh_button: Default::default(),
             changes_scroll: Default::default(),
@@ -413,6 +489,48 @@ impl SourceControlView {
         );
     }
 
+    fn expand_commit(&mut self, hash: String, ctx: &mut ViewContext<Self>) {
+        let Some(root) = self.repo_root.clone() else {
+            return;
+        };
+        self.expanded = Some(hash.clone());
+        self.expanded_files.clear();
+        self.expanded_rows.clear();
+        ctx.notify();
+        let wanted = hash.clone();
+        ctx.spawn(
+            async move {
+                run_safe_git(
+                    &root,
+                    &[
+                        "diff-tree",
+                        "--root",
+                        "--no-commit-id",
+                        "--name-status",
+                        "-r",
+                        "-M",
+                        &hash,
+                    ],
+                )
+                .await
+                .unwrap_or_default()
+            },
+            move |me, output, ctx| {
+                // The user may have expanded another commit while this one loaded.
+                if me.expanded.as_deref() != Some(wanted.as_str()) {
+                    return;
+                }
+                me.expanded_files = parse_name_status(&output);
+                me.expanded_rows = me
+                    .expanded_files
+                    .iter()
+                    .map(|_| Default::default())
+                    .collect();
+                ctx.notify();
+            },
+        );
+    }
+
     fn load_timeline(&mut self, path: String, ctx: &mut ViewContext<Self>) {
         let Some(root) = self.repo_root.clone() else {
             return;
@@ -423,14 +541,11 @@ impl SourceControlView {
                 run_safe_git(
                     &root,
                     &[
-                        "log",
-                        "--follow",
-                        "-n",
-                        "50",
-                        "--pretty=format:%H%x1f%P%x1f%an%x1f%ar%x1f%D%x1f%s%x1e",
-                        "--",
-                        &path,
-                    ],
+                        &["log", "--follow", "-n", "50"][..],
+                        &LOG_FORMAT_ARGS[..],
+                        &["--", path.as_str()][..],
+                    ]
+                    .concat(),
                 )
                 .await
             },
@@ -452,16 +567,15 @@ impl SourceControlView {
                 let status =
                     run_safe_git(&root, &["status", "--porcelain=v1", "-z", "-uall"]).await;
                 let branch = run_safe_git(&root, &["branch", "--show-current"]).await;
+                let limit = MAX_GRAPH_COMMITS.to_string();
                 let log = run_safe_git(
                     &root,
                     &[
-                        "log",
-                        "--all",
-                        "--date-order",
-                        "-n",
-                        &MAX_GRAPH_COMMITS.to_string(),
-                        "--pretty=format:%H%x1f%P%x1f%an%x1f%ar%x1f%D%x1f%s%x1e",
-                    ],
+                        &["log", "--all", "--date-order", "-n"][..],
+                        &[limit.as_str()][..],
+                        &LOG_FORMAT_ARGS[..],
+                    ]
+                    .concat(),
                 )
                 .await;
                 (status, branch, log)
@@ -475,6 +589,7 @@ impl SourceControlView {
                 me.branch = branch.ok().map(|name| name.trim().to_string());
                 me.commits = log.map(|output| parse_log(&output)).unwrap_or_default();
                 me.graph = layout_graph(&me.commits);
+                me.graph_rows = me.commits.iter().map(|_| Default::default()).collect();
                 me.staged_rows = me
                     .files
                     .iter()
@@ -898,13 +1013,127 @@ impl SourceControlView {
         lanes.finish()
     }
 
+    fn render_ref_badge(name: &str, color: ColorU, app: &AppContext) -> Box<dyn Element> {
+        let display = name.trim_start_matches("HEAD -> ").to_string();
+        Container::new(Self::text(display, ColorU::new(255, 255, 255, 255), app))
+            .with_horizontal_padding(6.)
+            .with_background(color)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
+            .finish()
+    }
+
+    /// Local branches are blue, remote branches and tags purple, as in VS Code's graph.
+    fn ref_color(name: &str) -> ColorU {
+        if name.contains('/') || name.starts_with("tag: ") {
+            ColorU::new(0xb1, 0x80, 0xd7, 255)
+        } else {
+            ColorU::new(0x00, 0x78, 0xd4, 255)
+        }
+    }
+
+    /// The popup shown while hovering a commit: author, date, message, stats and refs.
+    fn render_commit_tooltip(commit: &GraphCommit, app: &AppContext) -> Box<dyn Element> {
+        let appearance = Appearance::as_ref(app);
+        let theme = appearance.theme();
+        let text_color = ColorU::new(0xcc, 0xcc, 0xcc, 255);
+        let dim = ColorU::new(0x99, 0x99, 0x99, 255);
+        let icon = |icon: Icon| -> Box<dyn Element> {
+            ConstrainedBox::new(icon.to_warpui_icon(dim.into()).finish())
+                .with_width(12.)
+                .with_height(12.)
+                .finish()
+        };
+        let mut column = Flex::column()
+            .with_cross_axis_alignment(CrossAxisAlignment::Start)
+            .with_spacing(6.)
+            .with_child(
+                Flex::row()
+                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                    .with_spacing(4.)
+                    .with_main_axis_size(MainAxisSize::Min)
+                    .with_child(icon(Icon::User))
+                    .with_child(Self::text(
+                        format!("{},", commit.author),
+                        ColorU::new(0x4d, 0xaa, 0xfc, 255),
+                        app,
+                    ))
+                    .with_child(icon(Icon::Clock))
+                    .with_child(Self::text(
+                        format!("{} ({})", commit.when, commit.date),
+                        text_color,
+                        app,
+                    ))
+                    .finish(),
+            )
+            .with_child(Self::text(commit.subject.clone(), text_color, app));
+        if !commit.body.is_empty() {
+            for line in commit.body.lines().filter(|line| !line.trim().is_empty()) {
+                column.add_child(Self::text(line.to_string(), text_color, app));
+            }
+        }
+        if let Some(stat) = commit.stat {
+            column.add_child(
+                Rect::new()
+                    .with_background_color(ColorU::new(255, 255, 255, 40))
+                    .finish(),
+            );
+            column.add_child(
+                Flex::row()
+                    .with_main_axis_size(MainAxisSize::Min)
+                    .with_child(Self::text(
+                        format!("{} files changed, ", stat.files),
+                        text_color,
+                        app,
+                    ))
+                    .with_child(Self::text(
+                        format!("{} insertions(+), ", stat.insertions),
+                        ColorU::new(0x73, 0xc9, 0x91, 255),
+                        app,
+                    ))
+                    .with_child(Self::text(
+                        format!("{} deletions(-)", stat.deletions),
+                        ColorU::new(0xf1, 0x4c, 0x4c, 255),
+                        app,
+                    ))
+                    .finish(),
+            );
+        }
+        if !commit.refs.is_empty() {
+            let mut badges = Flex::row()
+                .with_spacing(6.)
+                .with_main_axis_size(MainAxisSize::Min);
+            for name in &commit.refs {
+                badges.add_child(Self::render_ref_badge(name, Self::ref_color(name), app));
+            }
+            column.add_child(badges.finish());
+        }
+        column.add_child(Self::text(
+            commit.hash.chars().take(7).collect::<String>(),
+            ColorU::new(0x4d, 0xaa, 0xfc, 255),
+            app,
+        ));
+        ConstrainedBox::new(
+            Container::new(column.finish())
+                .with_uniform_padding(10.)
+                .with_background(theme.tooltip_background())
+                .with_border(Border::all(1.).with_border_color(ColorU::new(255, 255, 255, 40)))
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+                .finish(),
+        )
+        .with_max_width(480.)
+        .finish()
+    }
+
     fn render_graph_row(
+        &self,
+        index: usize,
         commit: &GraphCommit,
         row: &GraphRow,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
         let dim = ColorU::new(0x99, 0x99, 0x99, 255);
+        let is_expanded = self.expanded.as_deref() == Some(commit.hash.as_str());
         let mut label = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(6.)
@@ -914,22 +1143,11 @@ impl SourceControlView {
                 theme.foreground().into_solid(),
                 app,
             ));
+        label.add_child(Self::text(commit.author.clone(), dim, app));
         for name in commit.refs.iter().take(3) {
-            let display = name.trim_start_matches("HEAD -> ").to_string();
-            label.add_child(
-                Container::new(Self::text(display, ColorU::new(255, 255, 255, 255), app))
-                    .with_horizontal_padding(5.)
-                    .with_background(Self::lane_color(row.lane))
-                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
-                    .finish(),
-            );
+            label.add_child(Self::render_ref_badge(name, Self::ref_color(name), app));
         }
-        label.add_child(Self::text(
-            format!("{} · {}", commit.author, commit.when),
-            dim,
-            app,
-        ));
-        ConstrainedBox::new(
+        let content = ConstrainedBox::new(
             Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_child(
@@ -941,7 +1159,140 @@ impl SourceControlView {
                 .finish(),
         )
         .with_height(ROW_HEIGHT)
+        .finish();
+
+        let position_id = format!("source-control-commit-{}", commit.hash);
+        let action = SourceControlAction::ToggleCommit(commit.hash.clone());
+        let tooltip_commit = commit.clone();
+        let handle = self.graph_rows.get(index).cloned().unwrap_or_default();
+        let mut content = Some(content);
+        Hoverable::new(handle, move |state| {
+            let mut container =
+                Container::new(content.take().unwrap_or_else(|| Empty::new().finish()));
+            if is_expanded || state.is_hovered() {
+                container = container.with_background(ColorU::new(255, 255, 255, 18));
+            }
+            let row = SavePosition::new(container.finish(), &position_id).finish();
+            if !state.is_hovered() {
+                return row;
+            }
+            let mut stack = Stack::new().with_child(row);
+            stack.add_positioned_overlay_child(
+                Self::render_commit_tooltip(&tooltip_commit, app),
+                OffsetPositioning::offset_from_save_position_element(
+                    position_id.clone(),
+                    vec2f(8., 0.),
+                    PositionedElementOffsetBounds::WindowByPosition,
+                    PositionedElementAnchor::TopRight,
+                    ChildAnchor::TopLeft,
+                ),
+            );
+            stack.finish()
+        })
+        .with_hover_in_delay(std::time::Duration::from_millis(400))
+        .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
+        .with_cursor(Cursor::PointingHand)
         .finish()
+    }
+
+    /// The files an expanded commit changed, grouped under their folders.
+    fn render_commit_files(&self, hash: &str, lane: usize, app: &AppContext) -> Box<dyn Element> {
+        let theme = Appearance::as_ref(app).theme();
+        let name_color = theme.foreground().into_solid();
+        let dim = ColorU::new(0x99, 0x99, 0x99, 255);
+        let lane_color = Self::lane_color(lane);
+        let mut column = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Stretch);
+        let mut last_directory = String::new();
+        for ((status, path), handle) in self.expanded_files.iter().zip(&self.expanded_rows) {
+            let file_path = Path::new(path);
+            let directory = file_path
+                .parent()
+                .map(|dir| dir.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            if directory != last_directory && !directory.is_empty() {
+                column.add_child(
+                    ConstrainedBox::new(
+                        Container::new(
+                            Flex::row()
+                                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                                .with_spacing(4.)
+                                .with_child(
+                                    ConstrainedBox::new(
+                                        Icon::Folder.to_warpui_icon(dim.into()).finish(),
+                                    )
+                                    .with_width(14.)
+                                    .with_height(14.)
+                                    .finish(),
+                                )
+                                .with_child(Self::text(directory.clone(), name_color, app))
+                                .finish(),
+                        )
+                        .with_padding_left(24.)
+                        .finish(),
+                    )
+                    .with_height(ROW_HEIGHT)
+                    .finish(),
+                );
+            }
+            last_directory = directory;
+            let name = file_path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path.clone());
+            let status = *status;
+            let path_for_icon = path.clone();
+            let action = SourceControlAction::CompareCommitFile {
+                hash: hash.to_string(),
+                path: path.clone(),
+            };
+            column.add_child(
+                Hoverable::new(handle.clone(), move |state| {
+                    let appearance = Appearance::as_ref(app);
+                    let icon = crate::code::icon_from_file_path(&path_for_icon, appearance)
+                        .unwrap_or_else(|| Icon::File.to_warpui_icon(name_color.into()).finish());
+                    let row = Flex::row()
+                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                        .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                        .with_main_axis_size(MainAxisSize::Max)
+                        .with_child(
+                            Flex::row()
+                                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                                .with_spacing(6.)
+                                .with_main_axis_size(MainAxisSize::Min)
+                                .with_child(
+                                    ConstrainedBox::new(icon)
+                                        .with_width(16.)
+                                        .with_height(16.)
+                                        .finish(),
+                                )
+                                .with_child(Self::text(name.clone(), name_color, app))
+                                .finish(),
+                        )
+                        .with_child(Self::text(
+                            status.to_string(),
+                            Self::letter_color(status),
+                            app,
+                        ))
+                        .finish();
+                    let mut container = Container::new(row)
+                        .with_padding_left(40.)
+                        .with_padding_right(12.);
+                    if state.is_hovered() {
+                        container = container.with_background(ColorU::new(255, 255, 255, 18));
+                    }
+                    ConstrainedBox::new(container.finish())
+                        .with_height(ROW_HEIGHT)
+                        .finish()
+                })
+                .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
+                .with_cursor(Cursor::PointingHand)
+                .finish(),
+            );
+        }
+        // A bar in the commit's lane colour marks the files as belonging to it.
+        Container::new(column.finish())
+            .with_border(Border::left(2.).with_border_color(lane_color))
+            .finish()
     }
 
     fn render_graph(&self, app: &AppContext) -> Box<dyn Element> {
@@ -983,8 +1334,11 @@ impl SourceControlView {
             .with_child(header);
         if self.graph_open {
             let mut rows = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Stretch);
-            for (commit, row) in self.commits.iter().zip(&self.graph) {
-                rows.add_child(Self::render_graph_row(commit, row, app));
+            for (index, (commit, row)) in self.commits.iter().zip(&self.graph).enumerate() {
+                rows.add_child(self.render_graph_row(index, commit, row, app));
+                if self.expanded.as_deref() == Some(commit.hash.as_str()) {
+                    rows.add_child(self.render_commit_files(&commit.hash, row.lane, app));
+                }
             }
             column.add_child(
                 Shrinkable::new(
@@ -1202,6 +1556,18 @@ impl TypedActionView for SourceControlView {
                 if let Some(path) = self.selected.clone() {
                     self.compare(path, hash.clone(), ctx);
                 }
+            }
+            SourceControlAction::ToggleCommit(hash) => {
+                if self.expanded.as_deref() == Some(hash.as_str()) {
+                    self.expanded = None;
+                    self.expanded_files.clear();
+                    ctx.notify();
+                } else {
+                    self.expand_commit(hash.clone(), ctx);
+                }
+            }
+            SourceControlAction::CompareCommitFile { hash, path } => {
+                self.compare(path.clone(), hash.clone(), ctx);
             }
             SourceControlAction::ToggleTimeline => {
                 self.timeline_open = !self.timeline_open;
