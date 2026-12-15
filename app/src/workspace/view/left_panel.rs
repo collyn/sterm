@@ -123,11 +123,10 @@ mod active_view_state {
         ctx.notify();
 
         left_panel.update_active_file_tree_subscription_state(ctx);
-        if new_view == ToolPanelView::SourceControl {
-            left_panel
-                .source_control_view
-                .update(ctx, |view, ctx| view.refresh(ctx));
-        }
+        let source_control_active = new_view == ToolPanelView::SourceControl;
+        left_panel
+            .source_control_view
+            .update(ctx, |view, ctx| view.set_active(source_control_active, ctx));
     }
 }
 

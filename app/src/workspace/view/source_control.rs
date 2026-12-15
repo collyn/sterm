@@ -22,6 +22,14 @@ use crate::editor::{
 };
 use crate::util::git::run_git_command;
 
+/// A repository's own config can name programs git runs on `status` (`core.fsmonitor`), so
+/// read-only calls switch that off: opening an untrusted checkout must not run its code.
+async fn run_safe_git(root: &Path, args: &[&str]) -> anyhow::Result<String> {
+    let mut full = vec!["-c", "core.fsmonitor=false"];
+    full.extend_from_slice(args);
+    run_git_command(root, &full).await
+}
+
 const ROW_HEIGHT: f32 = 22.;
 const LANE_WIDTH: f32 = 12.;
 const MAX_GRAPH_COMMITS: usize = 100;
@@ -228,6 +236,9 @@ struct GroupHandles {
 }
 
 pub struct SourceControlView {
+    /// Directory of the active tab; git only runs once the user has this view open.
+    directory: Option<PathBuf>,
+    is_active: bool,
     repo_root: Option<PathBuf>,
     branch: Option<String>,
     files: Vec<ChangedFile>,
@@ -281,6 +292,8 @@ impl SourceControlView {
             }
         });
         Self {
+            directory: None,
+            is_active: false,
             repo_root: None,
             branch: None,
             files: Vec::new(),
@@ -309,13 +322,28 @@ impl SourceControlView {
         directory: Option<PathBuf>,
         ctx: &mut ViewContext<Self>,
     ) {
-        let Some(directory) = directory else {
-            self.clear(ctx);
+        self.directory = directory;
+        self.clear(ctx);
+        if self.is_active {
+            self.resolve_repository(ctx);
+        }
+    }
+
+    /// Called when the user switches to or away from this view.
+    pub fn set_active(&mut self, is_active: bool, ctx: &mut ViewContext<Self>) {
+        self.is_active = is_active;
+        if is_active {
+            self.resolve_repository(ctx);
+        }
+    }
+
+    fn resolve_repository(&mut self, ctx: &mut ViewContext<Self>) {
+        let Some(directory) = self.directory.clone() else {
             return;
         };
         ctx.spawn(
             async move {
-                let top = run_git_command(&directory, &["rev-parse", "--show-toplevel"]).await?;
+                let top = run_safe_git(&directory, &["rev-parse", "--show-toplevel"]).await?;
                 Ok::<_, anyhow::Error>(PathBuf::from(top.trim()))
             },
             |me, result, ctx| match result {
@@ -349,9 +377,9 @@ impl SourceControlView {
         ctx.spawn(
             async move {
                 let status =
-                    run_git_command(&root, &["status", "--porcelain=v1", "-z", "-uall"]).await;
-                let branch = run_git_command(&root, &["branch", "--show-current"]).await;
-                let log = run_git_command(
+                    run_safe_git(&root, &["status", "--porcelain=v1", "-z", "-uall"]).await;
+                let branch = run_safe_git(&root, &["branch", "--show-current"]).await;
+                let log = run_safe_git(
                     &root,
                     &[
                         "log",
@@ -399,7 +427,7 @@ impl SourceControlView {
         ctx.spawn(
             async move {
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
-                run_git_command(&root, &args).await
+                run_safe_git(&root, &args).await
             },
             |me, result, ctx| {
                 if let Err(err) = result {
