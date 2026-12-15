@@ -1,6 +1,6 @@
 use super::{
-    layout_graph, parse_log, parse_name_status, parse_status, ChangedFile, CommitStat, GraphCommit,
-    Group,
+    layout_graph, parse_ahead_behind, parse_log, parse_name_status, parse_status, ChangedFile,
+    CommitStat, GraphCommit, Group,
 };
 
 #[test]
@@ -116,4 +116,10 @@ fn merge_opens_a_second_lane_that_closes_at_the_fork() {
     assert_eq!(rows[3].lane, 0);
     assert_eq!(rows[3].above, [true, true]);
     assert!(rows[3].below.iter().all(|open| !open));
+}
+
+#[test]
+fn ahead_behind_reads_both_counts() {
+    assert_eq!(parse_ahead_behind("2\t5\n"), Some((2, 5)));
+    assert_eq!(parse_ahead_behind(""), None);
 }

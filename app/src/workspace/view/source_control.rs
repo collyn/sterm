@@ -197,6 +197,15 @@ pub fn parse_log(output: &str) -> Vec<GraphCommit> {
         .collect()
 }
 
+/// Parses `git rev-list --left-right --count @{upstream}...HEAD` into (behind, ahead).
+pub fn parse_ahead_behind(output: &str) -> Option<(usize, usize)> {
+    let mut numbers = output.split_whitespace().map(|n| n.parse::<usize>());
+    match (numbers.next(), numbers.next()) {
+        (Some(Ok(behind)), Some(Ok(ahead))) => Some((behind, ahead)),
+        _ => None,
+    }
+}
+
 /// Parses `git diff-tree --name-status` lines such as `M\tpath` or `R100\told\tnew`.
 pub fn parse_name_status(output: &str) -> Vec<(char, String)> {
     let mut files: Vec<(char, String)> = output
@@ -295,6 +304,12 @@ pub enum SourceControlAction {
     ToggleGroup(Group),
     ToggleGraph,
     Commit,
+    /// First click arms the discard, a second click on the same file runs it.
+    Discard(String),
+    Push,
+    Pull,
+    ToggleBranchMenu,
+    Checkout(String),
 }
 
 pub enum SourceControlEvent {
@@ -306,6 +321,7 @@ pub enum SourceControlEvent {
 struct RowHandles {
     row: MouseStateHandle,
     button: MouseStateHandle,
+    discard: MouseStateHandle,
 }
 
 #[derive(Default)]
@@ -350,6 +366,16 @@ pub struct SourceControlView {
     expanded_rows: Vec<MouseStateHandle>,
     commit_button: MouseStateHandle,
     refresh_button: MouseStateHandle,
+    push_button: MouseStateHandle,
+    pull_button: MouseStateHandle,
+    branch_button: MouseStateHandle,
+    /// File whose discard waits for a second click.
+    confirm_discard: Option<String>,
+    /// Commits behind and ahead of the upstream branch, when there is one.
+    ahead_behind: Option<(usize, usize)>,
+    branch_menu_open: bool,
+    local_branches: Vec<String>,
+    branch_rows: Vec<MouseStateHandle>,
     changes_scroll: ClippedScrollStateHandle,
     graph_scroll: ClippedScrollStateHandle,
     last_error: Option<String>,
@@ -417,6 +443,14 @@ impl SourceControlView {
             expanded_rows: Vec::new(),
             commit_button: Default::default(),
             refresh_button: Default::default(),
+            push_button: Default::default(),
+            pull_button: Default::default(),
+            branch_button: Default::default(),
+            confirm_discard: None,
+            ahead_behind: None,
+            branch_menu_open: false,
+            local_branches: Vec::new(),
+            branch_rows: Vec::new(),
             changes_scroll: Default::default(),
             graph_scroll: Default::default(),
             last_error: None,
@@ -497,6 +531,33 @@ impl SourceControlView {
                     path: full_path,
                     base,
                 });
+            },
+        );
+    }
+
+    fn load_local_branches(&mut self, ctx: &mut ViewContext<Self>) {
+        let Some(root) = self.repo_root.clone() else {
+            return;
+        };
+        ctx.spawn(
+            async move {
+                run_safe_git(&root, &["branch", "--format=%(refname:short)"])
+                    .await
+                    .unwrap_or_default()
+            },
+            |me, output, ctx| {
+                me.local_branches = output
+                    .lines()
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty() && !name.starts_with('('))
+                    .map(str::to_string)
+                    .collect();
+                me.branch_rows = me
+                    .local_branches
+                    .iter()
+                    .map(|_| Default::default())
+                    .collect();
+                ctx.notify();
             },
         );
     }
@@ -632,10 +693,18 @@ impl SourceControlView {
                     .concat(),
                 )
                 .await;
-                (status, branch, log)
+                let counts = run_safe_git(
+                    &root,
+                    &["rev-list", "--left-right", "--count", "@{upstream}...HEAD"],
+                )
+                .await
+                .ok();
+                (status, branch, log, counts)
             },
-            |me, (status, branch, log), ctx| {
+            |me, (status, branch, log, counts), ctx| {
                 me.last_error = None;
+                me.confirm_discard = None;
+                me.ahead_behind = counts.as_deref().and_then(parse_ahead_behind);
                 match status {
                     Ok(output) => me.files = parse_status(&output),
                     Err(err) => me.last_error = Some(err.to_string()),
@@ -807,6 +876,7 @@ impl SourceControlView {
         file: &ChangedFile,
         group: Group,
         handles: &RowHandles,
+        confirming: bool,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
@@ -828,8 +898,28 @@ impl SourceControlView {
         };
         let button =
             Self::small_icon_button(button_icon, button_action, handles.button.clone(), app);
+        let discard = (group == Group::Changes).then(|| {
+            let action = SourceControlAction::Discard(file.path.clone());
+            if confirming {
+                Hoverable::new(handles.discard.clone(), |_| {
+                    Container::new(Self::text(
+                        "Discard?",
+                        ColorU::new(0xf1, 0x4c, 0x4c, 255),
+                        app,
+                    ))
+                    .with_horizontal_padding(2.)
+                    .finish()
+                })
+                .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
+                .with_cursor(Cursor::PointingHand)
+                .finish()
+            } else {
+                Self::small_icon_button(Icon::Trash, action, handles.discard.clone(), app)
+            }
+        });
         let open_action = SourceControlAction::Compare(file.path.clone());
         let file_path = file.path.clone();
+        let mut discard = discard;
         Hoverable::new(handles.row.clone(), move |state| {
             let appearance = Appearance::as_ref(app);
             // Same icons as the file explorer.
@@ -853,6 +943,11 @@ impl SourceControlView {
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_spacing(4.)
                 .with_main_axis_size(MainAxisSize::Min);
+            if state.is_hovered() || confirming {
+                if let Some(discard) = discard.take() {
+                    right.add_child(discard);
+                }
+            }
             if state.is_hovered() {
                 right.add_child(button);
             }
@@ -967,7 +1062,13 @@ impl SourceControlView {
             ));
             if self.staged_open {
                 for (file, handles) in staged.iter().zip(&self.staged_rows) {
-                    column.add_child(Self::render_file_row(file, Group::Staged, handles, app));
+                    column.add_child(Self::render_file_row(
+                        file,
+                        Group::Staged,
+                        handles,
+                        false,
+                        app,
+                    ));
                 }
             }
         }
@@ -982,7 +1083,13 @@ impl SourceControlView {
             ));
             if self.changes_open {
                 for (file, handles) in unstaged.iter().zip(&self.change_rows) {
-                    column.add_child(Self::render_file_row(file, Group::Changes, handles, app));
+                    column.add_child(Self::render_file_row(
+                        file,
+                        Group::Changes,
+                        handles,
+                        self.confirm_discard.as_deref() == Some(file.path.as_str()),
+                        app,
+                    ));
                 }
             }
         }
@@ -1583,36 +1690,72 @@ impl SourceControlView {
 
     fn render_branch_row(&self, app: &AppContext) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
+        let dim = ColorU::new(0x99, 0x99, 0x99, 255);
         let branch = self.branch.clone().filter(|name| !name.is_empty());
         let title = branch.unwrap_or_else(|| crate::t!("source-control-detached"));
+        let foreground = theme.foreground();
+        let name = Hoverable::new(self.branch_button.clone(), move |state| {
+            let mut container = Container::new(
+                Flex::row()
+                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                    .with_spacing(4.)
+                    .with_main_axis_size(MainAxisSize::Min)
+                    .with_child(
+                        ConstrainedBox::new(Icon::GitBranch.to_warpui_icon(foreground).finish())
+                            .with_width(14.)
+                            .with_height(14.)
+                            .finish(),
+                    )
+                    .with_child(Self::text(title.clone(), foreground.into_solid(), app))
+                    .finish(),
+            )
+            .with_horizontal_padding(2.)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(3.)));
+            if state.is_hovered() {
+                container = container.with_background(ColorU::new(255, 255, 255, 30));
+            }
+            container.finish()
+        })
+        .on_click(|ctx, _, _| ctx.dispatch_typed_action(SourceControlAction::ToggleBranchMenu))
+        .with_cursor(Cursor::PointingHand)
+        .finish();
+        let mut actions = Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(2.)
+            .with_main_axis_size(MainAxisSize::Min);
+        if let Some((behind, ahead)) = self.ahead_behind {
+            actions.add_child(Self::text(
+                format!("{behind}\u{2193} {ahead}\u{2191}"),
+                dim,
+                app,
+            ));
+            actions.add_child(Self::small_icon_button(
+                Icon::ArrowDown,
+                SourceControlAction::Pull,
+                self.pull_button.clone(),
+                app,
+            ));
+            actions.add_child(Self::small_icon_button(
+                Icon::ArrowUp,
+                SourceControlAction::Push,
+                self.push_button.clone(),
+                app,
+            ));
+        }
+        actions.add_child(Self::small_icon_button(
+            Icon::Refresh,
+            SourceControlAction::Refresh,
+            self.refresh_button.clone(),
+            app,
+        ));
         ConstrainedBox::new(
             Container::new(
                 Flex::row()
                     .with_cross_axis_alignment(CrossAxisAlignment::Center)
                     .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
                     .with_main_axis_size(MainAxisSize::Max)
-                    .with_child(
-                        Flex::row()
-                            .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                            .with_spacing(4.)
-                            .with_main_axis_size(MainAxisSize::Min)
-                            .with_child(
-                                ConstrainedBox::new(
-                                    Icon::GitBranch.to_warpui_icon(theme.foreground()).finish(),
-                                )
-                                .with_width(14.)
-                                .with_height(14.)
-                                .finish(),
-                            )
-                            .with_child(Self::text(title, theme.foreground().into_solid(), app))
-                            .finish(),
-                    )
-                    .with_child(Self::small_icon_button(
-                        Icon::Refresh,
-                        SourceControlAction::Refresh,
-                        self.refresh_button.clone(),
-                        app,
-                    ))
+                    .with_child(name)
+                    .with_child(actions.finish())
                     .finish(),
             )
             .with_horizontal_padding(8.)
@@ -1620,6 +1763,44 @@ impl SourceControlView {
         )
         .with_height(ROW_HEIGHT + 4.)
         .finish()
+    }
+
+    /// Local branches to switch to, shown under the branch row.
+    fn render_branch_menu(&self, app: &AppContext) -> Box<dyn Element> {
+        let theme = Appearance::as_ref(app).theme();
+        let name_color = theme.foreground().into_solid();
+        let mut column = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Stretch);
+        for (name, handle) in self.local_branches.iter().zip(&self.branch_rows) {
+            let current = self.branch.as_deref() == Some(name.as_str());
+            let action = SourceControlAction::Checkout(name.clone());
+            let label = name.clone();
+            column.add_child(
+                Hoverable::new(handle.clone(), move |state| {
+                    let mut container = Container::new(Self::text(
+                        if current {
+                            format!("\u{2713} {label}")
+                        } else {
+                            label.clone()
+                        },
+                        name_color,
+                        app,
+                    ))
+                    .with_horizontal_padding(22.);
+                    if state.is_hovered() {
+                        container = container.with_background(ColorU::new(255, 255, 255, 18));
+                    }
+                    ConstrainedBox::new(container.finish())
+                        .with_height(ROW_HEIGHT)
+                        .finish()
+                })
+                .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
+                .with_cursor(Cursor::PointingHand)
+                .finish(),
+            );
+        }
+        Container::new(column.finish())
+            .with_background(ColorU::new(0x25, 0x25, 0x26, 255))
+            .finish()
     }
 }
 
@@ -1642,9 +1823,12 @@ impl View for SourceControlView {
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
             .with_child(Self::render_title(app))
-            .with_child(self.render_branch_row(app))
-            .with_child(Shrinkable::new(1., self.render_changes(app)).finish())
-            .with_child(Shrinkable::new(1., self.render_graph(app)).finish());
+            .with_child(self.render_branch_row(app));
+        if self.branch_menu_open {
+            column.add_child(self.render_branch_menu(app));
+        }
+        column.add_child(Shrinkable::new(1., self.render_changes(app)).finish());
+        column.add_child(Shrinkable::new(1., self.render_graph(app)).finish());
         if self.selected.is_some() {
             column.add_child(Shrinkable::new(1., self.render_timeline(app)).finish());
         }
@@ -1717,7 +1901,8 @@ impl TypedActionView for SourceControlView {
                 }
             }
             SourceControlAction::CompareCommitFile { hash, path } => {
-                self.compare(path.clone(), hash.clone(), ctx);
+                // Against the commit's parent, so the diff shows what the commit changed.
+                self.compare(path.clone(), format!("{hash}^"), ctx);
             }
             SourceControlAction::ToggleTimeline => {
                 self.timeline_open = !self.timeline_open;
@@ -1754,6 +1939,41 @@ impl TypedActionView for SourceControlView {
             SourceControlAction::ToggleGraph => {
                 self.graph_open = !self.graph_open;
                 ctx.notify();
+            }
+            SourceControlAction::Discard(path) => {
+                if self.confirm_discard.as_deref() != Some(path.as_str()) {
+                    self.confirm_discard = Some(path.clone());
+                    ctx.notify();
+                    return;
+                }
+                self.confirm_discard = None;
+                let untracked = self
+                    .files
+                    .iter()
+                    .any(|file| file.path == *path && file.worktree == '?');
+                let args = if untracked {
+                    vec!["clean".into(), "-f".into(), "--".into(), path.clone()]
+                } else {
+                    vec!["restore".into(), "--".into(), path.clone()]
+                };
+                self.run_and_refresh(args, ctx);
+            }
+            SourceControlAction::Push => {
+                self.run_and_refresh(vec!["push".into()], ctx);
+            }
+            SourceControlAction::Pull => {
+                self.run_and_refresh(vec!["pull".into(), "--ff-only".into()], ctx);
+            }
+            SourceControlAction::ToggleBranchMenu => {
+                self.branch_menu_open = !self.branch_menu_open;
+                if self.branch_menu_open {
+                    self.load_local_branches(ctx);
+                }
+                ctx.notify();
+            }
+            SourceControlAction::Checkout(name) => {
+                self.branch_menu_open = false;
+                self.run_and_refresh(vec!["checkout".into(), name.clone()], ctx);
             }
             SourceControlAction::Commit => {
                 let message = self.message_editor.as_ref(ctx).buffer_text(ctx);
