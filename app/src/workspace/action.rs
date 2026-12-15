@@ -351,6 +351,7 @@ pub enum WorkspaceAction {
     NavigatePrevPaneOrPanel,
     NavigateNextPaneOrPanel,
     ToggleProjectExplorer,
+    ToggleSourceControl,
     /// Open the project explorer without toggling it closed.
     RevealProjectExplorer,
     ToggleGlobalSearch,
@@ -539,6 +540,7 @@ impl WorkspaceAction {
             | NavigatePrevPaneOrPanel
             | NavigateNextPaneOrPanel
             | ToggleProjectExplorer
+            | ToggleSourceControl
             | RevealProjectExplorer
             | ToggleGlobalSearch
             | OpenGlobalSearch

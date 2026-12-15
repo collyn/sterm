@@ -16,6 +16,7 @@ use warpui::{
     ViewContext, ViewHandle, WeakViewHandle,
 };
 
+use super::source_control::{SourceControlEvent, SourceControlView};
 #[cfg(feature = "local_fs")]
 use crate::code::file_tree::FileTreeEvent;
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
@@ -59,12 +60,14 @@ pub const MAX_SIDEBAR_WIDTH_RATIO: f32 = 0.75;
 struct MouseStateHandles {
     project_explorer_button: MouseStateHandle,
     global_search_button: MouseStateHandle,
+    source_control_button: MouseStateHandle,
 }
 
 #[derive(Clone, Debug)]
 pub enum LeftPanelAction {
     ProjectExplorer,
     GlobalSearch { entry_focus: GlobalSearchEntryFocus },
+    SourceControl,
 }
 
 pub enum LeftPanelEvent {
@@ -89,6 +92,7 @@ pub enum LeftPanelEvent {
 pub enum ToolPanelView {
     ProjectExplorer,
     GlobalSearch { entry_focus: GlobalSearchEntryFocus },
+    SourceControl,
 }
 
 /// Encapsulates the active view state to enforce that all mutations go through
@@ -119,6 +123,11 @@ mod active_view_state {
         ctx.notify();
 
         left_panel.update_active_file_tree_subscription_state(ctx);
+        if new_view == ToolPanelView::SourceControl {
+            left_panel
+                .source_control_view
+                .update(ctx, |view, ctx| view.refresh(ctx));
+        }
     }
 }
 
@@ -141,6 +150,7 @@ pub struct ToolbeltButtonConfig {
 }
 
 pub struct LeftPanelView {
+    source_control_view: ViewHandle<SourceControlView>,
     /// True while the workspace stacks this panel under the vertical tabs list, which then owns
     /// the column width.
     embedded: std::cell::Cell<bool>,
@@ -236,6 +246,10 @@ impl LeftPanelView {
                 // Update GlobalSearchView root directories based on all working directories
                 let roots: Vec<PathBuf> = directories.iter().map(|d| d.path.clone()).collect();
 
+                let source_control_directory = directories.first().map(|dir| dir.path.clone());
+                me.source_control_view.update(ctx, |view, ctx| {
+                    view.set_working_directory(source_control_directory, ctx);
+                });
                 let global_search_view =
                     me.get_or_create_global_search_view_for_pane_group(active_pane_group.id(), ctx);
                 global_search_view.update(ctx, |view, view_ctx| {
@@ -265,7 +279,13 @@ impl LeftPanelView {
             }
         });
 
+        let source_control_view = ctx.add_typed_action_view(SourceControlView::new);
+        ctx.subscribe_to_view(&source_control_view, |me, _, event, ctx| {
+            me.handle_source_control_event(event, ctx);
+        });
+
         let mut view = Self {
+            source_control_view,
             embedded: std::cell::Cell::new(false),
             resizable_state_handle,
             mouse_state_handles: Default::default(),
@@ -370,6 +390,15 @@ impl LeftPanelView {
                     tooltip_keybinding_names,
                 }
             }
+            ToolPanelView::SourceControl => ToolbeltButtonConfig {
+                icon: Icon::GitBranch,
+                active_icon: None,
+                tooltip_text: crate::t!("workspace-activity-bar-source-control"),
+                action: LeftPanelAction::SourceControl,
+                render_with_active_state: false,
+                tooltip_keybinding: None,
+                tooltip_keybinding_names: vec![],
+            },
         }
     }
 
@@ -515,6 +544,10 @@ impl LeftPanelView {
 
         // Update GlobalSearchView root directories based on all working directories
         let roots: Vec<PathBuf> = active_directories.iter().map(|d| d.path.clone()).collect();
+        let source_control_directory = active_directories.first().map(|dir| dir.path.clone());
+        self.source_control_view.update(ctx, |view, ctx| {
+            view.set_working_directory(source_control_directory, ctx);
+        });
         let global_search_view =
             self.get_or_create_global_search_view_for_pane_group(pane_group_id, ctx);
         global_search_view.update(ctx, |view, view_ctx| {
@@ -593,7 +626,39 @@ impl LeftPanelView {
                     ctx,
                 );
             }
+            ToolPanelView::SourceControl => ctx.focus(&self.source_control_view),
         }
+    }
+
+    #[cfg(feature = "local_fs")]
+    fn handle_source_control_event(
+        &mut self,
+        event: &SourceControlEvent,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let SourceControlEvent::OpenFile(path) = event;
+        let settings = EditorSettings::as_ref(ctx);
+        let target = resolve_file_target_with_editor_choice(
+            path,
+            *settings.open_code_panels_file_editor,
+            *settings.prefer_markdown_viewer,
+            *settings.open_file_layout,
+            None,
+        );
+        ctx.emit(LeftPanelEvent::OpenFileWithTarget {
+            path: path.clone(),
+            target,
+            line_col: None,
+            preview: true,
+        });
+    }
+
+    #[cfg(not(feature = "local_fs"))]
+    fn handle_source_control_event(
+        &mut self,
+        _event: &SourceControlEvent,
+        _ctx: &mut ViewContext<Self>,
+    ) {
     }
 
     #[cfg(not(feature = "local_fs"))]
@@ -746,6 +811,9 @@ impl LeftPanelView {
                 LeftPanelAction::GlobalSearch { .. } => {
                     matches!(self.active_view.get(), ToolPanelView::GlobalSearch { .. })
                 }
+                LeftPanelAction::SourceControl => {
+                    self.active_view.get() == ToolPanelView::SourceControl
+                }
             };
         }
     }
@@ -863,6 +931,9 @@ impl LeftPanelView {
                     send_telemetry_from_ctx!(TelemetryEvent::GlobalSearchOpened, ctx);
                 }
             }
+            LeftPanelAction::SourceControl => {
+                active_view_state::set(self, ToolPanelView::SourceControl, ctx);
+            }
         }
     }
 
@@ -937,6 +1008,7 @@ impl View for LeftPanelView {
                         ctx.focus(&view);
                     }
                 }
+                ToolPanelView::SourceControl => ctx.focus(&self.source_control_view),
             }
         }
     }
@@ -947,6 +1019,7 @@ impl View for LeftPanelView {
         let mouse_state_handles = vec![
             self.mouse_state_handles.project_explorer_button.clone(),
             self.mouse_state_handles.global_search_button.clone(),
+            self.mouse_state_handles.source_control_button.clone(),
         ];
 
         // If there is only one button in the toolbelt row,
@@ -996,6 +1069,11 @@ impl View for LeftPanelView {
                     Shrinkable::new(1.0, Container::new(Empty::new().finish()).finish()).finish()
                 }
             }
+            ToolPanelView::SourceControl => Shrinkable::new(
+                1.0,
+                Container::new(ChildView::new(&self.source_control_view).finish()).finish(),
+            )
+            .finish(),
         };
 
         let panel_content = Container::new({

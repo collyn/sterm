@@ -1,4 +1,5 @@
 mod activity_bar;
+mod source_control;
 mod status_bar;
 use activity_bar::{render_activity_bar, ActivityBarItem};
 use status_bar::{build_items, render_status_bar, StatusContext};
@@ -726,7 +727,7 @@ pub struct Workspace {
     vertical_tabs_panel_open: bool,
     vertical_tabs_panel: VerticalTabsPanelState,
     left_panel_view: ViewHandle<LeftPanelView>,
-    activity_bar_mouse_states: [MouseStateHandle; 4],
+    activity_bar_mouse_states: [MouseStateHandle; 5],
     left_panel_views: Vec<ToolPanelView>,
     right_panel_view: ViewHandle<RightPanelView>,
     working_directories_model: ModelHandle<pane_group::WorkingDirectoriesModel>,
@@ -1987,6 +1988,7 @@ impl Workspace {
                 LeftPanelDisplayedTab::GlobalSearch => ToolPanelView::GlobalSearch {
                     entry_focus: GlobalSearchEntryFocus::Results,
                 },
+                LeftPanelDisplayedTab::SourceControl => ToolPanelView::SourceControl,
             };
             lp.restore_active_view_from_snapshot(active_view, ctx);
             lp.set_active_pane_group(pane_group.clone(), &self.working_directories_model, ctx);
@@ -8843,6 +8845,9 @@ impl Workspace {
                         ToolPanelView::GlobalSearch { .. } => {
                             crate::t!("workspace-left-panel-global-search")
                         }
+                        ToolPanelView::SourceControl => {
+                            crate::t!("workspace-activity-bar-source-control")
+                        }
                     }
                 } else {
                     crate::t!("workspace-tools-panel-tooltip")
@@ -8898,6 +8903,9 @@ impl Workspace {
                 }
                 ToolPanelView::GlobalSearch { .. } => {
                     crate::t!("workspace-left-panel-global-search")
+                }
+                ToolPanelView::SourceControl => {
+                    crate::t!("workspace-activity-bar-source-control")
                 }
             }
         } else {
@@ -10833,7 +10841,8 @@ impl Workspace {
         let explorer_active = left_panel_open && active_view == ToolPanelView::ProjectExplorer;
         let search_active =
             left_panel_open && matches!(active_view, ToolPanelView::GlobalSearch { .. });
-        let [explorer_state, search_state, review_state, folder_state] =
+        let source_control_active = left_panel_open && active_view == ToolPanelView::SourceControl;
+        let [explorer_state, search_state, review_state, folder_state, source_control_state] =
             self.activity_bar_mouse_states.clone();
 
         let mut items = vec![];
@@ -10860,6 +10869,18 @@ impl Workspace {
                 action: WorkspaceAction::ToggleGlobalSearch,
                 is_active: search_active,
                 mouse_state: search_state,
+            });
+        }
+        if self
+            .left_panel_views
+            .contains(&ToolPanelView::SourceControl)
+        {
+            items.push(ActivityBarItem {
+                icon: Icon::GitBranch,
+                tooltip: crate::t!("workspace-activity-bar-source-control"),
+                action: WorkspaceAction::ToggleSourceControl,
+                is_active: source_control_active,
+                mouse_state: source_control_state,
             });
         }
         items.push(ActivityBarItem {
@@ -11588,6 +11609,9 @@ impl Workspace {
             views.push(ToolPanelView::GlobalSearch {
                 entry_focus: GlobalSearchEntryFocus::Results,
             });
+        }
+        if cfg!(feature = "local_fs") {
+            views.push(ToolPanelView::SourceControl);
         }
         views
     }
@@ -12471,6 +12495,11 @@ impl TypedActionView for Workspace {
                 if *CodeSettings::as_ref(ctx).show_project_explorer {
                     self.open_left_panel_view(&LeftPanelAction::ProjectExplorer, ctx);
                 }
+            }
+            ToggleSourceControl => {
+                let is_showing =
+                    self.left_panel_view.as_ref(ctx).active_view() == ToolPanelView::SourceControl;
+                self.toggle_left_panel_view(&LeftPanelAction::SourceControl, is_showing, ctx);
             }
             ToggleGlobalSearch => {
                 if FeatureFlag::GlobalSearch.is_enabled()

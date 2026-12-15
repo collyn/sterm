@@ -208,6 +208,7 @@ pub enum CodeReviewPaneSnapshot {
 pub enum LeftPanelDisplayedTab {
     FileTree,
     GlobalSearch,
+    SourceControl,
     /// Tab Drive đã bị gỡ; giữ biến thể để đọc được snapshot cũ, khi khôi phục chuyển về cây file.
     ZapDrive,
 }
@@ -217,6 +218,7 @@ impl From<ToolPanelView> for LeftPanelDisplayedTab {
         match view {
             ToolPanelView::ProjectExplorer => LeftPanelDisplayedTab::FileTree,
             ToolPanelView::GlobalSearch { .. } => LeftPanelDisplayedTab::GlobalSearch,
+            ToolPanelView::SourceControl => LeftPanelDisplayedTab::SourceControl,
         }
     }
 }
