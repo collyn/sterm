@@ -1391,6 +1391,7 @@ workspace-right-panel-open-repository = Open repository
 workspace-right-panel-open-repository-tooltip = Navigate to a repo and initialize it for coding
 workspace-right-panel-close-panel = Close panel
 workspace-right-panel-code-review = Code review
+workspace-activity-bar-open-folder = Open folder
 workspace-right-panel-minimize = Minimize
 workspace-right-panel-maximize = Maximize
 terminal-pane-new-agent-conversation-title = New agent conversation

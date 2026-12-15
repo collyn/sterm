@@ -5734,6 +5734,14 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
 }
 
 impl Workspace {
+    /// Current width of the vertical tabs column.
+    pub(super) fn vertical_tabs_panel_width(&self) -> f32 {
+        self.vertical_tabs_panel
+            .resizable_state
+            .lock()
+            .map_or(PANEL_WIDTH, |state| state.size())
+    }
+
     pub(super) fn render_vertical_tabs_panel(
         &self,
         side: super::PanelPosition,

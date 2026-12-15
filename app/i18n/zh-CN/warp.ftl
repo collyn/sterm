@@ -1335,6 +1335,7 @@ workspace-right-panel-open-repository = 打开仓库
 workspace-right-panel-open-repository-tooltip = 导航到仓库并将其初始化用于编码
 workspace-right-panel-close-panel = 关闭面板
 workspace-right-panel-code-review = 代码评审
+workspace-activity-bar-open-folder = 打开文件夹
 workspace-right-panel-minimize = 最小化
 workspace-right-panel-maximize = 最大化
 workspace-right-panel-unknown = 未知

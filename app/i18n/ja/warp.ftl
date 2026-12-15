@@ -1314,6 +1314,7 @@ workspace-right-panel-open-repository = リポジトリを開く
 workspace-right-panel-open-repository-tooltip = リポジトリに移動してコーディング用に初期化
 workspace-right-panel-close-panel = パネルを閉じる
 workspace-right-panel-code-review = コードレビュー
+workspace-activity-bar-open-folder = フォルダーを開く
 workspace-right-panel-minimize = 最小化
 workspace-right-panel-maximize = 最大化
 terminal-pane-new-cloud-agent-title = 新しいエージェント

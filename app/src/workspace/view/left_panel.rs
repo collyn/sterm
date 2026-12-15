@@ -141,6 +141,9 @@ pub struct ToolbeltButtonConfig {
 }
 
 pub struct LeftPanelView {
+    /// True while the workspace stacks this panel under the vertical tabs list, which then owns
+    /// the column width.
+    embedded: std::cell::Cell<bool>,
     resizable_state_handle: ResizableStateHandle,
     mouse_state_handles: MouseStateHandles,
     close_button_mouse_state: MouseStateHandle,
@@ -170,6 +173,10 @@ fn toolbelt_tooltip_keybinding(binding_names: &[&'static str], app: &AppContext)
 }
 
 impl LeftPanelView {
+    pub fn set_embedded(&self, embedded: bool) {
+        self.embedded.set(embedded);
+    }
+
     pub fn new(
         working_directories_model: ModelHandle<WorkingDirectoriesModel>,
         views: Vec<ToolPanelView>,
@@ -259,6 +266,7 @@ impl LeftPanelView {
         });
 
         let mut view = Self {
+            embedded: std::cell::Cell::new(false),
             resizable_state_handle,
             mouse_state_handles: Default::default(),
             close_button_mouse_state: Default::default(),
@@ -1024,7 +1032,7 @@ impl View for LeftPanelView {
         })
         .finish();
 
-        if warpui::platform::is_mobile_device() {
+        if warpui::platform::is_mobile_device() || self.embedded.get() {
             return panel_content;
         }
 

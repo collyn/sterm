@@ -254,20 +254,31 @@ pub enum HeaderToolbarChipSelection {
 }
 
 impl HeaderToolbarChipSelection {
+    /// The tools panel (file explorer) always sits on the left, right after the tabs panel, as in
+    /// VS Code, whatever an older saved layout says.
     pub fn left_items(&self) -> Vec<super::header_toolbar_item::HeaderToolbarItemKind> {
         use super::header_toolbar_item::HeaderToolbarItemKind;
-        match self {
+        let mut items: Vec<_> = match self {
             Self::Default => HeaderToolbarItemKind::default_left(),
             Self::Custom { left, .. } => left.clone(),
-        }
+        };
+        items.retain(|item| *item != HeaderToolbarItemKind::ToolsPanel);
+        let position = items
+            .iter()
+            .position(|item| *item == HeaderToolbarItemKind::TabsPanel)
+            .map_or(0, |index| index + 1);
+        items.insert(position, HeaderToolbarItemKind::ToolsPanel);
+        items
     }
 
     pub fn right_items(&self) -> Vec<super::header_toolbar_item::HeaderToolbarItemKind> {
         use super::header_toolbar_item::HeaderToolbarItemKind;
-        match self {
+        let mut items = match self {
             Self::Default => HeaderToolbarItemKind::default_right(),
             Self::Custom { right, .. } => right.clone(),
-        }
+        };
+        items.retain(|item| *item != HeaderToolbarItemKind::ToolsPanel);
+        items
     }
 }
 

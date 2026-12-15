@@ -726,7 +726,7 @@ pub struct Workspace {
     vertical_tabs_panel_open: bool,
     vertical_tabs_panel: VerticalTabsPanelState,
     left_panel_view: ViewHandle<LeftPanelView>,
-    activity_bar_mouse_states: [MouseStateHandle; 3],
+    activity_bar_mouse_states: [MouseStateHandle; 4],
     left_panel_views: Vec<ToolPanelView>,
     right_panel_view: ViewHandle<RightPanelView>,
     working_directories_model: ModelHandle<pane_group::WorkingDirectoriesModel>,
@@ -10833,7 +10833,8 @@ impl Workspace {
         let explorer_active = left_panel_open && active_view == ToolPanelView::ProjectExplorer;
         let search_active =
             left_panel_open && matches!(active_view, ToolPanelView::GlobalSearch { .. });
-        let [explorer_state, search_state, review_state] = self.activity_bar_mouse_states.clone();
+        let [explorer_state, search_state, review_state, folder_state] =
+            self.activity_bar_mouse_states.clone();
 
         let mut items = vec![];
         if self
@@ -10868,6 +10869,13 @@ impl Workspace {
             is_active: self.current_workspace_state.is_right_panel_open(),
             mouse_state: review_state,
         });
+        items.push(ActivityBarItem {
+            icon: Icon::Folder,
+            tooltip: crate::t!("workspace-activity-bar-open-folder"),
+            action: WorkspaceAction::OpenRepository { path: None },
+            is_active: false,
+            mouse_state: folder_state,
+        });
         render_activity_bar(items, Appearance::as_ref(app))
     }
 
@@ -10898,14 +10906,22 @@ impl Workspace {
                 .header_toolbar_chip_selection
                 .clone();
             let pane_group = self.active_tab_pane_group().as_ref(app);
+            // Tabs list on top, file explorer below, sharing one column.
+            let stacked = self.vertical_tabs_panel_open
+                && pane_group.left_panel_open
+                && HeaderToolbarItemKind::TabsPanel.is_available(app)
+                && HeaderToolbarItemKind::ToolsPanel.is_available(app)
+                && !warpui::platform::is_mobile_device();
 
             for item in config.left_items() {
-                Self::add_panel_with_separator(
-                    &mut panels_view,
-                    &mut prev_panel_added,
-                    self.render_config_panel(&item, pane_group, &config, app),
-                    app,
-                );
+                let panel = match item {
+                    HeaderToolbarItemKind::TabsPanel if stacked => {
+                        Some(self.render_tabs_and_tools_stacked(&config, app))
+                    }
+                    HeaderToolbarItemKind::ToolsPanel if stacked => None,
+                    _ => self.render_config_panel(&item, pane_group, &config, app),
+                };
+                Self::add_panel_with_separator(&mut panels_view, &mut prev_panel_added, panel, app);
             }
         }
 
@@ -10989,6 +11005,27 @@ impl Workspace {
         panels_view.finish()
     }
 
+    fn render_tabs_and_tools_stacked(
+        &self,
+        config: &HeaderToolbarChipSelection,
+        app: &AppContext,
+    ) -> Box<dyn Element> {
+        self.left_panel_view.as_ref(app).set_embedded(true);
+        let tabs = SavePosition::new(
+            self.render_vertical_tabs_panel(Self::tabs_panel_side(config), app),
+            VERTICAL_TABS_PANEL_POSITION_ID,
+        )
+        .finish();
+        let tools = ConstrainedBox::new(ChildView::new(&self.left_panel_view).finish())
+            .with_width(self.vertical_tabs_panel_width())
+            .finish();
+        Flex::column()
+            .with_main_axis_size(MainAxisSize::Max)
+            .with_child(Shrinkable::new(1., tabs).finish())
+            .with_child(Shrinkable::new(1., tools).finish())
+            .finish()
+    }
+
     fn is_mailbox_on_left(config: &HeaderToolbarChipSelection) -> bool {
         config
             .left_items()
@@ -11036,6 +11073,7 @@ impl Workspace {
                 if !pane_group.left_panel_open || warpui::platform::is_mobile_device() {
                     return None;
                 }
+                self.left_panel_view.as_ref(app).set_embedded(false);
                 Some(ChildView::new(&self.left_panel_view).finish())
             }
             HeaderToolbarItemKind::CodeReview => {
