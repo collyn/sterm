@@ -502,6 +502,11 @@ impl SourceControlView {
         directory: Option<PathBuf>,
         ctx: &mut ViewContext<Self>,
     ) {
+        // A file tab has no terminal directory, and the same directory needs no reload. Keep what
+        // is shown, otherwise opening a file from Changes blanks and redraws the panel.
+        if directory.is_none() || directory == self.directory {
+            return;
+        }
         self.directory = directory;
         self.clear(ctx);
         if self.is_active {
