@@ -26,15 +26,15 @@ use warpui::units::Pixels;
 use crate::util::link_detection::get_word_range_at_offset;
 use crate::{
     appearance::Appearance, editor::InteractionState, notebooks::editor::model::word_unit,
-    themes::theme::AnsiColorIdentifier,
 };
 
 use ai::diff_validation::DiffDelta;
+use settings::Setting as _;
 use itertools::Itertools;
 use languages::{language_by_filename, language_by_name, Language};
 use line_ending::LineEnding;
 use string_offset::CharOffset;
-use syntax_tree::{ColorMap, DecorationStateEvent, SyntaxTreeState};
+use syntax_tree::{ColorMap, DecorationStateEvent, NameColors, SyntaxTreeState};
 use vec1::{vec1, Vec1};
 use warp_core::semantic_selection::SemanticSelection;
 use warp_editor::content::buffer::ShouldAutoscroll;
@@ -1161,35 +1161,66 @@ impl CodeEditorModel {
     }
 
     fn syntax_highlighting_color_map(ctx: &mut ModelContext<Self>) -> ColorMap {
-        let appearance = Appearance::as_ref(ctx);
-        let terminal_color = appearance.theme().terminal_colors().normal;
+        let background = Appearance::as_ref(ctx).theme().background().into_solid();
+        let luminance = 0.299 * f32::from(background.r)
+            + 0.587 * f32::from(background.g)
+            + 0.114 * f32::from(background.b);
+        let is_dark = luminance < 128.;
+        let name_colors = (*crate::util::file::external_editor::EditorSettings::as_ref(ctx)
+            .color_identifiers_by_name
+            .value())
+            .then_some(if is_dark {
+                NameColors {
+                    saturation: 65.,
+                    lightness: 65.,
+                }
+            } else {
+                NameColors {
+                    saturation: 100.,
+                    lightness: 35.,
+                }
+            });
+        let rgb = |hex: u32| warpui::color::ColorU::from_u32((hex << 8) | 0xff);
 
-        // TODO: This mapping is not finalized. We still need to double check with design.
-        ColorMap {
-            keyword_color: AnsiColorIdentifier::Magenta
-                .to_ansi_color(&terminal_color)
-                .into(),
-            function_color: AnsiColorIdentifier::Blue
-                .to_ansi_color(&terminal_color)
-                .into(),
-            string_color: AnsiColorIdentifier::Green
-                .to_ansi_color(&terminal_color)
-                .into(),
-            type_color: AnsiColorIdentifier::Red
-                .to_ansi_color(&terminal_color)
-                .into(),
-            number_color: AnsiColorIdentifier::Green
-                .to_ansi_color(&terminal_color)
-                .into(),
-            comment_color: AnsiColorIdentifier::Yellow
-                .to_ansi_color(&terminal_color)
-                .into(),
-            property_color: AnsiColorIdentifier::Cyan
-                .to_ansi_color(&terminal_color)
-                .into(),
-            tag_color: AnsiColorIdentifier::Red
-                .to_ansi_color(&terminal_color)
-                .into(),
+        // VS Code Dark Modern and Light Modern token colors.
+        if is_dark {
+            ColorMap {
+                keyword_color: rgb(0x569CD6),
+                function_color: rgb(0xDCDCAA),
+                string_color: rgb(0xCE9178),
+                type_color: rgb(0x4EC9B0),
+                number_color: rgb(0xB5CEA8),
+                comment_color: rgb(0x6A9955),
+                property_color: rgb(0x9CDCFE),
+                tag_color: rgb(0x569CD6),
+                variable_color: rgb(0x9CDCFE),
+                parameter_color: rgb(0x9CDCFE),
+                constant_color: rgb(0x4FC1FF),
+                operator_color: rgb(0xD4D4D4),
+                module_color: rgb(0x4EC9B0),
+                attribute_color: rgb(0x4EC9B0),
+                escape_color: rgb(0xD7BA7D),
+                name_colors,
+            }
+        } else {
+            ColorMap {
+                keyword_color: rgb(0x0000FF),
+                function_color: rgb(0x795E26),
+                string_color: rgb(0xA31515),
+                type_color: rgb(0x267F99),
+                number_color: rgb(0x098658),
+                comment_color: rgb(0x008000),
+                property_color: rgb(0x001080),
+                tag_color: rgb(0x800000),
+                variable_color: rgb(0x001080),
+                parameter_color: rgb(0x001080),
+                constant_color: rgb(0x0070C1),
+                operator_color: rgb(0x000000),
+                module_color: rgb(0x267F99),
+                attribute_color: rgb(0x267F99),
+                escape_color: rgb(0xEE0000),
+                name_colors,
+            }
         }
     }
 

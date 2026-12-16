@@ -1,6 +1,6 @@
 mod queries;
 use languages::Language;
-pub use queries::highlight_query::{ColorMap, TextSlice};
+pub use queries::highlight_query::{ColorMap, NameColors, TextSlice};
 
 use std::{
     cell::{Ref, RefCell},

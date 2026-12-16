@@ -25,11 +25,83 @@ pub struct ColorMap {
     pub comment_color: ColorU,
     pub property_color: ColorU,
     pub tag_color: ColorU,
+    pub variable_color: ColorU,
+    pub parameter_color: ColorU,
+    pub constant_color: ColorU,
+    pub operator_color: ColorU,
+    pub module_color: ColorU,
+    pub attribute_color: ColorU,
+    pub escape_color: ColorU,
+    /// When set, variables, parameters, properties, functions and constants get a color derived
+    /// from their name, so the same name has the same color everywhere in a file.
+    pub name_colors: Option<NameColors>,
+}
+
+/// Saturation and lightness (0 to 100) of the colors derived from identifier names.
+#[derive(Clone, Copy)]
+pub struct NameColors {
+    pub saturation: f32,
+    pub lightness: f32,
+}
+
+/// How a capture is painted: one fixed color, or a color derived from the captured text.
+#[derive(Clone, Copy)]
+enum Paint {
+    Fixed(ColorU),
+    ByName(NameColors),
+}
+
+impl Paint {
+    fn color(self, text: impl FnOnce() -> Vec<u8>) -> ColorU {
+        match self {
+            Paint::Fixed(color) => color,
+            Paint::ByName(colors) => color_for_name(&text(), colors),
+        }
+    }
+}
+
+/// CRC-8 (polynomial 0x07), the hash ColorMate and Colorcoder use for identifier colors.
+fn crc8(bytes: &[u8]) -> u8 {
+    let mut crc = 0u8;
+    for &byte in bytes {
+        crc ^= byte;
+        for _ in 0..8 {
+            crc = if crc & 0x80 != 0 {
+                (crc << 1) ^ 0x07
+            } else {
+                crc << 1
+            };
+        }
+    }
+    crc
+}
+
+/// Color for an identifier: hue from the hash of its name, fixed saturation and lightness.
+fn color_for_name(name: &[u8], colors: NameColors) -> ColorU {
+    let hue = f32::from(crc8(name)) * 360. / 256.;
+    hsl_to_color(hue, colors.saturation / 100., colors.lightness / 100.)
+}
+
+fn hsl_to_color(hue: f32, saturation: f32, lightness: f32) -> ColorU {
+    let chroma = (1. - (2. * lightness - 1.).abs()) * saturation;
+    let sector = hue / 60.;
+    let x = chroma * (1. - (sector % 2. - 1.).abs());
+    let (r, g, b) = match sector as u32 {
+        0 => (chroma, x, 0.),
+        1 => (x, chroma, 0.),
+        2 => (0., chroma, x),
+        3 => (0., x, chroma),
+        4 => (x, 0., chroma),
+        _ => (chroma, 0., x),
+    };
+    let m = lightness - chroma / 2.;
+    let channel = |value: f32| ((value + m) * 255.).round().clamp(0., 255.) as u8;
+    ColorU::new(channel(r), channel(g), channel(b), 255)
 }
 
 /// Query for retrieving syntax highlighting information on the tokens.
 pub struct HighlightQuery {
-    highlight_map: Vec<Option<ColorU>>,
+    highlight_map: Vec<Option<Paint>>,
 }
 
 pub struct InjectionHighlightQuery {
@@ -67,12 +139,19 @@ impl HighlightQuery {
         while let Some(matches) = captures.next() {
             for cap in matches.0.captures {
                 let insertion_range = cap.node.byte_range();
-                let color = self
+                let paint = self
                     .highlight_map
                     .get(cap.index as usize)
                     .and_then(|inner| *inner);
 
-                if let Some(color) = color {
+                if let Some(paint) = paint {
+                    let color = paint.color(|| {
+                        collect_buffer_bytes(
+                            buffer,
+                            ByteOffset::from(insertion_range.start),
+                            ByteOffset::from(insertion_range.end),
+                        )
+                    });
                     let char_start =
                         ByteOffset::from(insertion_range.start).to_buffer_char_offset(buffer);
                     let char_end =
@@ -214,12 +293,18 @@ impl HighlightQuery {
             while let Some(matches) = captures.next() {
                 for cap in matches.0.captures {
                     let insertion_range = cap.node.byte_range();
-                    let color = self
+                    let paint = self
                         .highlight_map
                         .get(cap.index as usize)
                         .and_then(|inner| *inner);
 
-                    if let Some(color) = color {
+                    if let Some(paint) = paint {
+                        let color = paint.color(|| {
+                            source
+                                .get(insertion_range.clone())
+                                .unwrap_or_default()
+                                .to_vec()
+                        });
                         let global_start =
                             injection_byte_to_buffer_byte(base_byte_offset, insertion_range.start);
                         let global_end =
@@ -262,16 +347,42 @@ fn collect_buffer_bytes(buffer: &Buffer, start: ByteOffset, end: ByteOffset) -> 
     bytes
 }
 
-fn convert_capture_name_to_color(name: &str, color_map: &ColorMap) -> Option<ColorU> {
-    match name.split('.').next() {
-        Some("keyword") => Some(color_map.keyword_color),
-        Some("function") => Some(color_map.function_color),
-        Some("string") => Some(color_map.string_color),
-        Some("type") => Some(color_map.type_color),
-        Some("number") => Some(color_map.number_color),
-        Some("comment") => Some(color_map.comment_color),
-        Some("property") => Some(color_map.property_color),
-        Some("tag") => Some(color_map.tag_color),
+fn convert_capture_name_to_color(name: &str, color_map: &ColorMap) -> Option<Paint> {
+    let fixed = |color| Some(Paint::Fixed(color));
+    let by_name = |fallback| match color_map.name_colors {
+        Some(colors) => Some(Paint::ByName(colors)),
+        None => Some(Paint::Fixed(fallback)),
+    };
+    let mut parts = name.split('.');
+    let head = parts.next();
+    // Built-in names (`self`, `true`, `console`...) keep one color for all of them.
+    let is_builtin = parts.any(|part| matches!(part, "builtin" | "special"));
+    match head {
+        Some("keyword") | Some("boolean") | Some("conditional") | Some("repeat")
+        | Some("include") | Some("exception") => fixed(color_map.keyword_color),
+        Some("function") | Some("method") if is_builtin => fixed(color_map.function_color),
+        Some("function") | Some("method") => by_name(color_map.function_color),
+        Some("string") => fixed(color_map.string_color),
+        Some("type") | Some("class") | Some("interface") | Some("enum") | Some("struct") => {
+            fixed(color_map.type_color)
+        }
+        Some("number") | Some("float") => fixed(color_map.number_color),
+        Some("comment") => fixed(color_map.comment_color),
+        Some("property") | Some("field") => by_name(color_map.property_color),
+        Some("tag") => fixed(color_map.tag_color),
+        Some("variable") if is_builtin => fixed(color_map.keyword_color),
+        Some("variable") if name.contains("parameter") => by_name(color_map.parameter_color),
+        Some("variable") if name.contains("member") => by_name(color_map.property_color),
+        Some("variable") => by_name(color_map.variable_color),
+        Some("parameter") => by_name(color_map.parameter_color),
+        Some("constant") if is_builtin => fixed(color_map.keyword_color),
+        Some("constant") => by_name(color_map.constant_color),
+        Some("operator") => fixed(color_map.operator_color),
+        Some("module") | Some("namespace") => fixed(color_map.module_color),
+        Some("attribute") | Some("annotation") | Some("decorator") => {
+            fixed(color_map.attribute_color)
+        }
+        Some("escape") => fixed(color_map.escape_color),
         _ => None,
     }
 }
@@ -314,3 +425,7 @@ impl<'a> TextProvider<&'a [u8]> for TextBuffer<'a> {
         )
     }
 }
+
+#[cfg(test)]
+#[path = "highlight_query_tests.rs"]
+mod tests;
