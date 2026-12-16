@@ -5053,8 +5053,8 @@ impl Workspace {
             ThemeDeletionModalEvent::DeleteCurrentTheme => {
                 self.theme_chooser_view
                     .update(ctx, |theme_chooser_view, ctx| {
-                        // Reset theme to Dark if we are deleting the current theme
-                        theme_chooser_view.select_and_save_theme(&ThemeKind::Dark, ctx);
+                        // Reset theme to Dark Modern if we are deleting the current theme
+                        theme_chooser_view.select_and_save_theme(&ThemeKind::DarkModern, ctx);
                     });
             }
         }
