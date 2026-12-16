@@ -344,6 +344,7 @@ pub struct SourceControlView {
     commits: Vec<GraphCommit>,
     graph: Vec<GraphRow>,
     message_editor: ViewHandle<EditorView>,
+    branch_editor: ViewHandle<EditorView>,
     staged_open: bool,
     changes_open: bool,
     graph_open: bool,
@@ -416,8 +417,42 @@ impl SourceControlView {
                 ctx.notify();
             }
         });
+        let branch_editor = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = EditorOptions {
+                text: TextOptions {
+                    font_size_override: Some(appearance.ui_font_size()),
+                    font_family_override: Some(appearance.ui_font_family()),
+                    ..Default::default()
+                },
+                single_line: true,
+                ..Default::default()
+            };
+            EditorView::new(options, ctx)
+        });
+        branch_editor.update(ctx, |editor, ctx| {
+            editor.set_placeholder_text(crate::t!("source-control-new-branch-placeholder"), ctx);
+        });
+        ctx.subscribe_to_view(&branch_editor, |me, editor, event, ctx| match event {
+            EditorEvent::Enter => {
+                let name = editor.as_ref(ctx).buffer_text(ctx).trim().to_string();
+                // A leading dash would be read by git as an option.
+                if name.is_empty() || name.starts_with('-') || name.contains(char::is_whitespace) {
+                    return;
+                }
+                editor.update(ctx, |editor, ctx| editor.clear_buffer(ctx));
+                me.branch_menu_open = false;
+                me.run_and_refresh(vec!["checkout".into(), "-b".into(), name], ctx);
+            }
+            EditorEvent::Escape => {
+                me.branch_menu_open = false;
+                ctx.notify();
+            }
+            _ => {}
+        });
         Self {
             directory: None,
+            branch_editor,
             is_active: false,
             repo_root: None,
             branch: None,
@@ -1774,6 +1809,12 @@ impl SourceControlView {
         let theme = Appearance::as_ref(app).theme();
         let name_color = theme.foreground().into_solid();
         let mut column = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Stretch);
+        column.add_child(
+            Container::new(ChildView::new(&self.branch_editor).finish())
+                .with_horizontal_padding(22.)
+                .with_vertical_padding(2.)
+                .finish(),
+        );
         for (name, handle) in self.local_branches.iter().zip(&self.branch_rows) {
             let current = self.branch.as_deref() == Some(name.as_str());
             let action = SourceControlAction::Checkout(name.clone());

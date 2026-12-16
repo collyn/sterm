@@ -1634,3 +1634,4 @@ source-control-title = ソース管理
 source-control-timeline = タイムライン
 source-control-in-branches = 含まれるブランチ
 source-control-loading-branches = ブランチを読み込み中…
+source-control-new-branch-placeholder = 新しいブランチ名(Enterで作成)

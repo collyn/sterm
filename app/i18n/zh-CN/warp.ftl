@@ -1647,3 +1647,4 @@ source-control-title = 源代码管理
 source-control-timeline = 时间线
 source-control-in-branches = 所在分支
 source-control-loading-branches = 正在加载分支…
+source-control-new-branch-placeholder = 新分支名称(回车创建)
