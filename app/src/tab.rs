@@ -564,6 +564,10 @@ pub struct TabComponent<'a> {
     ///     flicker), and
     ///   * does not act as its own draggable / drop target.
     for_drag_ghost: bool,
+    /// File shown by this tab, or `None` for a terminal tab. Picks the icon in front of the title.
+    file_path: Option<PathBuf>,
+    /// True when the focused pane is a file, even one without a local path (rendered Markdown).
+    is_file_tab: bool,
 }
 
 /// Structure that holds TabComponent styles.
@@ -689,6 +693,11 @@ impl<'a> TabComponent<'a> {
             is_drag_target,
             background_opacity,
             for_drag_ghost: false,
+            file_path: tab.pane_group.as_ref(ctx).focused_code_file_path(ctx),
+            is_file_tab: {
+                let pane_group = tab.pane_group.as_ref(ctx);
+                !pane_group.focused_pane_id(ctx).is_terminal_pane()
+            },
         }
     }
 
@@ -887,6 +896,29 @@ impl<'a> TabComponent<'a> {
         .finish()
     }
 
+    /// Icon in front of the title: the explorer icon for a file tab, a terminal glyph otherwise.
+    fn render_kind_icon(&self) -> Box<dyn Element> {
+        let color = self
+            .styles
+            .default
+            .font_color
+            .unwrap_or(ColorU::white());
+        let icon = match &self.file_path {
+            Some(path) => crate::code::icon_from_file_path(&path.to_string_lossy(), self.appearance)
+                .unwrap_or_else(|| Icon::File.to_warpui_icon(color.into()).finish()),
+            None if self.is_file_tab => Icon::File.to_warpui_icon(color.into()).finish(),
+            None => Icon::Terminal.to_warpui_icon(color.into()).finish(),
+        };
+        Container::new(
+            ConstrainedBox::new(icon)
+                .with_width(TAB_INDICATOR_HEIGHT)
+                .with_height(TAB_INDICATOR_HEIGHT)
+                .finish(),
+        )
+        .with_margin_right(6.)
+        .finish()
+    }
+
     fn render_indicator(&self) -> Option<Box<dyn Element>> {
         let icon = match &self.indicator {
             Indicator::UnsavedChanges => Some(
@@ -1044,6 +1076,7 @@ impl<'a> TabComponent<'a> {
                 .with_main_axis_size(MainAxisSize::Max)
                 .with_main_axis_alignment(MainAxisAlignment::Center)
                 .with_cross_axis_alignment(warpui::elements::CrossAxisAlignment::Center);
+            flex_row.add_child(self.render_kind_icon());
             if let Some(indicator) = self.render_indicator() {
                 flex_row.add_child(indicator);
             }
