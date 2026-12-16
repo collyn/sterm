@@ -3285,7 +3285,7 @@ impl Workspace {
                     target.clone(),
                     None,
                     CodeSource::FileTree { path: path.clone() },
-                    false,
+                    true,
                     ctx,
                 );
                 let base = base.clone();
