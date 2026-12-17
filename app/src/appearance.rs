@@ -321,6 +321,33 @@ fn load_default_monospace_font_family(ctx: &mut AppContext) -> anyhow::Result<Fa
     })
 }
 
+/// Registers the bundled Cascadia Code so the "Cascadia Code" font name resolves on machines
+/// that do not have it installed. Without it the editor loses ligatures and the cursive italic.
+fn load_bundled_cascadia_code(ctx: &mut AppContext) {
+    let result = warpui::fonts::Cache::handle(ctx).update(ctx, |font_cache, _| {
+        font_cache.load_family_from_bytes(
+            "Cascadia Code",
+            vec![
+                ASSETS
+                    .get("bundled/fonts/cascadia/CascadiaCode-Italic.ttf")?
+                    .to_vec(),
+                ASSETS
+                    .get("bundled/fonts/cascadia/CascadiaCode-Bold.ttf")?
+                    .to_vec(),
+                ASSETS
+                    .get("bundled/fonts/cascadia/CascadiaCode-Regular.ttf")?
+                    .to_vec(),
+                ASSETS
+                    .get("bundled/fonts/cascadia/CascadiaCode-BoldItalic.ttf")?
+                    .to_vec(),
+            ],
+        )
+    });
+    if let Err(err) = result {
+        log::warn!("Failed to load the bundled Cascadia Code: {err:#}");
+    }
+}
+
 fn load_default_ui_font_family(ctx: &mut AppContext) -> anyhow::Result<FamilyId> {
     warpui::fonts::Cache::handle(ctx).update(ctx, |font_cache, _| {
         let roboto = font_cache.load_family_from_bytes(
@@ -438,6 +465,7 @@ fn load_default_ui_font_or_stack(ctx: &mut AppContext) -> anyhow::Result<FamilyI
 fn build_appearance(ctx: &mut AppContext) -> Appearance {
     let default_monospace_font_family = load_default_monospace_font_family(ctx)
         .expect("unable to load default monospace font family");
+    load_bundled_cascadia_code(ctx);
     let monospace_font_name = FontSettings::as_ref(ctx)
         .monospace_font_name
         .value()
