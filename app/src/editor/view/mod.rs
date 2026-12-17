@@ -208,6 +208,18 @@ pub fn init(ctx: &mut AppContext) {
             crate::t!("keybinding-desc-editor-paste"),
             id!("EditorView") & !id!("IMEOpen"),
         ),
+        #[cfg(not(any(target_os = "macos", windows)))]
+        FixedBinding::new(
+            "ctrl-c",
+            EditorAction::Copy,
+            id!("EditorView") & id!(VSCODE_CLIPBOARD_KEYS_FLAG) & !id!("IMEOpen"),
+        ),
+        #[cfg(not(any(target_os = "macos", windows)))]
+        FixedBinding::new(
+            "ctrl-v",
+            EditorAction::Paste,
+            id!("EditorView") & id!(VSCODE_CLIPBOARD_KEYS_FLAG) & !id!("IMEOpen"),
+        ),
         FixedBinding::new(
             "ctrl-y",
             EditorAction::Yank,
@@ -1332,6 +1344,9 @@ type RenderDecoratorElementsFn = Box<dyn Fn(&AppContext) -> EditorDecoratorEleme
 
 /// Type alias for a closure that allows parent views to add flags to the EditorView's keymap context.
 /// The closure takes the context by mutable reference and can insert additional flags.
+/// Cờ keymap: ô nhập này dùng ctrl-c / ctrl-v như VS Code.
+pub const VSCODE_CLIPBOARD_KEYS_FLAG: &str = "VsCodeClipboardKeys";
+
 pub type KeymapContextModifierFn = Box<dyn Fn(&mut warpui::keymap::Context, &AppContext)>;
 
 /// Enum to choose between different methods of computing the baseline offset for text.
@@ -1470,7 +1485,11 @@ impl From<SingleLineEditorOptions> for EditorOptions {
             delegate_paste_handling: false,
             drag_drop_path_transformer: None,
             is_password: options.is_password,
-            keymap_context_modifier: None,
+            keymap_context_modifier: options.vscode_clipboard_keys.then(|| {
+                Box::new(|context: &mut warpui::keymap::Context, _app: &AppContext| {
+                    context.set.insert(VSCODE_CLIPBOARD_KEYS_FLAG);
+                }) as KeymapContextModifierFn
+            }),
         }
     }
 }
@@ -1503,6 +1522,9 @@ pub struct SingleLineEditorOptions {
     pub allow_user_cursor_preference: bool,
     pub convert_newline_to_space: bool,
     pub is_password: bool,
+    /// Bật ctrl-c / ctrl-v sao chép, dán trên Linux (như VS Code). Chỉ dùng cho ô nhập
+    /// của giao diện kiểu editor, không dùng cho ô lệnh terminal.
+    pub vscode_clipboard_keys: bool,
 }
 
 impl Default for SingleLineEditorOptions {
@@ -1526,6 +1548,7 @@ impl Default for SingleLineEditorOptions {
             allow_user_cursor_preference: false,
             convert_newline_to_space: true,
             is_password: false,
+            vscode_clipboard_keys: false,
         }
     }
 }

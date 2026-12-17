@@ -213,6 +213,11 @@ pub fn init(app: &mut AppContext) {
             crate::t!("keybinding-desc-editor-paste"),
             text_entry.clone(),
         ),
+        // Linux: ctrl-c / ctrl-v sao chép, dán trong editor file như VS Code.
+        #[cfg(not(any(target_os = "macos", windows)))]
+        FixedBinding::new("ctrl-c", CodeEditorViewAction::Copy, text_entry.clone()),
+        #[cfg(not(any(target_os = "macos", windows)))]
+        FixedBinding::new("ctrl-v", CodeEditorViewAction::Paste, text_entry.clone()),
         #[cfg(windows)]
         FixedBinding::custom(
             CustomAction::WindowsCopy,

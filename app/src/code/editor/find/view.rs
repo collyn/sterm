@@ -133,6 +133,7 @@ impl CodeEditorFind {
                     text: TextOptions::ui_text(Some(appearance.ui_font_body()), appearance),
                     select_all_on_focus: true,
                     clear_selections_on_blur: true,
+                    vscode_clipboard_keys: true,
                     propagate_and_no_op_vertical_navigation_keys:
                         PropagateAndNoOpNavigationKeys::Always,
                     ..Default::default()
@@ -150,6 +151,7 @@ impl CodeEditorFind {
                     text: TextOptions::ui_text(Some(appearance.ui_font_body()), appearance),
                     select_all_on_focus: true,
                     clear_selections_on_blur: true,
+                    vscode_clipboard_keys: true,
                     propagate_and_no_op_vertical_navigation_keys:
                         PropagateAndNoOpNavigationKeys::Always,
                     ..Default::default()
