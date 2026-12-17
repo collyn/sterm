@@ -331,6 +331,89 @@ pub fn select_all_occurrences(text: &str, sels: &[Sel]) -> Option<Vec<Sel>> {
     (!out.is_empty()).then_some(out)
 }
 
+/// Ctrl+J: nối các dòng đang chọn (hoặc dòng hiện tại với dòng kế) bằng một dấu cách, bỏ thụt đầu
+/// dòng của phần được nối vào.
+pub fn join_lines(text: &str, sels: &[Sel]) -> Option<LineEdit> {
+    let chars: Vec<char> = text.chars().collect();
+    let starts = line_starts(&chars);
+    let (first, mut last) = selected_line_span(&starts, sels);
+    if first == last {
+        last = first + 1;
+    }
+    if last >= starts.len() {
+        return None;
+    }
+    let range = starts[first]..line_end(&chars, &starts, last);
+    let mut joined = collect(&chars, starts[first]..line_end(&chars, &starts, first));
+    let mut cursor = joined.chars().count();
+    for line in first + 1..=last {
+        let body: String = chars[starts[line]..line_end(&chars, &starts, line)]
+            .iter()
+            .skip_while(|c| **c == ' ' || **c == '\t')
+            .collect();
+        cursor = joined.chars().count();
+        if !body.is_empty() && !joined.is_empty() && !joined.ends_with(' ') && !joined.ends_with('\t') {
+            joined.push(' ');
+        }
+        joined.push_str(&body);
+    }
+    Some(LineEdit {
+        selections: vec![Sel::cursor(starts[first] + cursor)],
+        range,
+        text: joined,
+    })
+}
+
+fn bracket_pair(c: char) -> Option<(char, char, bool)> {
+    // (ký tự cần tìm, ký tự cùng loại, tìm xuôi?)
+    match c {
+        '(' => Some((')', '(', true)),
+        '[' => Some((']', '[', true)),
+        '{' => Some(('}', '{', true)),
+        ')' => Some(('(', ')', false)),
+        ']' => Some(('[', ']', false)),
+        '}' => Some(('{', '}', false)),
+        _ => None,
+    }
+}
+
+/// Ctrl+Shift+\: vị trí con trỏ mới ở cạnh ngoặc đối. Xét ký tự ngay sau con trỏ, rồi ngay trước.
+pub fn matching_bracket(text: &str, at: usize) -> Option<usize> {
+    let chars: Vec<char> = text.chars().collect();
+    let candidates = [Some(at), at.checked_sub(1)];
+    for index in candidates.into_iter().flatten() {
+        let Some(c) = chars.get(index) else { continue };
+        let Some((target, same, forward)) = bracket_pair(*c) else { continue };
+        let mut depth = 0usize;
+        if forward {
+            for (i, ch) in chars.iter().enumerate().skip(index + 1) {
+                if *ch == same {
+                    depth += 1;
+                } else if *ch == target {
+                    if depth == 0 {
+                        return Some(i + 1);
+                    }
+                    depth -= 1;
+                }
+            }
+        } else {
+            for i in (0..index).rev() {
+                let ch = chars[i];
+                if ch == same {
+                    depth += 1;
+                } else if ch == target {
+                    if depth == 0 {
+                        return Some(i);
+                    }
+                    depth -= 1;
+                }
+            }
+        }
+        return None;
+    }
+    None
+}
+
 #[cfg(test)]
 #[path = "line_ops_tests.rs"]
 mod tests;

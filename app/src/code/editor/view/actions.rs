@@ -625,6 +625,34 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(text_entry.clone())
         .with_key_binding("cmdorctrl-d"),
         EditableBinding::new(
+            "code_editor:indent_lines",
+            crate::t!("keybinding-desc-editor-indent-lines"),
+            CodeEditorViewAction::IndentLines,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-]"),
+        EditableBinding::new(
+            "code_editor:outdent_lines",
+            crate::t!("keybinding-desc-editor-outdent-lines"),
+            CodeEditorViewAction::OutdentLines,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-["),
+        EditableBinding::new(
+            "code_editor:join_lines",
+            crate::t!("keybinding-desc-editor-join-lines"),
+            CodeEditorViewAction::JoinLines,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("ctrl-j"),
+        EditableBinding::new(
+            "code_editor:jump_to_bracket",
+            crate::t!("keybinding-desc-editor-jump-to-bracket"),
+            CodeEditorViewAction::JumpToMatchingBracket,
+        )
+        .with_context_predicate(text_entry.clone())
+        .with_key_binding("cmdorctrl-shift-|"),
+        EditableBinding::new(
             "code_editor:select_all_occurrences",
             crate::t!("keybinding-desc-editor-select-all-occurrences"),
             CodeEditorViewAction::SelectAllOccurrences,
@@ -747,6 +775,10 @@ pub enum CodeEditorViewAction {
     SelectCurrentLine,
     AddNextOccurrence,
     SelectAllOccurrences,
+    IndentLines,
+    OutdentLines,
+    JoinLines,
+    JumpToMatchingBracket,
     Escape,
 }
 
@@ -788,7 +820,10 @@ impl CodeEditorViewAction {
             | Self::CopyLinesDown
             | Self::DeleteLines
             | Self::InsertLineBelow
-            | Self::InsertLineAbove => false,
+            | Self::InsertLineAbove
+            | Self::IndentLines
+            | Self::OutdentLines
+            | Self::JoinLines => false,
 
             #[cfg(windows)]
             Self::WindowsCtrlC => true,
@@ -826,6 +861,7 @@ impl CodeEditorViewAction {
             | Self::SelectCurrentLine
             | Self::AddNextOccurrence
             | Self::SelectAllOccurrences
+            | Self::JumpToMatchingBracket
             | Self::Escape
             | Self::HiddenSectionExpansion { .. }
             | Self::AddDiffHunkContext { .. }
@@ -1016,6 +1052,12 @@ impl TypedActionView for CodeEditorView {
                 model.indent(true, ctx);
             }),
 
+            IndentLines => self.model.update(ctx, |model, ctx| model.indent(false, ctx)),
+            OutdentLines => self.model.update(ctx, |model, ctx| model.indent(true, ctx)),
+            JoinLines => self.model.update(ctx, |model, ctx| model.join_lines(ctx)),
+            JumpToMatchingBracket => self
+                .model
+                .update(ctx, |model, ctx| model.jump_to_matching_bracket(ctx)),
             MoveLinesUp => self.model.update(ctx, |model, ctx| model.move_lines(false, ctx)),
             MoveLinesDown => self.model.update(ctx, |model, ctx| model.move_lines(true, ctx)),
             CopyLinesUp => self.model.update(ctx, |model, ctx| model.copy_lines(false, ctx)),

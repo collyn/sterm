@@ -2671,6 +2671,21 @@ impl CodeEditorModel {
         }
     }
 
+    pub fn join_lines(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        if let Some(edit) = line_ops::join_lines(&text, &sels) {
+            self.apply_line_edit(edit, ctx);
+        }
+    }
+
+    pub fn jump_to_matching_bracket(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let Some(first) = sels.first() else { return };
+        if let Some(at) = line_ops::matching_bracket(&text, first.head) {
+            self.set_line_op_selections(vec![Sel::cursor(at)], ctx);
+        }
+    }
+
     /// Không chọn gì thì Ctrl+C / Ctrl+X làm việc với cả dòng, như VS Code.
     fn empty_selection_line(&self, ctx: &AppContext) -> Option<(String, Vec<Sel>, Range<usize>)> {
         let (text, sels) = self.line_op_state(ctx);

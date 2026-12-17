@@ -1074,6 +1074,10 @@ keybinding-desc-editor-insert-line-above = Insert line above
 keybinding-desc-editor-select-line = Select line
 keybinding-desc-editor-add-next-occurrence = Add selection to next find match
 keybinding-desc-editor-select-all-occurrences = Select all occurrences of find match
+keybinding-desc-editor-indent-lines = Indent line
+keybinding-desc-editor-outdent-lines = Outdent line
+keybinding-desc-editor-join-lines = Join lines
+keybinding-desc-editor-jump-to-bracket = Go to matching bracket
 
 # Code editor (Code) binding desc
 keybinding-desc-code-save-as = Save file as

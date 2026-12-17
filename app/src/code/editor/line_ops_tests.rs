@@ -139,3 +139,37 @@ fn select_all_occurrences_finds_every_match() {
     assert_eq!(sels.len(), 3);
     assert_eq!(sels[2], Sel { head: 15, tail: 12 });
 }
+
+#[test]
+fn join_lines_merges_with_next_line_and_drops_indent() {
+    let text = "foo\n    bar\nbaz";
+    let edit = join_lines(text, &[Sel::cursor(1)]).unwrap();
+    assert_eq!(apply(text, &edit), "foo bar\nbaz");
+    assert_eq!(edit.selections, vec![Sel::cursor(3)]);
+}
+
+#[test]
+fn join_lines_on_last_line_does_nothing() {
+    assert!(join_lines("a\nb", &[Sel::cursor(2)]).is_none());
+}
+
+#[test]
+fn join_selected_lines_merges_all_of_them() {
+    let text = "a\nb\nc\nd";
+    let edit = join_lines(text, &[Sel { head: 5, tail: 0 }]).unwrap();
+    assert_eq!(apply(text, &edit), "a b c\nd");
+}
+
+#[test]
+fn matching_bracket_jumps_forward_and_back_over_nesting() {
+    let text = "f(a(b)c)";
+    assert_eq!(matching_bracket(text, 1), Some(8));
+    assert_eq!(matching_bracket(text, 8), Some(1));
+    assert_eq!(matching_bracket(text, 3), Some(6));
+}
+
+#[test]
+fn matching_bracket_is_none_without_pair() {
+    assert_eq!(matching_bracket("f(a", 1), None);
+    assert_eq!(matching_bracket("abc", 1), None);
+}
