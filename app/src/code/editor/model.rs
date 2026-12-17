@@ -1190,7 +1190,7 @@ impl CodeEditorModel {
                 string_color: rgb(0xCE9178),
                 type_color: rgb(0x4EC9B0),
                 number_color: rgb(0xB5CEA8),
-                comment_color: rgb(0x6A9955),
+                comment_color: rgb(0x7E848D),
                 property_color: rgb(0x9CDCFE),
                 tag_color: rgb(0x569CD6),
                 variable_color: rgb(0x9CDCFE),
