@@ -541,7 +541,6 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::ShowFindBar,
         )
         .with_key_binding(find_key)
-        .with_custom_action(CustomAction::Find)
         .with_context_predicate(text_entry.clone() & id!("FindBarAvailable"))
         .with_enabled(|| FeatureFlag::CodeFindReplace.is_enabled()),
         EditableBinding::new(
