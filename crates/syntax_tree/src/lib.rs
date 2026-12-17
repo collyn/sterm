@@ -264,6 +264,32 @@ impl SyntaxTreeState {
         ))
     }
 
+    /// 0-based lines holding a syntax error (an `ERROR` or `MISSING` node) in the latest parsed tree.
+    /// Only the innermost error nodes count, so one mistake does not mark everything around it.
+    pub fn error_lines(&self) -> Option<Vec<usize>> {
+        const MAX_ERROR_LINES: usize = 100;
+        let syntax_tree_lock = self.syntax_tree.lock();
+        let tree = syntax_tree_lock.get(&self.buffer_version)?;
+        self.language_queries.as_ref()?;
+        let mut lines = Vec::new();
+        let mut stack = vec![tree.root_node()];
+        while let Some(node) = stack.pop() {
+            if !node.has_error() {
+                continue;
+            }
+            if node.is_error() || node.is_missing() {
+                lines.push(node.start_position().row);
+                continue;
+            }
+            let mut cursor = node.walk();
+            stack.extend(node.children(&mut cursor));
+        }
+        lines.sort_unstable();
+        lines.dedup();
+        lines.truncate(MAX_ERROR_LINES);
+        Some(lines)
+    }
+
     /// Given a point in buffer, return the absolute indentation level the point should have.
     pub fn indentation_at_point(&self, point: Point, ctx: &AppContext) -> Option<IndentDelta> {
         let syntax_tree_lock = self.syntax_tree.lock();

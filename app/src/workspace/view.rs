@@ -10259,6 +10259,7 @@ impl Workspace {
             return content;
         };
         let terminal = Container::new(ChildView::new(&dock_tab.pane_group).finish())
+            .with_background(appearance.theme().panel_background())
             .with_border(Border::top(1.).with_border_fill(appearance.theme().outline()))
             .finish();
         let terminal = Resizable::new(self.bottom_terminal_height.clone(), terminal)
@@ -10284,7 +10285,17 @@ impl Workspace {
     ) -> Box<dyn Element> {
         let active_tab_data = &self.tabs[self.active_tab_index];
 
-        let active_content = ChildView::new(&active_tab_data.pane_group).finish();
+        let mut active_content = ChildView::new(&active_tab_data.pane_group).finish();
+        if self
+            .active_tab_pane_group()
+            .as_ref(app)
+            .focused_pane_id(app)
+            .is_terminal_pane()
+        {
+            active_content = Container::new(active_content)
+                .with_background(appearance.theme().panel_background())
+                .finish();
+        }
 
         let active_content = self.with_bottom_terminal(active_content, app, appearance);
 

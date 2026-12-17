@@ -603,6 +603,8 @@ pub struct SurfaceColors {
     #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
     pub editor: Option<ColorU>,
     #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
+    pub panel: Option<ColorU>,
+    #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
     pub status_bar: Option<ColorU>,
     #[serde(skip_serializing_if = "Option::is_none", with = "hex_color::option")]
     pub status_bar_foreground: Option<ColorU>,

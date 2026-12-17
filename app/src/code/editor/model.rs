@@ -273,6 +273,8 @@ pub struct CodeEditorModel {
     pending_syntax_tree_bootstrap: bool,
     /// Tăng mỗi lần tô màu cú pháp xong, để minimap biết cần dựng lại.
     highlight_revision: u64,
+    /// Dòng (đếm từ 0) có lỗi cú pháp trong cây mới nhất, tô đỏ trong editor.
+    error_lines: Vec<usize>,
     minimap_cache: std::cell::RefCell<Option<(BufferVersion, u64, Arc<MinimapData>)>>,
 }
 
@@ -360,6 +362,7 @@ impl CodeEditorModel {
             lazy_layout_initialized: false,
             pending_syntax_tree_bootstrap: false,
             highlight_revision: 0,
+            error_lines: Vec::new(),
             minimap_cache: Default::default(),
         }
     }
@@ -1374,6 +1377,12 @@ impl CodeEditorModel {
                     delay_rendering.flush_render(self, ctx);
                 }
                 self.update_comment_italics(ctx);
+                if let Some(error_lines) = self.syntax_tree.as_ref(ctx).error_lines() {
+                    if error_lines != self.error_lines {
+                        self.error_lines = error_lines;
+                        self.update_cursor_line_highlights(ctx);
+                    }
+                }
                 ctx.emit(CodeEditorModelEvent::SyntaxHighlightingUpdated);
             }
         }
@@ -1631,6 +1640,15 @@ impl CodeEditorModel {
             // current line highlighting is disabled.
             Some(vec![])
         };
+
+        let highlight_line = highlight_line.map(|mut lines: Vec<LineDecoration>| {
+            // Dòng lỗi cú pháp tô đỏ nhạt, nằm sau để đè lên màu dòng hiện tại.
+            let error_overlay = Fill::Solid(pathfinder_color::ColorU::new(244, 71, 71, 46));
+            lines.extend(self.error_lines.iter().map(|&line| {
+                LineDecoration::new(LineCount::from(line), LineCount::from(line + 1), error_overlay)
+            }));
+            lines
+        });
 
         if let Some(highlight_line) = highlight_line {
             self.render_state.update(ctx, move |render_state, _| {

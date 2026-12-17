@@ -173,6 +173,13 @@ impl WarpTheme {
             .map_or_else(|| self.background(), Fill::Solid)
     }
 
+    /// Background of the terminal panel, set apart from the editor like in VS Code.
+    pub fn panel_background(&self) -> Fill {
+        self.surfaces()
+            .panel
+            .map_or_else(|| self.background(), Fill::Solid)
+    }
+
     /// Background of the status bar.
     pub fn status_bar(&self) -> Fill {
         self.surfaces()
