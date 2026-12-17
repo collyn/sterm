@@ -440,7 +440,7 @@ impl CodeEditorView {
         }
     }
 
-    fn show_find_bar(&mut self, ctx: &mut ViewContext<Self>) {
+    fn show_find_bar(&mut self, with_replace: bool, ctx: &mut ViewContext<Self>) {
         let Some(find_bar) = &self.find_bar else {
             return;
         };
@@ -465,11 +465,18 @@ impl CodeEditorView {
             }
         }
 
-        find_bar.update(ctx, |find_bar, _ctx| {
+        find_bar.update(ctx, |find_bar, ctx| {
             find_bar.set_open(true);
+            if with_replace {
+                find_bar.open_replace(ctx);
+            }
         });
         self.update_decorations_and_position(ctx);
-        ctx.focus(find_bar);
+        if with_replace {
+            find_bar.update(ctx, |find_bar, ctx| find_bar.focus_replace(ctx));
+        } else {
+            ctx.focus(find_bar);
+        }
         ctx.notify();
     }
 

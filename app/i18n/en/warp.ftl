@@ -1063,6 +1063,7 @@ keybinding-desc-editor-insert-nonexpanding-space = Insert non-expanding space
 keybinding-desc-editor-toggle-comment = Toggle comment
 keybinding-desc-editor-go-to-line = Go to line
 keybinding-desc-editor-find-in-code-editor = Find in code editor
+keybinding-desc-editor-replace-in-code-editor = Replace in code editor
 
 # Code editor (Code) binding desc
 keybinding-desc-code-save-as = Save file as

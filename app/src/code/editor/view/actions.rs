@@ -7,7 +7,7 @@ use crate::code::editor::{
     view::{CodeEditorEvent, CodeEditorView},
 };
 use crate::{
-    cmd_or_ctrl_shift, code_review::comments::CommentId,
+    code_review::comments::CommentId,
     code_review::telemetry_event::CodeReviewTelemetryEvent, editor::InteractionState,
     features::FeatureFlag, notebooks::editor::model::word_unit, send_telemetry_from_ctx,
     util::bindings::CustomAction,
@@ -29,6 +29,7 @@ use warp_editor::{
     selection::{TextDirection, TextUnit},
 };
 use warp_util::user_input::UserInput;
+use warpui::platform::OperatingSystem;
 use warpui::{
     actions::StandardAction,
     elements::Axis,
@@ -299,7 +300,8 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::MoveRight,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-f"),
+        // Mac-only: trên Linux/Windows ctrl-f là Find như VS Code.
+        .with_mac_key_binding("ctrl-f"),
         EditableBinding::new(
             "editor_view:move_to_line_start",
             crate::t!("keybinding-desc-editor-move-to-line-start-short"),
@@ -440,7 +442,8 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::Backspace,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-h"),
+        // Mac-only: trên Linux/Windows ctrl-h là Replace như VS Code.
+        .with_mac_key_binding("ctrl-h"),
         EditableBinding::new(
             "editor_view:toggle_comment",
             crate::t!("keybinding-desc-editor-toggle-comment"),
@@ -520,15 +523,36 @@ pub fn init(app: &mut AppContext) {
     ]);
 
     // Editable Find Bar keybindings
-    app.register_editable_bindings([EditableBinding::new(
-        "code_editor:find",
-        crate::t!("keybinding-desc-editor-find-in-code-editor"),
-        CodeEditorViewAction::ShowFindBar,
-    )
-    .with_key_binding(cmd_or_ctrl_shift("f"))
-    .with_custom_action(CustomAction::Find)
-    .with_context_predicate(text_entry.clone() & id!("FindBarAvailable"))
-    .with_enabled(|| FeatureFlag::CodeFindReplace.is_enabled())]);
+    // Như VS Code: Find = cmd/ctrl-f, Replace = cmd-alt-f (Mac) / ctrl-h (Linux, Windows).
+    let find_key = if OperatingSystem::get().is_mac() {
+        "cmd-f"
+    } else {
+        "ctrl-f"
+    };
+    let replace_key = if OperatingSystem::get().is_mac() {
+        "cmd-alt-f"
+    } else {
+        "ctrl-h"
+    };
+    app.register_editable_bindings([
+        EditableBinding::new(
+            "code_editor:find",
+            crate::t!("keybinding-desc-editor-find-in-code-editor"),
+            CodeEditorViewAction::ShowFindBar,
+        )
+        .with_key_binding(find_key)
+        .with_custom_action(CustomAction::Find)
+        .with_context_predicate(text_entry.clone() & id!("FindBarAvailable"))
+        .with_enabled(|| FeatureFlag::CodeFindReplace.is_enabled()),
+        EditableBinding::new(
+            "code_editor:replace",
+            crate::t!("keybinding-desc-editor-replace-in-code-editor"),
+            CodeEditorViewAction::ShowReplaceBar,
+        )
+        .with_key_binding(replace_key)
+        .with_context_predicate(text_entry.clone() & id!("FindBarAvailable"))
+        .with_enabled(|| FeatureFlag::CodeFindReplace.is_enabled()),
+    ]);
 
     // Editable Go to Line keybinding
     app.register_editable_bindings([EditableBinding::new(
@@ -632,6 +656,7 @@ pub enum CodeEditorViewAction {
     Tab,
     ShiftTab,
     ShowFindBar,
+    ShowReplaceBar,
     ShowGoToLine,
     Escape,
 }
@@ -700,6 +725,7 @@ impl CodeEditorViewAction {
             | Self::CursorAtBufferEnd
             | Self::Copy
             | Self::ShowFindBar
+            | Self::ShowReplaceBar
             | Self::ShowGoToLine
             | Self::Escape
             | Self::HiddenSectionExpansion { .. }
@@ -891,7 +917,8 @@ impl TypedActionView for CodeEditorView {
                 model.indent(true, ctx);
             }),
 
-            ShowFindBar => self.show_find_bar(ctx),
+            ShowFindBar => self.show_find_bar(false, ctx),
+            ShowReplaceBar => self.show_find_bar(true, ctx),
             ShowGoToLine => self.show_goto_line(ctx),
             Escape => self.escape(ctx),
             HiddenSectionExpansion {

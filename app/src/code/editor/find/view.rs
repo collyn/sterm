@@ -242,6 +242,16 @@ impl CodeEditorFind {
         }
     }
 
+    /// Mở ô Replace (Ctrl+H).
+    pub fn open_replace(&mut self, ctx: &mut ViewContext<Self>) {
+        self.is_replace_open = true;
+        ctx.notify();
+    }
+
+    pub fn focus_replace(&self, ctx: &mut ViewContext<Self>) {
+        ctx.focus(&self.replace_editor);
+    }
+
     pub fn is_open(&self) -> bool {
         self.is_open
     }
