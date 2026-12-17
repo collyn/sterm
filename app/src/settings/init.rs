@@ -94,7 +94,15 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     super::LinuxAppConfiguration::register(ctx);
 
     #[cfg(feature = "local_fs")]
-    crate::util::file::external_editor::EditorSettings::register(ctx);
+    {
+        use crate::util::file::external_editor::EditorSettings;
+        EditorSettings::register(ctx);
+        // Ligature và dáng chữ thay thế của font đơn cách theo cài đặt `code.editor.font_ligatures`.
+        warpui::fonts::set_font_ligatures(*EditorSettings::as_ref(ctx).font_ligatures.value());
+        ctx.subscribe_to_model(&EditorSettings::handle(ctx), |settings, _, ctx| {
+            warpui::fonts::set_font_ligatures(*settings.as_ref(ctx).font_ligatures.value());
+        });
+    }
 }
 
 /// Key written to the platform-native store after the first successful

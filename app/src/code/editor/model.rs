@@ -312,6 +312,15 @@ impl CodeEditorModel {
         ctx.subscribe_to_model(&syntax_tree, |me, event, ctx| {
             me.handle_syntax_tree_model_event(event, ctx);
         });
+        // Bật/tắt màu theo tên: tô lại và tính lại phần chữ nghiêng.
+        ctx.subscribe_to_model(
+            &crate::util::file::external_editor::EditorSettings::handle(ctx),
+            |me, _, ctx| {
+                me.set_color_map(ctx);
+                me.update_comment_italics(ctx);
+                ctx.notify();
+            },
+        );
 
         let diff = ctx.add_model(|_ctx| DiffModel::new());
         ctx.subscribe_to_model(&diff, |me, event, ctx| {
@@ -1395,7 +1404,15 @@ impl CodeEditorModel {
     /// Lays comments out in an italic font. The italic ranges come from the syntax tree, so the
     /// lines whose comments changed since the last parse are laid out again.
     fn update_comment_italics(&mut self, ctx: &mut ModelContext<Self>) {
-        let Some(new_ranges) = self.syntax_tree.as_ref(ctx).italic_ranges(ctx) else {
+        // Màu theo tên tắt thì chỉ comment nghiêng, như bản VS Code mặc định.
+        let comments_only = !*crate::util::file::external_editor::EditorSettings::as_ref(ctx)
+            .color_identifiers_by_name
+            .value();
+        let Some(new_ranges) = self
+            .syntax_tree
+            .as_ref(ctx)
+            .italic_ranges(comments_only, ctx)
+        else {
             return;
         };
         let old_ranges = self.render_state.as_ref(ctx).italic_ranges();

@@ -252,7 +252,11 @@ impl SyntaxTreeState {
     }
 
     /// Character ranges drawn in the italic font in the latest parsed tree.
-    pub fn italic_ranges(&self, ctx: &AppContext) -> Option<Vec<Range<CharOffset>>> {
+    pub fn italic_ranges(
+        &self,
+        comments_only: bool,
+        ctx: &AppContext,
+    ) -> Option<Vec<Range<CharOffset>>> {
         let syntax_tree_lock = self.syntax_tree.lock();
         let tree = syntax_tree_lock.get(&self.buffer_version)?;
         let buffer = self.buffer_handle.upgrade(ctx)?;
@@ -261,6 +265,7 @@ impl SyntaxTreeState {
             &language_queries.language.highlight_query,
             buffer.as_ref(ctx),
             tree,
+            comments_only,
         ))
     }
 

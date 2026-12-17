@@ -14,40 +14,64 @@ struct ShapePlanKey {
     language: Option<rustybuzz::Language>,
 }
 
-/// OpenType features turned on for monospace fonts, set once at startup (the VS Code
-/// `editor.fontLigatures` setting). Plans are cached per font, so it must not change afterwards.
-static MONOSPACE_FEATURES: std::sync::OnceLock<Vec<rustybuzz::Feature>> = std::sync::OnceLock::new();
+/// OpenType features applied to monospace fonts (the VS Code `editor.fontLigatures` setting).
+/// The generation grows on every change so cached shape plans built with older features are dropped.
+static MONOSPACE_FEATURES: std::sync::RwLock<Vec<rustybuzz::Feature>> =
+    std::sync::RwLock::new(Vec::new());
+static FEATURES_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Sets the OpenType feature tags (such as `ss01` or `calt`) applied to monospace fonts.
-/// Only the first call has an effect.
-pub fn set_monospace_features(tags: &[&str]) {
-    let features = tags
-        .iter()
-        .filter_map(|tag| {
-            let bytes: [u8; 4] = tag.as_bytes().try_into().ok()?;
-            Some(rustybuzz::Feature::new(
-                rustybuzz::ttf_parser::Tag::from_bytes(&bytes),
-                1,
-                ..,
-            ))
-        })
-        .collect();
-    let _ = MONOSPACE_FEATURES.set(features);
+fn features_from<'a>(
+    tags: &'a [&str],
+    value: u32,
+) -> impl Iterator<Item = rustybuzz::Feature> + 'a {
+    tags.iter().filter_map(move |tag| {
+        let bytes: [u8; 4] = tag.as_bytes().try_into().ok()?;
+        Some(rustybuzz::Feature::new(
+            rustybuzz::ttf_parser::Tag::from_bytes(&bytes),
+            value,
+            ..,
+        ))
+    })
+}
+
+/// Sets the OpenType feature tags applied to monospace fonts: those in `on` are switched on and
+/// those in `off` switched off (so `calt` and `liga` can be disabled, as they are on by default).
+/// Text laid out afterwards uses the new features.
+pub fn set_monospace_features(on: &[&str], off: &[&str]) {
+    let features: Vec<rustybuzz::Feature> = features_from(on, 1).chain(features_from(off, 0)).collect();
+    let mut current = MONOSPACE_FEATURES.write().unwrap_or_else(|e| e.into_inner());
+    let unchanged = current.len() == features.len()
+        && current
+            .iter()
+            .zip(&features)
+            .all(|(a, b)| a.tag == b.tag && a.value == b.value);
+    if !unchanged {
+        *current = features;
+        FEATURES_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 /// A helper structure for caching rustybuzz shape plans.
 #[derive(Default)]
-pub struct ShapePlanCache(HashMap<ShapePlanKey, rustybuzz::ShapePlan>);
+pub struct ShapePlanCache {
+    plans: HashMap<ShapePlanKey, rustybuzz::ShapePlan>,
+    generation: u64,
+}
 
 impl ShapePlanCache {
     pub fn get(&mut self, font: &Font, buffer: &rustybuzz::UnicodeBuffer) -> &rustybuzz::ShapePlan {
+        let generation = FEATURES_GENERATION.load(std::sync::atomic::Ordering::SeqCst);
+        if generation != self.generation {
+            self.plans.clear();
+            self.generation = generation;
+        }
         let key = ShapePlanKey {
             font_id: font.id(),
             direction: buffer.direction(),
             script: buffer.script(),
             language: buffer.language(),
         };
-        match self.0.entry(key) {
+        match self.plans.entry(key) {
             Entry::Occupied(occ) => occ.into_mut(),
             Entry::Vacant(vac) => {
                 let ShapePlanKey {
@@ -56,17 +80,20 @@ impl ShapePlanCache {
                     language,
                     ..
                 } = vac.key();
-                let features: &[rustybuzz::Feature] = if font.rustybuzz().is_monospaced() {
-                    MONOSPACE_FEATURES.get().map_or(&[], |features| features.as_slice())
+                let features: Vec<rustybuzz::Feature> = if font.rustybuzz().is_monospaced() {
+                    MONOSPACE_FEATURES
+                        .read()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .clone()
                 } else {
-                    &[]
+                    Vec::new()
                 };
                 let plan = rustybuzz::ShapePlan::new(
                     font.rustybuzz(),
                     *direction,
                     Some(*script),
                     language.as_ref(),
-                    features,
+                    &features,
                 );
                 vac.insert(plan)
             }

@@ -115,6 +115,15 @@ define_settings_group!(EditorSettings, settings: [
         toml_path: "code.editor.color_identifiers_by_name",
         description: "Whether variables, parameters, properties, functions and constants get a color derived from their name.",
     },
+    font_ligatures: FontLigatures {
+        type: bool,
+        default: true,
+        supported_platforms: SupportedPlatforms::ALL,
+        sync_to_cloud: SyncToCloud::Never,
+        private: false,
+        toml_path: "code.editor.font_ligatures",
+        description: "Whether monospace fonts use ligatures and stylistic alternates such as the cursive letters of Cascadia Code.",
+    },
     prefer_tabbed_editor_view: PreferTabbedEditorView {
         type: bool,
         default: false,

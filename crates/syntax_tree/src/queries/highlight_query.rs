@@ -305,11 +305,13 @@ impl HighlightQuery {
     /// Character ranges drawn in the italic font, in buffer coordinates, sorted and merged:
     /// comments, JSX attribute names, `super`, and function parameters together with their uses
     /// in the function. This follows what VS Code themes such as One Dark Pro make italic.
+    /// With `comments_only`, only comments are returned.
     pub fn italic_ranges(
         &self,
         query: &Query,
         buffer: &Buffer,
         tree: &Tree,
+        comments_only: bool,
     ) -> Vec<Range<CharOffset>> {
         let mut byte_ranges: Vec<Range<usize>> = Vec::new();
         let mut cursor = QueryCursor::new();
@@ -317,17 +319,21 @@ impl HighlightQuery {
         while let Some(matches) = captures.next() {
             for cap in matches.0.captures {
                 let name = query.capture_names()[cap.index as usize];
-                if name.starts_with("comment") || name == "attribute" || cap.node.kind() == "super"
+                let is_comment = name.starts_with("comment");
+                if is_comment
+                    || (!comments_only && (name == "attribute" || cap.node.kind() == "super"))
                 {
                     byte_ranges.push(cap.node.byte_range());
                 }
             }
         }
-        collect_parameter_ranges(
-            tree.root_node(),
-            &|node| node_text(node, buffer),
-            &mut byte_ranges,
-        );
+        if !comments_only {
+            collect_parameter_ranges(
+                tree.root_node(),
+                &|node| node_text(node, buffer),
+                &mut byte_ranges,
+            );
+        }
         byte_ranges.sort_by_key(|range| (range.start, range.end));
 
         let mut ranges: Vec<Range<CharOffset>> = Vec::new();
