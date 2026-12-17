@@ -5,6 +5,7 @@ pub use queries::highlight_query::{ColorMap, NameColors, TextSlice};
 use std::{
     cell::{Ref, RefCell},
     collections::{HashMap, HashSet},
+    ops::Range,
     sync::Arc,
 };
 
@@ -248,6 +249,19 @@ impl SyntaxTreeState {
             c.as_ref().map(|cache| &cache.highlights)
         })
         .ok()
+    }
+
+    /// Character ranges of the comments in the latest parsed tree.
+    pub fn comment_ranges(&self, ctx: &AppContext) -> Option<Vec<Range<CharOffset>>> {
+        let syntax_tree_lock = self.syntax_tree.lock();
+        let tree = syntax_tree_lock.get(&self.buffer_version)?;
+        let buffer = self.buffer_handle.upgrade(ctx)?;
+        let language_queries = self.language_queries.as_ref()?;
+        Some(language_queries.syntax_query.comment_ranges(
+            &language_queries.language.highlight_query,
+            buffer.as_ref(ctx),
+            tree,
+        ))
     }
 
     /// Given a point in buffer, return the absolute indentation level the point should have.

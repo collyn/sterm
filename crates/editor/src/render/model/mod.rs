@@ -441,6 +441,10 @@ pub struct RenderState {
     lazy_layout: bool,
 
     pending_edits: Mutex<Vec<PendingLayout>>,
+
+    /// Buffer ranges laid out in an italic font, such as syntax comments. Layout reads this, so
+    /// changing it requires laying out the affected lines again.
+    italic_ranges: Mutex<Arc<Vec<Range<CharOffset>>>>,
     pending_selection_change: Mutex<Option<PendingSelectionUpdate>>,
     layout_options: RenderLayoutOptions,
 
@@ -1770,6 +1774,7 @@ impl RenderState {
             buffer_version: RefCell::new(Default::default()),
             lazy_layout,
             pending_edits: Mutex::new(Vec::new()),
+            italic_ranges: Mutex::new(Arc::default()),
             #[cfg(any(test, feature = "test-util"))]
             outstanding_layouts: Default::default(),
             pending_selection_change: Mutex::new(None),
@@ -2491,6 +2496,16 @@ impl RenderState {
             },
         )
         .with_container_scrolls_horizontally(self.container_scrolls_horizontally())
+        .with_italic_ranges(self.italic_ranges())
+    }
+
+    pub fn italic_ranges(&self) -> Arc<Vec<Range<CharOffset>>> {
+        self.italic_ranges.lock().clone()
+    }
+
+    /// Replaces the italic ranges. The caller lays out the lines whose ranges changed.
+    pub fn set_italic_ranges(&self, ranges: Vec<Range<CharOffset>>) {
+        *self.italic_ranges.lock() = Arc::new(ranges);
     }
 
     /// If we are performing layout lazily, call this to flush the pending edits and selection changes

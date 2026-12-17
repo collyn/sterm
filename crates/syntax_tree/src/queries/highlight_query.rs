@@ -302,6 +302,36 @@ impl HighlightQuery {
         range_map
     }
 
+    /// Character ranges of every comment in the tree, in buffer coordinates.
+    pub fn comment_ranges(
+        &self,
+        query: &Query,
+        buffer: &Buffer,
+        tree: &Tree,
+    ) -> Vec<Range<CharOffset>> {
+        let mut cursor = QueryCursor::new();
+        let mut captures = cursor.captures(query, tree.root_node(), TextBuffer(buffer));
+        let mut ranges: Vec<Range<CharOffset>> = Vec::new();
+        while let Some(matches) = captures.next() {
+            for cap in matches.0.captures {
+                if !query.capture_names()[cap.index as usize].starts_with("comment") {
+                    continue;
+                }
+                let range = cap.node.byte_range();
+                let start = ByteOffset::from(range.start).to_buffer_char_offset(buffer);
+                let end = ByteOffset::from(range.end).to_buffer_char_offset(buffer);
+                if start >= end {
+                    continue;
+                }
+                match ranges.last_mut() {
+                    Some(last) if last.end >= start => last.end = last.end.max(end),
+                    _ => ranges.push(start..end),
+                }
+            }
+        }
+        ranges
+    }
+
     /// Process language injections and return highlights for injected regions.
     /// This handles embedded languages like JavaScript/CSS in Vue files.
     pub fn get_injection_highlights(

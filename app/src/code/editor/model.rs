@@ -1364,9 +1364,58 @@ impl CodeEditorModel {
                     let delay_rendering = self.delay_rendering.take().expect("Checked above");
                     delay_rendering.flush_render(self, ctx);
                 }
+                self.update_comment_italics(ctx);
                 ctx.emit(CodeEditorModelEvent::SyntaxHighlightingUpdated);
             }
         }
+    }
+
+    /// Lays comments out in an italic font. The italic ranges come from the syntax tree, so the
+    /// lines whose comments changed since the last parse are laid out again.
+    fn update_comment_italics(&mut self, ctx: &mut ModelContext<Self>) {
+        let Some(new_ranges) = self.syntax_tree.as_ref(ctx).comment_ranges(ctx) else {
+            return;
+        };
+        let old_ranges = self.render_state.as_ref(ctx).italic_ranges();
+        if *old_ranges == new_ranges {
+            return;
+        }
+
+        // Comments present in only one of the two sets need their lines laid out again.
+        let contains = |sorted: &[Range<CharOffset>], range: &Range<CharOffset>| {
+            sorted
+                .binary_search_by(|other| {
+                    other
+                        .start
+                        .cmp(&range.start)
+                        .then(other.end.cmp(&range.end))
+                })
+                .is_ok()
+        };
+        let changed: Vec<Range<CharOffset>> = old_ranges
+            .iter()
+            .filter(|range| !contains(&new_ranges, range))
+            .chain(
+                new_ranges
+                    .iter()
+                    .filter(|range| !contains(&old_ranges, range)),
+            )
+            .cloned()
+            .collect();
+        self.render_state
+            .update(ctx, |render_state, _| render_state.set_italic_ranges(new_ranges));
+
+        let content = self.content.as_ref(ctx);
+        let buffer_version = content.buffer_version();
+        let deltas: Vec<_> = changed
+            .into_iter()
+            .map(|range| content.invalidate_layout_for_range(range))
+            .collect();
+        self.render_state.update(ctx, move |render_state, _| {
+            for delta in deltas {
+                render_state.add_pending_edit(delta, buffer_version);
+            }
+        });
     }
 
     fn handle_content_model_event(&mut self, event: &BufferEvent, ctx: &mut ModelContext<Self>) {
