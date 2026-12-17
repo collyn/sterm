@@ -3,6 +3,7 @@
 
 use crate::code::editor::line_iterator::LineIterator;
 use crate::code::editor::line_ops::{self, LineEdit, Sel};
+use crate::code::editor::minimap::{build_minimap_data, MinimapData};
 use warpui::clipboard::ClipboardContent;
 use crate::code_review::CodeReviewTelemetryEvent;
 use num_traits::SaturatingSub;
@@ -270,6 +271,9 @@ pub struct CodeEditorModel {
     lazy_layout_initialized: bool,
     /// Whether syntax parsing should be bootstrapped from the latest full buffer content.
     pending_syntax_tree_bootstrap: bool,
+    /// Tăng mỗi lần tô màu cú pháp xong, để minimap biết cần dựng lại.
+    highlight_revision: u64,
+    minimap_cache: std::cell::RefCell<Option<(BufferVersion, u64, Arc<MinimapData>)>>,
 }
 
 impl CodeEditorModel {
@@ -355,6 +359,8 @@ impl CodeEditorModel {
             lazy_layout_enabled: lazy_layout,
             lazy_layout_initialized: false,
             pending_syntax_tree_bootstrap: false,
+            highlight_revision: 0,
+            minimap_cache: Default::default(),
         }
     }
 
@@ -1353,6 +1359,7 @@ impl CodeEditorModel {
     ) {
         match event {
             DecorationStateEvent::DecorationUpdated { version } => {
+                self.highlight_revision += 1;
                 // Once highlighting completes for a content version matching or after the delay rendering block,
                 // we flush the delay rendering state to diff and rendering model.
                 if self
@@ -2684,6 +2691,40 @@ impl CodeEditorModel {
         if let Some(at) = line_ops::matching_bracket(&text, first.head) {
             self.set_line_op_selections(vec![Sel::cursor(at)], ctx);
         }
+    }
+
+    /// Dữ liệu minimap, dựng lại khi nội dung hoặc màu cú pháp đổi.
+    pub fn minimap_data(&self, ctx: &AppContext) -> Arc<MinimapData> {
+        let version = self.content().as_ref(ctx).buffer_version();
+        if let Some((cached_version, revision, data)) = self.minimap_cache.borrow().as_ref() {
+            if *cached_version == version && *revision == self.highlight_revision {
+                return data.clone();
+            }
+        }
+        let buffer = self.content().as_ref(ctx);
+        let end = buffer.max_charoffset();
+        let text = buffer.text_in_range(CharOffset::from(1)..end).into_string();
+        let mut ranges = RangeSet::new();
+        ranges.insert(CharOffset::from(1)..end);
+        let colors: Vec<(Range<usize>, pathfinder_color::ColorU)> = self
+            .syntax_tree
+            .as_ref(ctx)
+            .highlights_in_ranges(ranges, None, ctx)
+            .map(|map| {
+                map.iter()
+                    .map(|(range, color)| {
+                        (
+                            range.start.as_usize().saturating_sub(1)
+                                ..range.end.as_usize().saturating_sub(1),
+                            *color,
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let data = Arc::new(build_minimap_data(&text, &colors));
+        *self.minimap_cache.borrow_mut() = Some((version, self.highlight_revision, data.clone()));
+        data
     }
 
     /// Không chọn gì thì Ctrl+C / Ctrl+X làm việc với cả dòng, như VS Code.

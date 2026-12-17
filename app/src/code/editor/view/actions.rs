@@ -779,6 +779,8 @@ pub enum CodeEditorViewAction {
     OutdentLines,
     JoinLines,
     JumpToMatchingBracket,
+    /// Bấm hoặc kéo trên minimap: cuộn editor tới vị trí `scroll_top` này.
+    MinimapScrollTo(f32),
     Escape,
 }
 
@@ -862,6 +864,7 @@ impl CodeEditorViewAction {
             | Self::AddNextOccurrence
             | Self::SelectAllOccurrences
             | Self::JumpToMatchingBracket
+            | Self::MinimapScrollTo(_)
             | Self::Escape
             | Self::HiddenSectionExpansion { .. }
             | Self::AddDiffHunkContext { .. }
@@ -900,6 +903,12 @@ impl TypedActionView for CodeEditorView {
             }
             ToggleComment => self.model.update(ctx, |model, ctx| {
                 model.toggle_comments(ctx);
+            }),
+            MinimapScrollTo(target) => self.model.update(ctx, |model, ctx| {
+                model.render_state().update(ctx, |render_state, ctx| {
+                    let current = render_state.viewport().scroll_top().as_f32();
+                    render_state.scroll(Pixels::new(current - *target), ctx);
+                })
             }),
             ScrollVertical(delta) => self.model.update(ctx, |model, ctx| {
                 model.render_state().update(ctx, |render_state, ctx| {

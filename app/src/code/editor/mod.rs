@@ -9,6 +9,7 @@ pub mod find;
 pub mod goto_line;
 pub mod line;
 mod line_ops;
+pub mod minimap;
 mod line_iterator;
 pub mod model;
 mod nav_bar;

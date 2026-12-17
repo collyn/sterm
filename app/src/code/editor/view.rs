@@ -30,7 +30,10 @@ use crate::{
 };
 use ai::diff_validation::DiffDelta;
 use lazy_static::lazy_static;
+use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
+use crate::code::editor::minimap::{Minimap, MINIMAP_WIDTH};
+use warpui::elements::{Align, ConstrainedBox, Empty};
 use std::fmt::Debug;
 use std::rc::Rc;
 use std::{collections::HashMap, ops::Range};
@@ -2018,6 +2021,42 @@ impl View for CodeEditorView {
         .with_propagate_mousewheel_if_not_handled(true)
         .finish();
 
+        // Minimap kiểu VS Code ở mép phải, chỉ cho editor file (có thanh Find), không cho
+        // editor nhúng hay khung diff. Phần tử minimap nằm trong lớp overlay để nhận chuột trước
+        // editor; ở đây chỉ chừa chỗ trống bên phải.
+        let mut minimap_overlay = None;
+        let scrollable = if self.find_bar.is_some()
+            && !matches!(
+                self.display_options.vertical_expansion_behavior,
+                VerticalExpansionBehavior::InfiniteHeight
+            ) {
+            let model = self.model.as_ref(app);
+            let render = model.render_state().as_ref(app);
+            let minimap = Minimap::new(
+                model.minimap_data(app),
+                theme.main_text_color(theme.background()).into_solid(),
+                ColorU::new(121, 121, 121, 50),
+                render.viewport().scroll_top().as_f32(),
+                render.height().as_f32(),
+                render.viewport().height().as_f32(),
+            )
+            .on_scroll(Box::new(|ctx, scroll_top| {
+                ctx.dispatch_typed_action(CodeEditorViewAction::MinimapScrollTo(scroll_top));
+            }))
+            .finish();
+            minimap_overlay = Some(Align::new(minimap).top_right().finish());
+            Flex::row()
+                .with_child(Shrinkable::new(1., scrollable).finish())
+                .with_child(
+                    ConstrainedBox::new(Empty::new().finish())
+                        .with_width(MINIMAP_WIDTH)
+                        .finish(),
+                )
+                .finish()
+        } else {
+            scrollable
+        };
+
         let inner = match self.display_options.vertical_expansion_behavior {
             VerticalExpansionBehavior::InfiniteHeight => scrollable,
             VerticalExpansionBehavior::FillMaxHeight
@@ -2033,6 +2072,9 @@ impl View for CodeEditorView {
         let mut stack = Stack::new()
             .with_constrain_absolute_children()
             .with_child(col.finish());
+        if let Some(minimap) = minimap_overlay {
+            stack.add_overlay_child(minimap);
+        }
         if let Some(find_bar) = &self.find_bar {
             if find_bar.as_ref(app).is_open() {
                 stack.add_overlay_child(ChildView::new(find_bar).finish());
