@@ -176,3 +176,39 @@ fn buffer_text_matches_tree_offsets_after_multibyte_chars() {
         });
     });
 }
+
+/// Text of the parameters and their uses that `collect_parameter_ranges` finds in `source`.
+fn parameter_texts(filename: &str, source: &str) -> Vec<String> {
+    let language = languages::language_by_filename(std::path::Path::new(filename))
+        .expect("language for test file");
+    let mut parser = Parser::new();
+    parser.set_language(&language.grammar).unwrap();
+    let tree = parser.parse(source, None).unwrap();
+    let mut ranges = Vec::new();
+    super::collect_parameter_ranges(
+        tree.root_node(),
+        &|node| source[node.byte_range()].to_string(),
+        &mut ranges,
+    );
+    ranges.sort_by_key(|range| range.start);
+    ranges.dedup();
+    ranges.into_iter().map(|r| source[r].to_string()).collect()
+}
+
+#[test]
+fn parameters_and_their_uses_are_italic_in_typescript() {
+    let source = "function f({ initialSheet, onClose: close }: Props, n = 1) {\n  if (!initialSheet) return close(n.initialSheet);\n  const other = 2;\n}\nconst g = (x) => x + other;";
+    assert_eq!(
+        parameter_texts("a.tsx", source),
+        [
+            "initialSheet",
+            "close",
+            "n",
+            "initialSheet",
+            "close",
+            "n",
+            "x",
+            "x"
+        ]
+    );
+}

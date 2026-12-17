@@ -302,31 +302,44 @@ impl HighlightQuery {
         range_map
     }
 
-    /// Character ranges of every comment in the tree, in buffer coordinates.
-    pub fn comment_ranges(
+    /// Character ranges drawn in the italic font, in buffer coordinates, sorted and merged:
+    /// comments, JSX attribute names, `super`, and function parameters together with their uses
+    /// in the function. This follows what VS Code themes such as One Dark Pro make italic.
+    pub fn italic_ranges(
         &self,
         query: &Query,
         buffer: &Buffer,
         tree: &Tree,
     ) -> Vec<Range<CharOffset>> {
+        let mut byte_ranges: Vec<Range<usize>> = Vec::new();
         let mut cursor = QueryCursor::new();
         let mut captures = cursor.captures(query, tree.root_node(), TextBuffer(buffer));
-        let mut ranges: Vec<Range<CharOffset>> = Vec::new();
         while let Some(matches) = captures.next() {
             for cap in matches.0.captures {
-                if !query.capture_names()[cap.index as usize].starts_with("comment") {
-                    continue;
+                let name = query.capture_names()[cap.index as usize];
+                if name.starts_with("comment") || name == "attribute" || cap.node.kind() == "super"
+                {
+                    byte_ranges.push(cap.node.byte_range());
                 }
-                let range = cap.node.byte_range();
-                let start = ByteOffset::from(range.start).to_buffer_char_offset(buffer);
-                let end = ByteOffset::from(range.end).to_buffer_char_offset(buffer);
-                if start >= end {
-                    continue;
-                }
-                match ranges.last_mut() {
-                    Some(last) if last.end >= start => last.end = last.end.max(end),
-                    _ => ranges.push(start..end),
-                }
+            }
+        }
+        collect_parameter_ranges(
+            tree.root_node(),
+            &|node| node_text(node, buffer),
+            &mut byte_ranges,
+        );
+        byte_ranges.sort_by_key(|range| (range.start, range.end));
+
+        let mut ranges: Vec<Range<CharOffset>> = Vec::new();
+        for range in byte_ranges {
+            let start = ByteOffset::from(range.start).to_buffer_char_offset(buffer);
+            let end = ByteOffset::from(range.end).to_buffer_char_offset(buffer);
+            if start >= end {
+                continue;
+            }
+            match ranges.last_mut() {
+                Some(last) if last.end >= start => last.end = last.end.max(end),
+                _ => ranges.push(start..end),
             }
         }
         ranges
@@ -588,6 +601,102 @@ impl<'a> TextProvider<TextSlice<'a>> for TextSlice<'a> {
 
     fn text(&mut self, node: Node) -> Self::I {
         iter::once(self.get(node.byte_range()))
+    }
+}
+
+/// Function-like nodes whose parameters are drawn in italic, in the JavaScript and TypeScript grammars.
+const FUNCTION_KINDS: &[&str] = &[
+    "function_declaration",
+    "function_expression",
+    "function",
+    "generator_function",
+    "generator_function_declaration",
+    "arrow_function",
+    "method_definition",
+];
+
+fn node_text(node: Node, buffer: &Buffer) -> String {
+    let range = node.byte_range();
+    let bytes: Vec<u8> = buffer
+        .bytes_in_range(ByteOffset::from(range.start), ByteOffset::from(range.end))
+        .flat_map(|chunk| chunk.iter().copied().collect::<Vec<u8>>())
+        .collect();
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// Names bound by a parameter pattern, including destructured ones such as `{ a, b: c }`.
+fn collect_pattern_names(node: Node, text: &dyn Fn(Node) -> String, names: &mut Vec<String>) {
+    match node.kind() {
+        "identifier" | "shorthand_property_identifier_pattern" => {
+            names.push(text(node));
+        }
+        "required_parameter" | "optional_parameter" => {
+            if let Some(pattern) = node
+                .child_by_field_name("pattern")
+                .or_else(|| node.named_child(0))
+            {
+                collect_pattern_names(pattern, text, names);
+            }
+        }
+        "assignment_pattern" | "object_assignment_pattern" => {
+            if let Some(left) = node.child_by_field_name("left") {
+                collect_pattern_names(left, text, names);
+            }
+        }
+        "pair_pattern" => {
+            if let Some(value) = node.child_by_field_name("value") {
+                collect_pattern_names(value, text, names);
+            }
+        }
+        "object_pattern" | "array_pattern" | "rest_pattern" => {
+            let mut walker = node.walk();
+            for child in node.named_children(&mut walker) {
+                collect_pattern_names(child, text, names);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Adds the byte ranges of every function parameter and of its uses inside that function.
+pub(crate) fn collect_parameter_ranges(
+    root: Node,
+    text: &dyn Fn(Node) -> String,
+    out: &mut Vec<Range<usize>>,
+) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        let mut walker = node.walk();
+        stack.extend(node.named_children(&mut walker));
+        if !FUNCTION_KINDS.contains(&node.kind()) {
+            continue;
+        }
+        let mut names = Vec::new();
+        if let Some(single) = node.child_by_field_name("parameter") {
+            collect_pattern_names(single, text, &mut names);
+        }
+        if let Some(parameters) = node.child_by_field_name("parameters") {
+            let mut walker = parameters.walk();
+            for parameter in parameters.named_children(&mut walker) {
+                collect_pattern_names(parameter, text, &mut names);
+            }
+        }
+        if names.is_empty() {
+            continue;
+        }
+        // Uses of the names anywhere in the function, parameters list included.
+        let mut inner = vec![node];
+        while let Some(current) = inner.pop() {
+            if matches!(
+                current.kind(),
+                "identifier" | "shorthand_property_identifier_pattern" | "shorthand_property_identifier"
+            ) && names.contains(&text(current))
+            {
+                out.push(current.byte_range());
+            }
+            let mut walker = current.walk();
+            inner.extend(current.named_children(&mut walker));
+        }
     }
 }
 

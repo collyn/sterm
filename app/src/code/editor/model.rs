@@ -1395,7 +1395,7 @@ impl CodeEditorModel {
     /// Lays comments out in an italic font. The italic ranges come from the syntax tree, so the
     /// lines whose comments changed since the last parse are laid out again.
     fn update_comment_italics(&mut self, ctx: &mut ModelContext<Self>) {
-        let Some(new_ranges) = self.syntax_tree.as_ref(ctx).comment_ranges(ctx) else {
+        let Some(new_ranges) = self.syntax_tree.as_ref(ctx).italic_ranges(ctx) else {
             return;
         };
         let old_ranges = self.render_state.as_ref(ctx).italic_ranges();
