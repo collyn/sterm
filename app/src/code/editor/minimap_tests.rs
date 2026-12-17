@@ -80,3 +80,9 @@ fn clicking_centres_the_viewport_on_the_clicked_line_and_clamps() {
     assert_eq!(m.scroll_top_for(0., 600.), 0.);
     assert_eq!(m.scroll_top_for(10_000., 600.), 100. * 20. - 400.);
 }
+
+#[test]
+fn empty_text_builds_no_runs() {
+    let data = build_minimap_data("", &[]);
+    assert!(data.lines.iter().all(|line| line.is_empty()));
+}

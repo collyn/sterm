@@ -243,6 +243,7 @@ pub struct CodeEditorView {
     pub model: ModelHandle<CodeEditorModel>,
     pub searcher: ModelHandle<Searcher>,
     find_bar: Option<ViewHandle<Find>>,
+    minimap_dragging: std::rc::Rc<std::cell::Cell<bool>>,
     goto_line_dialog: ViewHandle<GoToLineView>,
     nav_bar: ViewHandle<NavBar>,
     display_states: DisplayHandles,
@@ -338,6 +339,7 @@ impl CodeEditorView {
         Self {
             searcher,
             find_bar: Some(find_bar),
+            minimap_dragging: Default::default(),
             goto_line_dialog,
             model,
             display_states: Default::default(),
@@ -2040,6 +2042,7 @@ impl View for CodeEditorView {
                 render.height().as_f32(),
                 render.viewport().height().as_f32(),
             )
+            .drag_state(self.minimap_dragging.clone())
             .on_scroll(Box::new(|ctx, scroll_top| {
                 ctx.dispatch_typed_action(CodeEditorViewAction::MinimapScrollTo(scroll_top));
             }))

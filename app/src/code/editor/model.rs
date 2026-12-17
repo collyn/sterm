@@ -2703,6 +2703,10 @@ impl CodeEditorModel {
         }
         let buffer = self.content().as_ref(ctx);
         let end = buffer.max_charoffset();
+        // File rỗng: không có gì để vẽ, và RangeSet panic với khoảng rỗng.
+        if end <= CharOffset::from(1) {
+            return Arc::new(build_minimap_data("", &[]));
+        }
         let text = buffer.text_in_range(CharOffset::from(1)..end).into_string();
         let mut ranges = RangeSet::new();
         ranges.insert(CharOffset::from(1)..end);

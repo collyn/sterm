@@ -1,6 +1,8 @@
 //! Minimap kiểu VS Code: bản thu nhỏ của file ở mép phải editor, có khung đánh dấu vùng đang xem.
 //! Bấm hoặc kéo trên minimap để cuộn.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -81,7 +83,7 @@ pub struct Minimap {
     scroll_top: f32,
     content_height: f32,
     viewport_height: f32,
-    dragging: bool,
+    dragging: Rc<Cell<bool>>,
     on_scroll: Option<ScrollCallback>,
     size: Option<Vector2F>,
     origin: Option<warpui::elements::Point>,
@@ -103,11 +105,17 @@ impl Minimap {
             scroll_top,
             content_height,
             viewport_height,
-            dragging: false,
+            dragging: Rc::new(Cell::new(false)),
             on_scroll: None,
             size: None,
             origin: None,
         }
+    }
+
+    /// Trạng thái kéo dùng chung với view, vì element được dựng lại sau mỗi lần cuộn.
+    pub fn drag_state(mut self, dragging: Rc<Cell<bool>>) -> Self {
+        self.dragging = dragging;
+        self
     }
 
     /// Gọi khi người dùng bấm hoặc kéo, kèm `scroll_top` mới của editor.
@@ -202,12 +210,12 @@ impl Element for Minimap {
         };
         let target = match event {
             Event::LeftMouseDown { position, .. } if bounds.contains_point(*position) => {
-                self.dragging = true;
+                self.dragging.set(true);
                 Some(*position)
             }
-            Event::LeftMouseDragged { position, .. } if self.dragging => Some(*position),
-            Event::LeftMouseUp { .. } if self.dragging => {
-                self.dragging = false;
+            Event::LeftMouseDragged { position, .. } if self.dragging.get() => Some(*position),
+            Event::LeftMouseUp { .. } if self.dragging.get() => {
+                self.dragging.set(false);
                 return true;
             }
             _ => None,
