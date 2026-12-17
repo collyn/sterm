@@ -130,3 +130,49 @@ fn php_context() {
     assert_eq!(roles["strlen"], Some(Role::Function));
     assert_eq!(roles["Foo"], None);
 }
+
+#[test]
+fn buffer_text_matches_tree_offsets_after_multibyte_chars() {
+    use crate::SyntaxTreeState;
+    use warp_editor::content::buffer::Buffer;
+    use warp_editor::content::selection_model::BufferSelectionModel;
+    use warp_editor::content::text::IndentBehavior;
+    use warpui::App;
+    App::test((), |mut app| async move {
+        let language = languages::language_by_filename(std::path::Path::new("a.js")).unwrap();
+        let src = "// Chuyển đổi thành Moment\nlet moment1 = moment.unix(t);\n// số giờ lệch\nlet d = moment.duration(moment1.diff(moment2));\n";
+        let handle = app.add_model(|_| Buffer::new(Box::new(|_, _| IndentBehavior::Ignore)));
+        let selection = app.add_model(|_| BufferSelectionModel::new(handle.clone()));
+        handle.update(&mut app, |buffer, ctx| {
+            *buffer = Buffer::from_plain_text(
+                src,
+                None,
+                Box::new(|_, _| IndentBehavior::Ignore),
+                selection,
+                ctx,
+            );
+        });
+        let snapshot = handle.read(&app, |buffer, _| buffer.buffer_snapshot());
+        let tree = warpui::r#async::block_on(async {
+            SyntaxTreeState::parse_text(snapshot, None, &language).await
+        });
+        handle.read(&app, |buffer, _| {
+            let mut stack = vec![tree.root_node()];
+            let mut cursor = tree.walk();
+            let mut seen = 0;
+            while let Some(node) = stack.pop() {
+                if node.kind() == "identifier" {
+                    let bytes = super::collect_buffer_bytes(
+                        buffer,
+                        super::ByteOffset::from(node.start_byte()),
+                        super::ByteOffset::from(node.end_byte()),
+                    );
+                    assert_eq!(bytes, src.as_bytes()[node.byte_range()]);
+                    seen += 1;
+                }
+                stack.extend(node.children(&mut cursor));
+            }
+            assert_eq!(seen, 7);
+        });
+    });
+}

@@ -475,9 +475,11 @@ fn normalize_injection_language_name(name: &str) -> &str {
     }
 }
 
+/// Text of a tree-sitter byte range. The tree is 0-indexed and the buffer is 1-indexed,
+/// so shift by one or the text comes out one byte early.
 fn collect_buffer_bytes(buffer: &Buffer, start: ByteOffset, end: ByteOffset) -> Vec<u8> {
     let mut bytes = Vec::new();
-    for chunk in buffer.bytes_in_range(start, end) {
+    for chunk in buffer.bytes_in_range(start + ByteOffset::from(1), end + ByteOffset::from(1)) {
         bytes.extend_from_slice(chunk);
     }
     bytes
