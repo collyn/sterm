@@ -239,7 +239,8 @@ use warpui::clipboard::ClipboardContent;
 #[cfg(target_family = "wasm")]
 use warpui::elements::Percentage;
 use warpui::elements::{
-    CacheOption, DispatchEventResult, DraggableState, DropTarget, EventHandler, Image,
+    resizable_state_handle, CacheOption, DragBarSide, DispatchEventResult, Resizable,
+    ResizableStateHandle, DraggableState, DropTarget, EventHandler, Image,
     MouseInBehavior, Rect,
 };
 use warpui::ui_components::button::Button;
@@ -373,6 +374,9 @@ pub(crate) const VERTICAL_TABS_PANEL_POSITION_ID: &str = "workspace_view:vertica
 
 /// The main content area in a workspace. This is directly below the tab bar.
 const TAB_CONTENT_POSITION_ID: &str = "workspace_view:tab_content";
+/// Chiều cao mặc định của panel terminal dưới tab file.
+const BOTTOM_TERMINAL_DEFAULT_HEIGHT: f32 = 280.;
+const BOTTOM_TERMINAL_MIN_HEIGHT: f32 = 80.;
 
 const AI_ASSISTANT_BUTTON_ID: &str = "workspace_view:ai_assistant_button";
 
@@ -725,6 +729,8 @@ pub struct Workspace {
     file_upload_sessions: FileUploadSessions,
     left_panel_open: bool,
     vertical_tabs_panel_open: bool,
+    /// Chiều cao panel terminal dưới cùng khi đang mở một tab file (kéo để đổi cỡ).
+    bottom_terminal_height: ResizableStateHandle,
     vertical_tabs_panel: VerticalTabsPanelState,
     left_panel_view: ViewHandle<LeftPanelView>,
     activity_bar_mouse_states: [MouseStateHandle; 5],
@@ -1565,6 +1571,7 @@ impl Workspace {
             file_upload_sessions: Default::default(),
             left_panel_open: false,
             vertical_tabs_panel_open: false,
+            bottom_terminal_height: resizable_state_handle(BOTTOM_TERMINAL_DEFAULT_HEIGHT),
             vertical_tabs_panel: Default::default(),
             left_panel_view,
             activity_bar_mouse_states: Default::default(),
@@ -10228,6 +10235,48 @@ impl Workspace {
         }
     }
 
+    /// Như VS Code: khi đang mở một tab file, terminal chính hiện ở dưới file trong một panel kéo
+    /// đổi cỡ được. Tab terminal vẫn là tab thường để xem toàn màn hình.
+    fn with_bottom_terminal(
+        &self,
+        content: Box<dyn Element>,
+        app: &AppContext,
+        appearance: &Appearance,
+    ) -> Box<dyn Element> {
+        let is_file_tab = !self.active_tab_pane_group().as_ref(app).focused_pane_id(app).is_terminal_pane();
+        if !is_file_tab {
+            return content;
+        }
+        let dock = self.tabs.iter().enumerate().find(|(index, tab)| {
+            *index != self.active_tab_index
+                && tab
+                    .pane_group
+                    .as_ref(app)
+                    .focused_pane_id(app)
+                    .is_terminal_pane()
+        });
+        let Some((_, dock_tab)) = dock else {
+            return content;
+        };
+        let terminal = Container::new(ChildView::new(&dock_tab.pane_group).finish())
+            .with_border(Border::top(1.).with_border_fill(appearance.theme().outline()))
+            .finish();
+        let terminal = Resizable::new(self.bottom_terminal_height.clone(), terminal)
+        .with_dragbar_side(DragBarSide::Top)
+        .on_resize(|ctx, _| ctx.notify())
+        .with_bounds_callback(Box::new(|window_size| {
+            (
+                BOTTOM_TERMINAL_MIN_HEIGHT,
+                (window_size.y() * 0.8).max(BOTTOM_TERMINAL_MIN_HEIGHT),
+            )
+        }))
+        .finish();
+        Flex::column()
+            .with_child(Shrinkable::new(1., content).finish())
+            .with_child(terminal)
+            .finish()
+    }
+
     fn render_banner_and_active_tab(
         &self,
         app: &AppContext,
@@ -10236,6 +10285,8 @@ impl Workspace {
         let active_tab_data = &self.tabs[self.active_tab_index];
 
         let active_content = ChildView::new(&active_tab_data.pane_group).finish();
+
+        let active_content = self.with_bottom_terminal(active_content, app, appearance);
 
         let terminal_content = match self.maybe_render_workspace_banner(app, appearance) {
             Some(banner_element) => Flex::column()
