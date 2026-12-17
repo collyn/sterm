@@ -8,6 +8,7 @@ pub mod embedded_comment;
 pub mod find;
 pub mod goto_line;
 pub mod line;
+mod line_ops;
 mod line_iterator;
 pub mod model;
 mod nav_bar;

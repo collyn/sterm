@@ -1064,6 +1064,16 @@ keybinding-desc-editor-toggle-comment = Toggle comment
 keybinding-desc-editor-go-to-line = Go to line
 keybinding-desc-editor-find-in-code-editor = Find in code editor
 keybinding-desc-editor-replace-in-code-editor = Replace in code editor
+keybinding-desc-editor-move-lines-up = Move line up
+keybinding-desc-editor-move-lines-down = Move line down
+keybinding-desc-editor-copy-lines-up = Copy line up
+keybinding-desc-editor-copy-lines-down = Copy line down
+keybinding-desc-editor-delete-lines = Delete line
+keybinding-desc-editor-insert-line-below = Insert line below
+keybinding-desc-editor-insert-line-above = Insert line above
+keybinding-desc-editor-select-line = Select line
+keybinding-desc-editor-add-next-occurrence = Add selection to next find match
+keybinding-desc-editor-select-all-occurrences = Select all occurrences of find match
 
 # Code editor (Code) binding desc
 keybinding-desc-code-save-as = Save file as

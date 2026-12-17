@@ -244,6 +244,8 @@ pub fn init(app: &mut AppContext) {
             text_entry.clone(),
         ),
         FixedBinding::new("escape", CodeEditorViewAction::Escape, text_entry.clone()),
+        #[cfg(not(target_os = "macos"))]
+        FixedBinding::new("ctrl-y", CodeEditorViewAction::Redo, text_entry.clone()),
     ]);
 
     // Editable navigation keybindings:
@@ -270,35 +272,35 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::MoveForwardsByWord,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("meta-f"),
+        .with_mac_key_binding("meta-f"),
         EditableBinding::new(
             "editor_view:move_backward_one_word",
             crate::t!("keybinding-desc-editor-move-backward-one-word"),
             CodeEditorViewAction::MoveBackwardsByWord,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("meta-b"),
+        .with_mac_key_binding("meta-b"),
         EditableBinding::new(
             "editor_view:up",
             crate::t!("keybinding-desc-editor-up"),
             CodeEditorViewAction::MoveUp,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-p"),
+        .with_mac_key_binding("ctrl-p"),
         EditableBinding::new(
             "editor_view:down",
             crate::t!("keybinding-desc-editor-down"),
             CodeEditorViewAction::MoveDown,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-n"),
+        .with_mac_key_binding("ctrl-n"),
         EditableBinding::new(
             "editor_view:left",
             crate::t!("keybinding-desc-editor-left"),
             CodeEditorViewAction::MoveLeft,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-b"),
+        .with_mac_key_binding("ctrl-b"),
         EditableBinding::new(
             "editor_view:right",
             crate::t!("keybinding-desc-editor-right"),
@@ -362,28 +364,28 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::SelectBackwardsByWord,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("shift-meta-B"),
+        .with_mac_key_binding("shift-meta-B"),
         EditableBinding::new(
             "editor_view:select_right_by_word",
             crate::t!("keybinding-desc-editor-select-right-by-word"),
             CodeEditorViewAction::SelectForwardsByWord,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("shift-meta-F"),
+        .with_mac_key_binding("shift-meta-F"),
         EditableBinding::new(
             "editor_view:select_left",
             crate::t!("keybinding-desc-editor-select-left"),
             CodeEditorViewAction::SelectLeft,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("shift-ctrl-B"),
+        .with_mac_key_binding("shift-ctrl-B"),
         EditableBinding::new(
             "editor_view:select_right",
             crate::t!("keybinding-desc-editor-select-right"),
             CodeEditorViewAction::SelectRight,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("shift-ctrl-F"),
+        .with_mac_key_binding("shift-ctrl-F"),
         EditableBinding::new(
             "editor_view:select_up",
             crate::t!("keybinding-desc-editor-select-up"),
@@ -462,14 +464,14 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::Delete,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-d"),
+        .with_mac_key_binding("ctrl-d"),
         EditableBinding::new(
             "editor_view:cut_word_left",
             crate::t!("keybinding-desc-editor-cut-word-left"),
             CodeEditorViewAction::CutWordLeft,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-w"),
+        .with_mac_key_binding("ctrl-w"),
         EditableBinding::new(
             "editor:delete_word_left",
             crate::t!("keybinding-desc-editor-delete-word-left"),
@@ -484,7 +486,7 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::CutWordRight,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("alt-d"),
+        .with_mac_key_binding("alt-d"),
         EditableBinding::new(
             "editor:delete_word_right",
             crate::t!("keybinding-desc-editor-delete-word-right"),
@@ -508,15 +510,14 @@ pub fn init(app: &mut AppContext) {
         // Intellij uses `ctrl-Y` to delete a line on Windows/Linux whereas VSCode uses
         // `ctrl-shift-k`. We use the former because `ctrl-shift-k` would interfere with the binding
         // to clear all blocks within the blocklist.
-        .with_mac_key_binding("cmd-backspace")
-        .with_linux_or_windows_key_binding("ctrl-y"),
+        .with_mac_key_binding("cmd-backspace"),
         EditableBinding::new(
             "editor_view:cut_all_right",
             crate::t!("keybinding-desc-editor-cut-all-right"),
             CodeEditorViewAction::CutLineRight,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-k"),
+        .with_mac_key_binding("ctrl-k"),
         EditableBinding::new(
             "editor_view:delete_all_right",
             crate::t!("keybinding-desc-editor-delete-all-right"),
@@ -556,6 +557,80 @@ pub fn init(app: &mut AppContext) {
         .with_key_binding(replace_key)
         .with_context_predicate(text_entry.clone() & id!("FindBarAvailable"))
         .with_enabled(|| FeatureFlag::CodeFindReplace.is_enabled()),
+    ]);
+
+    // Lệnh theo dòng kiểu VS Code.
+    app.register_editable_bindings([
+        EditableBinding::new(
+            "code_editor:move_lines_up",
+            crate::t!("keybinding-desc-editor-move-lines-up"),
+            CodeEditorViewAction::MoveLinesUp,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("alt-up"),
+        EditableBinding::new(
+            "code_editor:move_lines_down",
+            crate::t!("keybinding-desc-editor-move-lines-down"),
+            CodeEditorViewAction::MoveLinesDown,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("alt-down"),
+        EditableBinding::new(
+            "code_editor:copy_lines_up",
+            crate::t!("keybinding-desc-editor-copy-lines-up"),
+            CodeEditorViewAction::CopyLinesUp,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("shift-alt-up"),
+        EditableBinding::new(
+            "code_editor:copy_lines_down",
+            crate::t!("keybinding-desc-editor-copy-lines-down"),
+            CodeEditorViewAction::CopyLinesDown,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("shift-alt-down"),
+        EditableBinding::new(
+            "code_editor:delete_lines",
+            crate::t!("keybinding-desc-editor-delete-lines"),
+            CodeEditorViewAction::DeleteLines,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-shift-K"),
+        EditableBinding::new(
+            "code_editor:insert_line_below",
+            crate::t!("keybinding-desc-editor-insert-line-below"),
+            CodeEditorViewAction::InsertLineBelow,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-enter"),
+        EditableBinding::new(
+            "code_editor:insert_line_above",
+            crate::t!("keybinding-desc-editor-insert-line-above"),
+            CodeEditorViewAction::InsertLineAbove,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-shift-enter"),
+        EditableBinding::new(
+            "code_editor:select_line",
+            crate::t!("keybinding-desc-editor-select-line"),
+            CodeEditorViewAction::SelectCurrentLine,
+        )
+        .with_context_predicate(text_entry.clone())
+        .with_key_binding("cmdorctrl-l"),
+        EditableBinding::new(
+            "code_editor:add_next_occurrence",
+            crate::t!("keybinding-desc-editor-add-next-occurrence"),
+            CodeEditorViewAction::AddNextOccurrence,
+        )
+        .with_context_predicate(text_entry.clone())
+        .with_key_binding("cmdorctrl-d"),
+        EditableBinding::new(
+            "code_editor:select_all_occurrences",
+            crate::t!("keybinding-desc-editor-select-all-occurrences"),
+            CodeEditorViewAction::SelectAllOccurrences,
+        )
+        .with_context_predicate(text_entry.clone())
+        .with_key_binding("cmdorctrl-shift-L"),
     ]);
 
     // Editable Go to Line keybinding
@@ -662,6 +737,16 @@ pub enum CodeEditorViewAction {
     ShowFindBar,
     ShowReplaceBar,
     ShowGoToLine,
+    MoveLinesUp,
+    MoveLinesDown,
+    CopyLinesUp,
+    CopyLinesDown,
+    DeleteLines,
+    InsertLineBelow,
+    InsertLineAbove,
+    SelectCurrentLine,
+    AddNextOccurrence,
+    SelectAllOccurrences,
     Escape,
 }
 
@@ -696,7 +781,14 @@ impl CodeEditorViewAction {
             | Self::Undo
             | Self::Redo
             | Self::Tab
-            | Self::ShiftTab => false,
+            | Self::ShiftTab
+            | Self::MoveLinesUp
+            | Self::MoveLinesDown
+            | Self::CopyLinesUp
+            | Self::CopyLinesDown
+            | Self::DeleteLines
+            | Self::InsertLineBelow
+            | Self::InsertLineAbove => false,
 
             #[cfg(windows)]
             Self::WindowsCtrlC => true,
@@ -731,6 +823,9 @@ impl CodeEditorViewAction {
             | Self::ShowFindBar
             | Self::ShowReplaceBar
             | Self::ShowGoToLine
+            | Self::SelectCurrentLine
+            | Self::AddNextOccurrence
+            | Self::SelectAllOccurrences
             | Self::Escape
             | Self::HiddenSectionExpansion { .. }
             | Self::AddDiffHunkContext { .. }
@@ -921,6 +1016,22 @@ impl TypedActionView for CodeEditorView {
                 model.indent(true, ctx);
             }),
 
+            MoveLinesUp => self.model.update(ctx, |model, ctx| model.move_lines(false, ctx)),
+            MoveLinesDown => self.model.update(ctx, |model, ctx| model.move_lines(true, ctx)),
+            CopyLinesUp => self.model.update(ctx, |model, ctx| model.copy_lines(false, ctx)),
+            CopyLinesDown => self.model.update(ctx, |model, ctx| model.copy_lines(true, ctx)),
+            DeleteLines => self.model.update(ctx, |model, ctx| model.delete_lines(ctx)),
+            InsertLineBelow => self.model.update(ctx, |model, ctx| model.insert_line(true, ctx)),
+            InsertLineAbove => self.model.update(ctx, |model, ctx| model.insert_line(false, ctx)),
+            SelectCurrentLine => self
+                .model
+                .update(ctx, |model, ctx| model.select_current_line(ctx)),
+            AddNextOccurrence => self
+                .model
+                .update(ctx, |model, ctx| model.add_next_occurrence(ctx)),
+            SelectAllOccurrences => self
+                .model
+                .update(ctx, |model, ctx| model.select_all_occurrences(ctx)),
             ShowFindBar => self.show_find_bar(false, ctx),
             ShowReplaceBar => self.show_find_bar(true, ctx),
             ShowGoToLine => self.show_goto_line(ctx),

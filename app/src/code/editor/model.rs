@@ -2,6 +2,8 @@
 // Adding this file level gate as some of the code around editability is not used in WASM yet.
 
 use crate::code::editor::line_iterator::LineIterator;
+use crate::code::editor::line_ops::{self, LineEdit, Sel};
+use warpui::clipboard::ClipboardContent;
 use crate::code_review::CodeReviewTelemetryEvent;
 use num_traits::SaturatingSub;
 use rangemap::{RangeMap, RangeSet};
@@ -1738,6 +1740,10 @@ impl CodeEditorModel {
     /// clipboard. For example, [`CodeEditorView`] exposes a method that allows the owner of the
     /// view to access selected text and copy it to the clipboard.
     pub fn copy(&self, ctx: &mut ModelContext<Self>) {
+        if let Some((line, _, _)) = self.empty_selection_line(ctx) {
+            ctx.clipboard().write(ClipboardContent::plain_text(line));
+            return;
+        }
         let clipboard = self.read_selected_text_as_clipboard_content(ctx);
         ctx.clipboard().write(clipboard);
     }
@@ -1766,6 +1772,11 @@ impl CodeEditorModel {
     }
 
     pub fn cut(&mut self, ctx: &mut ModelContext<Self>) {
+        if self.empty_selection_line(ctx).is_some() {
+            self.copy(ctx);
+            self.delete_lines(ctx);
+            return;
+        }
         self.copy(ctx);
         self.backspace(ctx);
     }
@@ -2555,6 +2566,119 @@ impl PlainTextEditorModel for CodeEditorModel {
                 ctx,
             );
         }
+    }
+}
+
+/// Lệnh theo dòng kiểu VS Code (xem `line_ops`).
+impl CodeEditorModel {
+    fn line_op_state(&self, ctx: &AppContext) -> (String, Vec<Sel>) {
+        let buffer = self.content().as_ref(ctx);
+        let text = buffer
+            .text_in_range(CharOffset::from(1)..buffer.max_charoffset())
+            .into_string();
+        let max = text.chars().count();
+        let to_index = |offset: CharOffset| offset.as_usize().saturating_sub(1).min(max);
+        let sels = self
+            .buffer_selection_model()
+            .as_ref(ctx)
+            .selection_offsets()
+            .iter()
+            .map(|s| Sel {
+                head: to_index(s.head),
+                tail: to_index(s.tail),
+            })
+            .collect();
+        (text, sels)
+    }
+
+    fn set_line_op_selections(&mut self, sels: Vec<Sel>, ctx: &mut ModelContext<Self>) {
+        let to_offset = |index: usize| CharOffset::from(index + 1);
+        let offsets = sels
+            .into_iter()
+            .map(|s| SelectionOffsets {
+                head: to_offset(s.head),
+                tail: to_offset(s.tail),
+            })
+            .collect_vec();
+        if let Ok(selections) = Vec1::try_from_vec(offsets) {
+            self.set_selections(selections, AutoScrollBehavior::Selection, ctx);
+        }
+    }
+
+    fn apply_line_edit(&mut self, edit: LineEdit, ctx: &mut ModelContext<Self>) {
+        let edits = vec1![(
+            edit.text.clone(),
+            CharOffset::from(edit.range.start + 1)..CharOffset::from(edit.range.end + 1)
+        )];
+        let selection_model = self.selection_model.clone();
+        self.update_content(
+            |mut content, ctx| {
+                content.apply_edit(
+                    BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
+                    EditOrigin::UserInitiated,
+                    selection_model,
+                    ctx,
+                );
+            },
+            ctx,
+        );
+        self.set_line_op_selections(edit.selections, ctx);
+        self.validate(ctx);
+    }
+
+    pub fn move_lines(&mut self, down: bool, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        if let Some(edit) = line_ops::move_lines(&text, &sels, down) {
+            self.apply_line_edit(edit, ctx);
+        }
+    }
+
+    pub fn copy_lines(&mut self, down: bool, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let edit = line_ops::copy_lines(&text, &sels, down);
+        self.apply_line_edit(edit, ctx);
+    }
+
+    pub fn delete_lines(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let edit = line_ops::delete_lines(&text, &sels);
+        self.apply_line_edit(edit, ctx);
+    }
+
+    pub fn insert_line(&mut self, below: bool, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let edit = line_ops::insert_line(&text, &sels, below);
+        self.apply_line_edit(edit, ctx);
+    }
+
+    pub fn select_current_line(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let sels = line_ops::select_line(&text, &sels);
+        self.set_line_op_selections(sels, ctx);
+    }
+
+    pub fn add_next_occurrence(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        if let Some(sels) = line_ops::add_next_occurrence(&text, &sels) {
+            self.set_line_op_selections(sels, ctx);
+        }
+    }
+
+    pub fn select_all_occurrences(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        if let Some(sels) = line_ops::select_all_occurrences(&text, &sels) {
+            self.set_line_op_selections(sels, ctx);
+        }
+    }
+
+    /// Không chọn gì thì Ctrl+C / Ctrl+X làm việc với cả dòng, như VS Code.
+    fn empty_selection_line(&self, ctx: &AppContext) -> Option<(String, Vec<Sel>, Range<usize>)> {
+        let (text, sels) = self.line_op_state(ctx);
+        if sels.len() != 1 || sels[0].head != sels[0].tail {
+            return None;
+        }
+        let (line, range) = line_ops::current_line_text(&text, &sels);
+        Some((line, sels, range))
     }
 }
 
