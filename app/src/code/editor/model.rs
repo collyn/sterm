@@ -3,7 +3,7 @@
 
 use crate::code::editor::line_iterator::LineIterator;
 use crate::code::editor::line_ops::{self, LineEdit, Sel};
-use crate::code::editor::minimap::{build_minimap_data, MinimapData};
+use crate::code::editor::minimap::{build_minimap_data, MarkColumn, MinimapData, MinimapMark};
 use warpui::clipboard::ClipboardContent;
 use crate::code_review::CodeReviewTelemetryEvent;
 use num_traits::SaturatingSub;
@@ -69,7 +69,7 @@ use warpui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use super::super::DiffResult;
 use super::comments::{EditorCommentsModel, PendingComment, PendingCommentEvent};
 use super::diff::{
-    add_inline_overlay_color, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
+    add_color, add_inline_overlay_color, replace_color, remove_color, ChangeMarkKind, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
 };
 use super::line::EditorLineLocation;
 use crate::code_review::comments::{CommentId, CommentOrigin, LineDiffContent};
@@ -1386,6 +1386,10 @@ impl CodeEditorModel {
                 ctx.emit(CodeEditorModelEvent::SyntaxHighlightingUpdated);
             }
         }
+    }
+
+    pub fn error_lines(&self) -> &[usize] {
+        &self.error_lines
     }
 
     /// Lays comments out in an italic font. The italic ranges come from the syntax tree, so the
@@ -2709,6 +2713,32 @@ impl CodeEditorModel {
         if let Some(at) = line_ops::matching_bracket(&text, first.head) {
             self.set_line_op_selections(vec![Sel::cursor(at)], ctx);
         }
+    }
+
+    /// Vạch trên minimap: vùng thay đổi so với git (cột trái) và dòng lỗi cú pháp (cột phải).
+    pub fn minimap_marks(&self, ctx: &AppContext) -> Vec<MinimapMark> {
+        let appearance = Appearance::as_ref(ctx);
+        let mut marks: Vec<MinimapMark> = self
+            .diff
+            .as_ref(ctx)
+            .change_marks()
+            .into_iter()
+            .map(|(lines, kind)| MinimapMark {
+                lines,
+                color: match kind {
+                    ChangeMarkKind::Added => add_color(appearance),
+                    ChangeMarkKind::Modified => replace_color(appearance),
+                    ChangeMarkKind::Removed => remove_color(appearance),
+                },
+                column: MarkColumn::Left,
+            })
+            .collect();
+        marks.extend(self.error_lines.iter().map(|line| MinimapMark {
+            lines: *line..*line + 1,
+            color: pathfinder_color::ColorU::new(244, 71, 71, 255),
+            column: MarkColumn::Right,
+        }));
+        marks
     }
 
     /// Dữ liệu minimap, dựng lại khi nội dung hoặc màu cú pháp đổi.

@@ -10909,6 +10909,7 @@ impl Workspace {
                 .map(|language| language.display_name().to_string()),
             is_terminal: file_path.is_none(),
             cursor: pane_group.focused_code_cursor_status(app),
+            syntax_errors: pane_group.focused_code_syntax_errors(app),
         };
         render_status_bar(
             build_items(context),

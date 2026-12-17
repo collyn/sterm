@@ -704,6 +704,12 @@ impl CodeView {
         Some(editor.as_ref(ctx).cursor_status(ctx))
     }
 
+    pub fn syntax_error_count(&self, ctx: &AppContext) -> Option<usize> {
+        let tab = self.tab_at(self.active_tab_index)?;
+        let editor = tab.editor_view.as_ref(ctx).editor();
+        Some(editor.as_ref(ctx).syntax_error_count(ctx))
+    }
+
     pub fn pane_configuration(&self) -> ModelHandle<PaneConfiguration> {
         self.pane_configuration.clone()
     }

@@ -52,6 +52,8 @@ pub struct StatusContext {
     pub is_terminal: bool,
     /// 1-based line, 1-based column and whether the file uses CRLF.
     pub cursor: Option<(usize, usize, bool)>,
+    /// Number of syntax errors in the open file; hidden when zero.
+    pub syntax_errors: Option<usize>,
 }
 
 /// Terminal tabs show the branch and change count; file tabs add the language.
@@ -70,6 +72,11 @@ pub fn build_items(context: StatusContext) -> StatusBarItems {
         items.left.push(StatusItem::source_control(text));
     }
     if !context.is_terminal {
+        if let Some(count) = context.syntax_errors.filter(|count| *count > 0) {
+            let text = crate::t!("status-bar-syntax-errors", count = count)
+                .replace(['\u{2068}', '\u{2069}'], "");
+            items.left.push(StatusItem::new(text));
+        }
         if let Some((line, column, crlf)) = context.cursor {
             items
                 .right

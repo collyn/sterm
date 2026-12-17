@@ -17,6 +17,7 @@ fn terminal_tab_shows_branch_and_changes_only() {
         language: Some("Rust".into()),
         is_terminal: true,
         cursor: Some((1, 1, false)),
+        syntax_errors: None,
     });
     assert_eq!(texts(&items.left), ["main", "3 changed"]);
     assert!(items.right.is_empty());
@@ -30,6 +31,7 @@ fn file_tab_adds_the_language_on_the_right() {
         language: Some("Rust".into()),
         is_terminal: false,
         cursor: None,
+        syntax_errors: None,
     });
     assert_eq!(texts(&items.left), ["dev"]);
     assert_eq!(texts(&items.right), ["Rust"]);
@@ -64,4 +66,19 @@ fn zero_changes_are_not_shown() {
         ..Default::default()
     });
     assert_eq!(texts(&items.left), ["main"]);
+}
+
+#[test]
+fn file_tab_shows_syntax_error_count_only_when_there_are_errors() {
+    init_i18n();
+    let with_errors = build_items(StatusContext {
+        syntax_errors: Some(2),
+        ..Default::default()
+    });
+    assert_eq!(texts(&with_errors.left), ["2 syntax errors"]);
+    let clean = build_items(StatusContext {
+        syntax_errors: Some(0),
+        ..Default::default()
+    });
+    assert!(clean.left.is_empty());
 }

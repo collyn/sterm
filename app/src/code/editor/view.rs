@@ -1545,6 +1545,10 @@ impl CodeEditorView {
         )
     }
 
+    pub fn syntax_error_count(&self, ctx: &AppContext) -> usize {
+        self.model.as_ref(ctx).error_lines().len()
+    }
+
     pub fn hovered_symbol_range<'a>(
         &'a self,
         ctx: &'a AppContext,
@@ -2042,6 +2046,7 @@ impl View for CodeEditorView {
                 render.height().as_f32(),
                 render.viewport().height().as_f32(),
             )
+            .marks(model.minimap_marks(app))
             .drag_state(self.minimap_dragging.clone())
             .on_scroll(Box::new(|ctx, scroll_top| {
                 ctx.dispatch_typed_action(CodeEditorViewAction::MinimapScrollTo(scroll_top));

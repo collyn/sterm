@@ -74,6 +74,25 @@ pub fn build_minimap_data(text: &str, colors: &[(Range<usize>, ColorU)]) -> Mini
     MinimapData { lines }
 }
 
+/// Cột đặt vạch trên minimap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkColumn {
+    Left,
+    Right,
+}
+
+/// Vạch màu cạnh minimap, tỉ lệ theo cả file: thay đổi git ở trái, lỗi cú pháp ở phải.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MinimapMark {
+    /// Dòng (đếm từ 0) bị đánh dấu.
+    pub lines: Range<usize>,
+    pub color: ColorU,
+    pub column: MarkColumn,
+}
+
+/// Rộng của vạch.
+const MARK_WIDTH: f32 = 3.;
+
 type ScrollCallback = Box<dyn Fn(&mut EventContext, f32)>;
 
 pub struct Minimap {
@@ -84,6 +103,7 @@ pub struct Minimap {
     content_height: f32,
     viewport_height: f32,
     dragging: Rc<Cell<bool>>,
+    marks: Vec<MinimapMark>,
     on_scroll: Option<ScrollCallback>,
     size: Option<Vector2F>,
     origin: Option<warpui::elements::Point>,
@@ -106,10 +126,16 @@ impl Minimap {
             content_height,
             viewport_height,
             dragging: Rc::new(Cell::new(false)),
+            marks: Vec::new(),
             on_scroll: None,
             size: None,
             origin: None,
         }
+    }
+
+    pub fn marks(mut self, marks: Vec<MinimapMark>) -> Self {
+        self.marks = marks;
+        self
     }
 
     /// Trạng thái kéo dùng chung với view, vì element được dựng lại sau mỗi lần cuộn.
@@ -177,6 +203,28 @@ impl Element for Minimap {
                     ))
                     .with_background(Fill::Solid(color));
             }
+        }
+
+        // Vạch git và lỗi, thu cả file vào chiều cao minimap nếu file dài.
+        let total_height = self.total_height().max(LINE_HEIGHT);
+        let scale = if total_height > size.y() {
+            size.y() / total_height
+        } else {
+            1.
+        };
+        for mark in &self.marks {
+            let top = mark.lines.start as f32 * LINE_HEIGHT * scale;
+            let bottom = mark.lines.end as f32 * LINE_HEIGHT * scale;
+            let x = match mark.column {
+                MarkColumn::Left => 0.,
+                MarkColumn::Right => size.x() - MARK_WIDTH,
+            };
+            ctx.scene
+                .draw_rect_with_hit_recording(RectF::new(
+                    origin + vec2f(x, top),
+                    vec2f(MARK_WIDTH, (bottom - top).max(2.)),
+                ))
+                .with_background(Fill::Solid(mark.color));
         }
 
         // Khung vùng đang xem.

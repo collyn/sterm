@@ -1332,6 +1332,17 @@ impl PaneGroup {
             .cursor_status(ctx)
     }
 
+    /// Number of syntax errors in the file shown by the focused code pane.
+    pub fn focused_code_syntax_errors(&self, ctx: &AppContext) -> Option<usize> {
+        let focused = self.focused_pane_id(ctx);
+        if !focused.is_code_pane() {
+            return None;
+        }
+        self.code_view_from_pane_id(focused, ctx)?
+            .as_ref(ctx)
+            .syntax_error_count(ctx)
+    }
+
     /// Path of the file shown by the focused pane when that pane is a code pane.
     pub fn focused_code_file_path(&self, ctx: &AppContext) -> Option<PathBuf> {
         let focused = self.focused_pane_id(ctx);

@@ -1691,6 +1691,7 @@ quit-warning-dont-save = Don't Save
 quit-warning-show-running-processes = Show running processes
 quit-warning-save-changes-title = Save changes?
 status-bar-files-changed = { $count } changed
+status-bar-syntax-errors = { $count } syntax errors
 source-control-commit = Commit
 source-control-message-placeholder = Message (commit staged changes)
 source-control-staged-changes = Staged Changes
