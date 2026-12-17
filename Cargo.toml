@@ -521,3 +521,7 @@ tink-hybrid = { git = "https://github.com/warpdotdev/tink-rust", branch = "warpd
 tikv-jemallocator = { git = "https://github.com/warpdotdev/jemallocator.git", rev = "2ee30bfdf7059223b54810e4ea6c666f0a379e0b" }
 tikv-jemalloc-sys = { git = "https://github.com/warpdotdev/jemallocator.git", rev = "2ee30bfdf7059223b54810e4ea6c666f0a379e0b" }
 
+
+# Warp's cosmic-text fork plus OpenType features for monospace fonts (see vendor/cosmic-text/src/shape_plan_cache.rs).
+[patch."https://github.com/warpdotdev/cosmic-text.git"]
+cosmic-text = { path = "vendor/cosmic-text" }

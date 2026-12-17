@@ -617,10 +617,11 @@ const FUNCTION_KINDS: &[&str] = &[
 
 fn node_text(node: Node, buffer: &Buffer) -> String {
     let range = node.byte_range();
-    let bytes: Vec<u8> = buffer
-        .bytes_in_range(ByteOffset::from(range.start), ByteOffset::from(range.end))
-        .flat_map(|chunk| chunk.iter().copied().collect::<Vec<u8>>())
-        .collect();
+    let bytes = collect_buffer_bytes(
+        buffer,
+        ByteOffset::from(range.start),
+        ByteOffset::from(range.end),
+    );
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
