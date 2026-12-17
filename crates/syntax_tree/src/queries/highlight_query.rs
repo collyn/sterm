@@ -48,16 +48,152 @@ pub struct NameColors {
 #[derive(Clone, Copy)]
 enum Paint {
     Fixed(ColorU),
-    ByName(NameColors),
+    /// An identifier. Its syntax context may reclassify it as a function, type or constant;
+    /// otherwise it gets `fallback`, or a color derived from its name when `by_name` is set.
+    Identifier {
+        by_name: Option<NameColors>,
+        fallback: ColorU,
+        kind: IdentifierKind,
+        palette: RolePalette,
+    },
+}
+
+#[derive(Clone, Copy)]
+struct RolePalette {
+    function: ColorU,
+    type_: ColorU,
+    constant: ColorU,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IdentifierKind {
+    /// Plain identifiers: callee, constructor, SCREAMING_CASE and PascalCase names are reclassified.
+    Variable,
+    /// Member names (`a.b`): only callee and SCREAMING_CASE are reclassified.
+    Member,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Role {
+    Function,
+    Type,
+    Constant,
 }
 
 impl Paint {
-    fn color(self, text: impl FnOnce() -> Vec<u8>) -> ColorU {
+    fn color(self, node: Node, text: impl FnOnce() -> Vec<u8>) -> ColorU {
         match self {
             Paint::Fixed(color) => color,
-            Paint::ByName(colors) => color_for_name(&text(), colors),
+            Paint::Identifier {
+                by_name,
+                fallback,
+                kind,
+                palette,
+            } => {
+                let text = text();
+                let named = |base: ColorU| match by_name {
+                    Some(colors) => color_for_name(&text, colors),
+                    None => base,
+                };
+                match classify_identifier(node, &text, kind) {
+                    Some(Role::Type) => palette.type_,
+                    Some(Role::Function) => named(palette.function),
+                    Some(Role::Constant) => named(palette.constant),
+                    None => named(fallback),
+                }
+            }
         }
     }
+}
+
+/// Decide from the shape of the name and the syntax around it what an identifier really is.
+fn classify_identifier(node: Node, text: &[u8], kind: IdentifierKind) -> Option<Role> {
+    if is_callee(node) {
+        // `Account()` builds an instance: VS Code paints the class, not a function.
+        let builds_instance = kind == IdentifierKind::Variable && is_pascal_case(text);
+        return Some(if builds_instance {
+            Role::Type
+        } else {
+            Role::Function
+        });
+    }
+    if kind == IdentifierKind::Variable && is_constructed_type(node) {
+        return Some(Role::Type);
+    }
+    if is_screaming_case(text) {
+        return Some(Role::Constant);
+    }
+    // PHP `$Foo` is a variable whatever its case.
+    let is_php_variable = node.parent().is_some_and(|p| p.kind() == "variable_name");
+    if kind == IdentifierKind::Variable && !is_php_variable && is_pascal_case(text) {
+        return Some(Role::Type);
+    }
+    None
+}
+
+fn is_screaming_case(text: &[u8]) -> bool {
+    text.len() > 1
+        && text.iter().any(u8::is_ascii_uppercase)
+        && text
+            .iter()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_')
+}
+
+fn is_pascal_case(text: &[u8]) -> bool {
+    text.first().is_some_and(u8::is_ascii_uppercase)
+        && text.iter().any(u8::is_ascii_lowercase)
+        && text.iter().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// Field names grammars use for "the thing being called" in call-like nodes.
+const CALLEE_FIELDS: [&str; 3] = ["function", "method", "name"];
+/// Field names grammars use for "the member" in member-access nodes.
+const MEMBER_FIELDS: [&str; 5] = ["property", "attribute", "field", "name", "member"];
+
+fn is_call_kind(kind: &str) -> bool {
+    kind.contains("call") || kind.contains("invocation")
+}
+
+fn is_member_kind(kind: &str) -> bool {
+    kind.contains("member")
+        || kind.contains("attribute")
+        || kind.contains("field_expression")
+        || kind.contains("selector")
+        || kind.contains("scoped")
+}
+
+fn is_field(parent: Node, fields: &[&str], node: Node) -> bool {
+    fields.iter().any(|field| {
+        parent
+            .child_by_field_name(field)
+            .is_some_and(|child| child.id() == node.id())
+    })
+}
+
+/// `foo` in `foo()`, `b` in `a.b()`, `b` in `A::b()`.
+fn is_callee(node: Node) -> bool {
+    let Some(parent) = node.parent() else {
+        return false;
+    };
+    if is_call_kind(parent.kind()) && is_field(parent, &CALLEE_FIELDS, node) {
+        return true;
+    }
+    if is_member_kind(parent.kind()) && is_field(parent, &MEMBER_FIELDS, node) {
+        return parent.parent().is_some_and(|call| {
+            is_call_kind(call.kind()) && is_field(call, &CALLEE_FIELDS, parent)
+        });
+    }
+    false
+}
+
+/// `Foo` in `new Foo()`.
+fn is_constructed_type(node: Node) -> bool {
+    node.parent().is_some_and(|parent| {
+        matches!(
+            parent.kind(),
+            "new_expression" | "object_creation_expression"
+        ) && is_field(parent, &["constructor", "type", "name"], node)
+    })
 }
 
 /// CRC-8 (polynomial 0x07), the hash ColorMate and Colorcoder use for identifier colors.
@@ -145,7 +281,7 @@ impl HighlightQuery {
                     .and_then(|inner| *inner);
 
                 if let Some(paint) = paint {
-                    let color = paint.color(|| {
+                    let color = paint.color(cap.node, || {
                         collect_buffer_bytes(
                             buffer,
                             ByteOffset::from(insertion_range.start),
@@ -299,7 +435,7 @@ impl HighlightQuery {
                         .and_then(|inner| *inner);
 
                     if let Some(paint) = paint {
-                        let color = paint.color(|| {
+                        let color = paint.color(cap.node, || {
                             source
                                 .get(insertion_range.clone())
                                 .unwrap_or_default()
@@ -349,10 +485,21 @@ fn collect_buffer_bytes(buffer: &Buffer, start: ByteOffset, end: ByteOffset) -> 
 
 fn convert_capture_name_to_color(name: &str, color_map: &ColorMap) -> Option<Paint> {
     let fixed = |color| Some(Paint::Fixed(color));
-    let by_name = |fallback| match color_map.name_colors {
-        Some(colors) => Some(Paint::ByName(colors)),
-        None => Some(Paint::Fixed(fallback)),
+    let palette = RolePalette {
+        function: color_map.function_color,
+        type_: color_map.type_color,
+        constant: color_map.constant_color,
     };
+    let identifier = |fallback, kind| {
+        Some(Paint::Identifier {
+            by_name: color_map.name_colors,
+            fallback,
+            kind,
+            palette,
+        })
+    };
+    let by_name = |fallback| identifier(fallback, IdentifierKind::Variable);
+    let by_member_name = |fallback| identifier(fallback, IdentifierKind::Member);
     let mut parts = name.split('.');
     let head = parts.next();
     // Built-in names (`self`, `true`, `console`...) keep one color for all of them.
@@ -361,20 +508,20 @@ fn convert_capture_name_to_color(name: &str, color_map: &ColorMap) -> Option<Pai
         Some("keyword") | Some("boolean") | Some("conditional") | Some("repeat")
         | Some("include") | Some("exception") => fixed(color_map.keyword_color),
         Some("function") | Some("method") if is_builtin => fixed(color_map.function_color),
-        Some("function") | Some("method") => by_name(color_map.function_color),
+        Some("function") | Some("method") => by_member_name(color_map.function_color),
         Some("string") => fixed(color_map.string_color),
         Some("type") | Some("class") | Some("interface") | Some("enum") | Some("struct") => {
             fixed(color_map.type_color)
         }
         Some("number") | Some("float") => fixed(color_map.number_color),
         Some("comment") => fixed(color_map.comment_color),
-        Some("property") | Some("field") => by_name(color_map.property_color),
+        Some("property") | Some("field") => by_member_name(color_map.property_color),
         Some("tag") => fixed(color_map.tag_color),
         Some("variable") if is_builtin => fixed(color_map.keyword_color),
-        Some("variable") if name.contains("parameter") => by_name(color_map.parameter_color),
-        Some("variable") if name.contains("member") => by_name(color_map.property_color),
+        Some("variable") if name.contains("parameter") => by_member_name(color_map.parameter_color),
+        Some("variable") if name.contains("member") => by_member_name(color_map.property_color),
         Some("variable") => by_name(color_map.variable_color),
-        Some("parameter") => by_name(color_map.parameter_color),
+        Some("parameter") => by_member_name(color_map.parameter_color),
         Some("constant") if is_builtin => fixed(color_map.keyword_color),
         Some("constant") => by_name(color_map.constant_color),
         Some("operator") => fixed(color_map.operator_color),
