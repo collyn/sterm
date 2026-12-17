@@ -76,6 +76,11 @@ fn file_tab_shows_syntax_error_count_only_when_there_are_errors() {
         ..Default::default()
     });
     assert_eq!(texts(&with_errors.left), ["2 syntax errors"]);
+    let one = build_items(StatusContext {
+        syntax_errors: Some(1),
+        ..Default::default()
+    });
+    assert_eq!(texts(&one.left), ["1 syntax error"]);
     let clean = build_items(StatusContext {
         syntax_errors: Some(0),
         ..Default::default()
