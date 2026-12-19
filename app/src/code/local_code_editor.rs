@@ -169,6 +169,8 @@ pub struct LocalCodeEditorView {
     /// A marker for when the backing file has first been loaded. This is used to prevent applying
     /// a diff before it can be properly calculated.
     file_loaded: Condition,
+    /// Đã có bản gốc do nơi khác chỉ định (ví dụ panel Git), nên không lấy `HEAD` đè lên.
+    has_explicit_base: bool,
     /// Whether content was changed from its base.
     was_edited: bool,
     /// Content version of the base file state.
@@ -252,6 +254,7 @@ impl LocalCodeEditorView {
             metadata: None,
             enable_diff_nav_by_default,
             file_loaded: Condition::new(),
+            has_explicit_base: false,
             selection_as_context_tooltip: None,
             was_edited: false,
             base_content_version: None,
@@ -341,6 +344,7 @@ impl LocalCodeEditorView {
 
     /// Shows this file's differences from `base` inline once the file has loaded.
     pub fn compare_with_base(&mut self, base: String, ctx: &mut ViewContext<Self>) {
+        self.has_explicit_base = true;
         ctx.spawn(self.file_loaded.wait(), move |me, _, ctx| {
             me.editor
                 .update(ctx, |editor, ctx| editor.set_base(&base, true, ctx));
@@ -470,6 +474,7 @@ impl LocalCodeEditorView {
     fn on_file_loaded(&mut self, ctx: &mut ViewContext<Self>) {
         self.apply_diffs_if_any(ctx);
         self.file_loaded.set();
+        self.mark_changes_against_git_head(ctx);
 
         // Apply any pending scroll position that was set before the file finished loading.
         if let Some(position) = self.pending_scroll_on_load.take() {
@@ -478,6 +483,40 @@ impl LocalCodeEditorView {
                 editor.set_pending_scroll(ScrollTrigger::new(position, version));
             });
         }
+    }
+
+    /// Lấy bản `HEAD` của file làm gốc để lề số dòng và minimap đánh dấu chỗ đã thay đổi, như
+    /// VS Code. Bỏ qua khi file không nằm trong git hoặc chưa được theo dõi, khi đây là editor
+    /// diff của code review, hoặc khi nơi khác đã chỉ định bản gốc.
+    fn mark_changes_against_git_head(&mut self, ctx: &mut ViewContext<Self>) {
+        if self.diff_type.is_some() || self.has_explicit_base {
+            return;
+        }
+        let Some(path) = self.file_path() else {
+            return;
+        };
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+            return;
+        };
+        let dir = dir.to_path_buf();
+        let spec = format!("HEAD:./{}", name.to_string_lossy());
+        ctx.spawn(
+            async move {
+                crate::util::git::run_git_command(&dir, &["show", &spec])
+                    .await
+                    .ok()
+            },
+            |me, base, ctx| {
+                let Some(base) = base else {
+                    return;
+                };
+                if me.has_explicit_base {
+                    return;
+                }
+                me.editor
+                    .update(ctx, |editor, ctx| editor.set_base(&base, true, ctx));
+            },
+        );
     }
 
     /// Updates the enablement state of the visible "add as context" gutter button based on the file state.

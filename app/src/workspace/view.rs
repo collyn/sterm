@@ -3265,36 +3265,6 @@ impl Workspace {
         }
     }
 
-    /// Lấy bản `HEAD` của file để lề số dòng và minimap đánh dấu chỗ đã thay đổi, như VS Code.
-    /// File không nằm trong git hoặc chưa được theo dõi thì bỏ qua.
-    #[cfg(feature = "local_fs")]
-    fn mark_changes_against_git_head(&mut self, path: PathBuf, ctx: &mut ViewContext<Self>) {
-        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-            return;
-        };
-        let dir = dir.to_path_buf();
-        let spec = format!("HEAD:./{}", name.to_string_lossy());
-        let opened = path.clone();
-        ctx.spawn(
-            async move {
-                crate::util::git::run_git_command(&dir, &["show", &spec])
-                    .await
-                    .ok()
-            },
-            move |me, base, ctx| {
-                let Some(base) = base else {
-                    return;
-                };
-                me.active_tab_pane_group().update(ctx, |pane_group, ctx| {
-                    // Người dùng có thể đã chuyển sang file khác trong lúc chờ git.
-                    if pane_group.focused_code_file_path(ctx).as_deref() == Some(opened.as_path()) {
-                        pane_group.compare_focused_code_with_base(base, ctx);
-                    }
-                });
-            },
-        );
-    }
-
     fn handle_left_panel_event(&mut self, event: &LeftPanelEvent, ctx: &mut ViewContext<Self>) {
         match event {
             LeftPanelEvent::FileTree(pane_group_event) => {
@@ -3315,8 +3285,6 @@ impl Workspace {
                     *preview,
                     ctx,
                 );
-                #[cfg(feature = "local_fs")]
-                self.mark_changes_against_git_head(path.clone(), ctx);
             }
             LeftPanelEvent::OpenDiff { path, target, base } => {
                 self.open_file_with_target_internal(
