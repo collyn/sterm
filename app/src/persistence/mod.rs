@@ -2,9 +2,7 @@
 
 cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {
-        pub mod agent;
         mod block_list;
-        mod cloud_objects;
         mod sqlite;
         pub mod commands;
     }
@@ -18,44 +16,32 @@ pub use persistence::schema;
 pub mod testing;
 
 use instant::Instant;
-use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use ai::project_context::model::ProjectRulePath;
-use chrono::{DateTime, Local, Utc};
-use uuid::Uuid;
+use chrono::{DateTime, Local};
 use warp_core::command::ExitCode;
-use warp_multi_agent_api as api;
 use warpui::{AppContext, Entity, SingletonEntity};
 
-use crate::ai::blocklist::PersistedAIInput;
-use crate::ai::mcp::TemplatableMCPServerInstallation;
 use crate::app_state::AppState;
 use crate::auth::PersistedCurrentUserInformation;
-use crate::cloud_object::model::actions::ObjectAction;
-use crate::cloud_object::model::generic_string_model::StoredStringObject;
 
-use crate::cloud_object::{ObjectIdType, StoredObject, StoredObjectMetadata};
-use crate::drive::folders::FolderObject;
-use crate::notebooks::NotebookObject;
 use crate::server::experiments::ServerExperiment;
-use crate::server::ids::SyncId;
 use crate::suggestions::ignored_suggestions_model::SuggestionType;
 use crate::terminal::history::PersistedCommand;
-use crate::terminal::model::block::{SerializedAgentViewVisibility, SerializedBlock};
+use crate::terminal::model::block::SerializedBlock;
 use crate::terminal::model::session::SessionId;
-use crate::workflows::WorkflowObject;
 use crate::workspaces::user_profiles::UserProfileWithUID;
 use crate::workspaces::workspace::{Workspace as WorkspaceMetadata, WorkspaceUid};
 
-use self::model::{AgentConversation, AgentConversationData, Project};
+use self::model::Project;
 
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
+#[allow(unused_imports)]
 pub use sqlite::database_file_path;
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
+#[allow(unused_imports)]
 pub use sqlite::establish_ro_connection;
 
 /// Initializes the persistence "subsystem".
@@ -186,22 +172,13 @@ pub struct PersistedData {
     /// Session restoration data
     pub app_state: AppState,
 
-    /// Shareable objects.
-    pub cloud_objects: Vec<Box<dyn StoredObject>>,
     pub workspaces: Vec<WorkspaceMetadata>,
     pub current_workspace_uid: Option<WorkspaceUid>,
     pub command_history: Vec<PersistedCommand>,
     pub user_profiles: Vec<UserProfileWithUID>,
-    pub time_of_next_force_object_refresh: Option<DateTime<Utc>>,
-    pub object_actions: Vec<ObjectAction>,
     pub experiments: Vec<ServerExperiment>,
-    pub ai_queries: Vec<PersistedAIInput>,
-    pub multi_agent_conversations: Vec<AgentConversation>,
     pub projects: Vec<Project>,
-    pub project_rules: Vec<ProjectRulePath>,
     pub ignored_suggestions: Vec<(String, SuggestionType)>,
-    pub mcp_server_installations: HashMap<Uuid, TemplatableMCPServerInstallation>,
-    pub mcp_servers_to_restore: Vec<Uuid>,
 }
 
 #[derive(Clone, Debug)]
@@ -222,8 +199,6 @@ pub struct StartedCommandMetadata {
     pub hostname: Option<String>,
     pub session_id: Option<SessionId>,
     pub git_branch: Option<String>,
-    pub cloud_workflow_id: Option<SyncId>,
-    pub workflow_command: Option<String>,
     pub is_agent_executed: bool,
 }
 
@@ -240,26 +215,6 @@ pub enum ModelEvent {
     SaveBlock(BlockCompleted),
     DeleteBlocks(Vec<u8>),
     Snapshot(AppState),
-    UpsertWorkflows(Vec<WorkflowObject>),
-    UpsertNotebooks(Vec<NotebookObject>),
-    UpsertFolders(Vec<FolderObject>),
-    IncrementRetryCount(String),
-    UpsertGenericStringObject {
-        object: Box<dyn StoredStringObject>,
-    },
-    UpsertGenericStringObjects(Vec<Box<dyn StoredStringObject>>),
-    UpsertNotebook {
-        notebook: NotebookObject,
-    },
-    UpsertWorkflow {
-        workflow: WorkflowObject,
-    },
-    UpsertFolder {
-        folder: FolderObject,
-    },
-    DeleteObjects {
-        ids: Vec<(SyncId, ObjectIdType)>,
-    },
     UpsertWorkspace {
         workspace: Box<WorkspaceMetadata>,
     },
@@ -268,10 +223,6 @@ pub enum ModelEvent {
     },
     SetCurrentWorkspace {
         workspace_uid: WorkspaceUid,
-    },
-    UpdateObjectMetadata {
-        id: String,
-        metadata: StoredObjectMetadata,
     },
     InsertCommand {
         metadata: StartedCommandMetadata,
@@ -283,9 +234,6 @@ pub enum ModelEvent {
         profiles: Vec<UserProfileWithUID>,
     },
     ClearUserProfiles,
-    RecordTimeOfNextRefresh {
-        timestamp: DateTime<Utc>,
-    },
     SaveExperiments {
         experiments: Vec<ServerExperiment>,
     },
@@ -295,29 +243,8 @@ pub enum ModelEvent {
     PauseAndRemoveDatabase,
     #[cfg(feature = "local_fs")]
     ReconstructAndResume,
-    InsertObjectAction {
-        object_action: ObjectAction,
-    },
-    SyncObjectActions {
-        actions_to_sync: Vec<ObjectAction>,
-    },
     /// Close the SQLite writer thread when the app is about to quit.
     Terminate,
-    UpsertAIQuery {
-        query: Arc<PersistedAIInput>,
-    },
-    /// Delete the AI query and related data for a given conversation.
-    DeleteAIConversation {
-        conversation_id: String,
-    },
-    UpdateMultiAgentConversation {
-        conversation_id: String,
-        updated_tasks: Vec<api::Task>,
-        conversation_data: AgentConversationData,
-    },
-    DeleteMultiAgentConversations {
-        conversation_ids: Vec<String>,
-    },
 
     UpsertCurrentUserInformation {
         user_information: PersistedCurrentUserInformation,
@@ -328,16 +255,6 @@ pub enum ModelEvent {
     DeleteProject {
         path: String,
     },
-    UpsertMCPServerEnvironmentVariables {
-        mcp_server_uuid: Vec<u8>,
-        environment_variables: String,
-    },
-    UpsertProjectRules {
-        project_rule_paths: Vec<ProjectRulePath>,
-    },
-    DeleteProjectRules {
-        path: Vec<PathBuf>,
-    },
     AddIgnoredSuggestion {
         suggestion: String,
         suggestion_type: SuggestionType,
@@ -345,28 +262,5 @@ pub enum ModelEvent {
     RemoveIgnoredSuggestion {
         suggestion: String,
         suggestion_type: SuggestionType,
-    },
-    UpsertMCPServerInstallation {
-        mcp_server_installation: TemplatableMCPServerInstallation,
-    },
-    DeleteMCPServerInstallations {
-        installation_uuids: Vec<Uuid>,
-    },
-    DeleteMCPServerInstallationsByTemplateUuid {
-        template_uuid: Uuid,
-    },
-    UpdateMCPInstallationRunning {
-        installation_uuid: Uuid,
-        running: bool,
-    },
-    UpdateBlockAgentViewVisibility {
-        block_id: String,
-        agent_view_visibility: SerializedAgentViewVisibility,
-    },
-    SaveAIDocumentContent {
-        document_id: String,
-        content: String,
-        version: i32,
-        title: String,
     },
 }

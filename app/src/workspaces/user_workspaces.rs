@@ -1,27 +1,16 @@
 use super::{
     team::{MembershipRole, Team},
     workspace::{
-        AdminEnablementSetting, CustomerType, EnterpriseSecretRegex, HostEnablementSetting,
+        AdminEnablementSetting, CustomerType, EnterpriseSecretRegex,
         UgcCollectionEnablementSetting, Workspace, WorkspaceUid,
     },
 };
 use crate::{
-    ai::llms::LLMModelHost,
-    auth::{UserUid, TEST_USER_UID},
-    channel::ChannelState,
-    cloud_object::{
-        model::persistence::ObjectStoreModel, ObjectType, Owner, Space, StoredObjectEventEntrypoint,
-    },
-    server::ids::ServerId,
-    settings::{AISettings, PrivacySettings},
-    workspaces::workspace::{AiAutonomySettings, SandboxedAgentSettings},
+    auth::UserUid, channel::ChannelState, server::ids::ServerId, settings::PrivacySettings,
 };
 use regex::Regex;
-use warp_core::{
-    features::FeatureFlag,
-    settings::{ChangeEventReason, Setting},
-};
-use warpui::{AppContext, Entity, ModelContext, SingletonEntity, Tracked};
+use warp_core::settings::ChangeEventReason;
+use warpui::{Entity, ModelContext, SingletonEntity, Tracked};
 
 #[cfg(test)]
 use crate::workspaces::workspace::{
@@ -112,105 +101,6 @@ impl UserWorkspaces {
         workspace_uid: WorkspaceUid,
     ) -> Option<&mut Workspace> {
         self.workspaces.iter_mut().find(|w| w.uid == workspace_uid)
-    }
-
-    pub fn is_at_tier_limit_for_object_type(
-        team_uid: ServerId,
-        object_type: ObjectType,
-        ctx: &AppContext,
-    ) -> bool {
-        match object_type {
-            ObjectType::Notebook => {
-                !UserWorkspaces::has_capacity_for_shared_notebooks(team_uid, ctx, 1)
-            }
-            ObjectType::Workflow => {
-                !UserWorkspaces::has_capacity_for_shared_workflows(team_uid, ctx, 1)
-            }
-            ObjectType::Folder => false,
-            ObjectType::GenericStringObject(_) => false,
-        }
-    }
-
-    pub fn is_at_tier_limit_for_some_warp_drive_objects(
-        team_uid: ServerId,
-        ctx: &AppContext,
-    ) -> bool {
-        UserWorkspaces::is_at_tier_limit_for_object_type(team_uid, ObjectType::Notebook, ctx)
-            || UserWorkspaces::is_at_tier_limit_for_object_type(team_uid, ObjectType::Workflow, ctx)
-    }
-
-    // Checks if the team has capacity for another shared notebook for their current
-    // billing tier, given their current notebook count and delinquency status.
-    pub fn has_capacity_for_shared_notebooks(
-        team_uid: ServerId,
-        ctx: &AppContext,
-        new_shared_notebooks: usize,
-    ) -> bool {
-        let current_shared_notebooks = ObjectStoreModel::as_ref(ctx)
-            .active_notebooks_in_space(Space::Team { team_uid }, ctx)
-            .count();
-
-        let team = UserWorkspaces::as_ref(ctx).team_from_uid(team_uid);
-        if let Some(team) = team {
-            // If the team is past due or unpaid, then don't allow new notebooks.
-            if team.billing_metadata.is_delinquent_due_to_payment_issue() {
-                return false;
-            }
-
-            if let Some(policy) = team.billing_metadata.tier.shared_notebooks_policy {
-                // Allow new notebooks if policy is unlimited or if the number of notebooks
-                // is less than the limit.
-                policy.is_unlimited
-                    || current_shared_notebooks + new_shared_notebooks
-                        <= policy
-                            .limit
-                            .try_into()
-                            .expect("shared notebooks limit should be within max i64 range")
-            } else {
-                // If no policy is set, then allow it to go through by default (should still be enforced server-side)
-                true
-            }
-        } else {
-            // If the team is not found, then allow it to go through by default (should still be enforced server-side)
-            true
-        }
-    }
-
-    // Checks if the team has capacity for another shared workflow for their current
-    // billing tier, given their current workflow count and delinquency status.
-    pub fn has_capacity_for_shared_workflows(
-        team_uid: ServerId,
-        ctx: &AppContext,
-        new_shared_workflows: usize,
-    ) -> bool {
-        let current_shared_workflows = ObjectStoreModel::as_ref(ctx)
-            .active_workflows_in_space(Space::Team { team_uid }, ctx)
-            .count();
-
-        let team = UserWorkspaces::as_ref(ctx).team_from_uid(team_uid);
-        if let Some(team) = team {
-            // If the team is past due or unpaid, then don't allow new workflows.
-            if team.billing_metadata.is_delinquent_due_to_payment_issue() {
-                return false;
-            }
-
-            if let Some(policy) = team.billing_metadata.tier.shared_workflows_policy {
-                // Allow new workflows if policy is unlimited or if the number of workflows
-                // is less than the limit.
-                policy.is_unlimited
-                    || current_shared_workflows + new_shared_workflows
-                        <= policy
-                            .limit
-                            .try_into()
-                            .expect("shared workflows limit should be within max i64 range")
-            } else {
-                // If no policy is set, then allow it to go through by default (should still be enforced server-side)
-                true
-            }
-        } else {
-            // If the team is not found, then allow it to go through by default (should still be enforced server-side)
-            true
-        }
     }
 
     /// Return the uid of user's current team (if any) without refreshing.
@@ -328,175 +218,11 @@ impl UserWorkspaces {
             })
     }
 
-    /// Whether voice input should be toggleable for the current user, based on the active policies.
-    /// Note that the value may be incorrect if called before the team's billing metadata has been fetched.
-    /// If voice input support is not compiled into this build, always returns `false`.
-    pub fn is_voice_enabled(&self) -> bool {
-        cfg!(feature = "voice_input")
-            && self
-                .current_team()
-                // If the user has no team, they can toggle Voice (no restrictions).
-                .is_none_or(|team| {
-                    team.billing_metadata
-                        .tier
-                        .warp_ai_policy
-                        .is_some_and(|policy| policy.is_voice_enabled)
-                })
-    }
-
     /// Whether BYO API key is enabled for the current user, based on the active policies.
     /// Note that the value may be incorrect if called before the team's billing metadata has been fetched.
     /// For solo users (no workspace), this is controlled by the `SoloUserByok` feature flag.
     pub fn is_byo_api_key_enabled(&self) -> bool {
         true
-    }
-
-    pub fn aws_bedrock_host_settings(&self) -> Option<&super::workspace::LlmHostSettings> {
-        self.current_workspace().and_then(|workspace| {
-            workspace
-                .settings
-                .llm_settings
-                .host_configs
-                .get(&LLMModelHost::AwsBedrock)
-        })
-    }
-
-    /// Did the admin enable AWS Bedrock for the current workspace?
-    pub fn is_aws_bedrock_available_from_workspace(&self) -> bool {
-        self.current_workspace().is_some_and(|workspace| {
-            workspace.settings.llm_settings.enabled
-                && self
-                    .aws_bedrock_host_settings()
-                    .is_some_and(|settings| settings.enabled)
-        })
-    }
-    pub fn aws_bedrock_host_enablement_setting(&self) -> HostEnablementSetting {
-        self.aws_bedrock_host_settings()
-            .map(|settings| settings.enablement_setting.clone())
-            .unwrap_or_default()
-    }
-
-    pub fn is_aws_bedrock_credentials_toggleable(&self) -> bool {
-        matches!(
-            self.aws_bedrock_host_enablement_setting(),
-            HostEnablementSetting::RespectUserSetting
-        )
-    }
-
-    pub fn is_aws_bedrock_credentials_enabled(&self, app: &AppContext) -> bool {
-        // i.e. did the admin go and toggle on aws bedrock in the admin panel?
-        if !self.is_aws_bedrock_available_from_workspace() {
-            return false;
-        }
-
-        match self.aws_bedrock_host_enablement_setting() {
-            HostEnablementSetting::Enforce => true,
-            HostEnablementSetting::RespectUserSetting => *AISettings::as_ref(app)
-                .aws_bedrock_credentials_enabled
-                .value(),
-        }
-    }
-
-    /// Returns the AI autonomy settings that are enforced by the workspace for all its members.
-    /// If a setting is `None`, the workspace doesn't enforce a particular setting.
-    pub fn ai_autonomy_settings(&self) -> AiAutonomySettings {
-        self.current_team()
-            .map(|team| team.organization_settings.ai_autonomy_settings.clone())
-            .unwrap_or_default()
-    }
-
-    /// Returns the sandboxed agent settings enforced by the workspace, if any.
-    pub fn sandboxed_agent_settings(&self) -> Option<SandboxedAgentSettings> {
-        self.current_team()
-            .and_then(|team| team.organization_settings.sandboxed_agent_settings.clone())
-    }
-
-    /// Returns true iff AI autonomy features are allowed for this client.
-    /// TODO: This should be deleted soon. AI autonomy settings have been moved into organization
-    /// settings (see `ai_autonomy_settings` above), but there could be an interim time where we
-    /// have not set up the org settings yet for an enterprise that previously had the entire
-    /// feature set disabled. To capture that case, we'll see if all the settings are `None`;
-    /// if so, we'll fall back to their billing metadata's value. Once we've migrated everyone
-    /// into org settings, we should remove `is_enabled` from the policy and delete this function.
-    pub fn is_ai_autonomy_allowed(&self) -> bool {
-        self.current_team().is_none_or(|team| {
-            let settings = &team.organization_settings.ai_autonomy_settings;
-            let all_settings_none = settings.apply_code_diffs_setting.is_none()
-                && settings.read_files_setting.is_none()
-                && settings.read_files_allowlist.is_none()
-                && settings.execute_commands_setting.is_none()
-                && settings.execute_commands_allowlist.is_none()
-                && settings.execute_commands_denylist.is_none();
-
-            if all_settings_none {
-                team.billing_metadata
-                    .tier
-                    .ai_autonomy_policy
-                    .is_some_and(|policy| policy.is_enabled)
-            } else {
-                true
-            }
-        })
-    }
-
-    // Zap:团队空间是云端协作入口,本地版不暴露任何 Team space。
-    pub fn team_spaces(&self) -> Vec<Space> {
-        vec![]
-    }
-
-    // Zap:Drive 只保留本地 Personal space。Team / Shared 都是云端协作面,
-    // 即使旧缓存里还有 workspace metadata,也不能重新进入 Drive 或 Workflow UI。
-    pub fn all_user_spaces(&self, ctx: &AppContext) -> Vec<Space> {
-        let _ = ctx;
-        vec![Space::Personal]
-    }
-
-    // Zap(本地化分支)个人空间 owner 固定绑到本地占位用户。
-    // 必须保持稳定,否则重启后旧对象 owner 字段对不上,Personal Space 列表里"看不见"旧数据。
-    fn effective_personal_user_uid() -> UserUid {
-        UserUid::new(TEST_USER_UID)
-    }
-
-    // Returns the [`Owner`] for the user's personal drive.
-    // Zap:Drive Personal 空间下的 Workflow / EnvVar / Folder / Notebook / Import
-    // 等 Create 动作统一归属本地占位用户(只本地 sqlite 持久化)。
-    pub fn personal_drive(&self, ctx: &AppContext) -> Option<Owner> {
-        let _ = ctx;
-        Some(Owner::User {
-            user_uid: Self::effective_personal_user_uid(),
-        })
-    }
-
-    // Maps a [`Space`] into an [`Owner`], based on the user's team memberships. If the space
-    // does not directly identify an owner (it's the space for shared objects), returns `None`.
-    pub fn space_to_owner(&self, space: Space, ctx: &AppContext) -> Option<Owner> {
-        match space {
-            Space::Team { .. } => None,
-            Space::Personal => self.personal_drive(ctx),
-            Space::Shared => None,
-        }
-    }
-
-    // Maps an [`Owner`] into a [`Space`], based on the user's team memberships.
-    // This is always possible, as unknown owners imply the shared space.
-    pub fn owner_to_space(&self, owner: Owner, ctx: &AppContext) -> Space {
-        let _ = ctx;
-        match owner {
-            Owner::User { user_uid } => {
-                if !FeatureFlag::SharedWithMe.is_enabled() {
-                    return Space::Personal;
-                }
-
-                // Zap:用 effective_personal_user_uid 比较,确保无 auth 下
-                // 本地 Owner(user_uid="zap")也归到 Personal 而非 Shared。
-                if user_uid == Self::effective_personal_user_uid() {
-                    Space::Personal
-                } else {
-                    Space::Shared
-                }
-            }
-            Owner::Team { .. } => Space::Shared,
-        }
     }
 
     pub fn has_teams(&self) -> bool {
@@ -579,17 +305,6 @@ impl UserWorkspaces {
         self.workspaces.push(create_team_response.workspace.clone());
         self.set_current_workspace_uid(create_team_response.workspace.uid, ctx);
         self.notify_and_emit_teams_changed(ctx);
-    }
-
-    pub fn remove_user_from_team(
-        &mut self,
-        user_uid: UserUid,
-        team_uid: ServerId,
-        entrypoint: StoredObjectEventEntrypoint,
-        _ctx: &mut ModelContext<Self>,
-    ) {
-        // Zap(本地化):移除成员路径在本地无远端 team 写入目标 → no-op。
-        let _ = (user_uid, team_uid, entrypoint);
     }
 
     pub fn add_invite_link_domain_restrictions(
@@ -705,14 +420,7 @@ impl UserWorkspaces {
     }
 
     pub fn get_remote_session_regex_list(&self) -> Vec<Regex> {
-        self.current_team()
-            .map(|team| {
-                team.organization_settings
-                    .ai_permissions_settings
-                    .remote_session_regex_list
-                    .clone()
-            })
-            .unwrap_or_default()
+        Vec::new()
     }
 
     pub fn is_anyone_with_link_sharing_enabled(&self) -> bool {
@@ -816,42 +524,6 @@ impl UserWorkspaces {
         } else {
             panic!("No workspace found. Did you call setup_test_workspace()?");
         }
-    }
-
-    pub fn update_sandboxed_agent_settings<F>(&mut self, f: F, ctx: &mut ModelContext<Self>)
-    where
-        F: FnOnce(&mut Option<SandboxedAgentSettings>),
-    {
-        self.update_current_workspace(
-            |workspace| {
-                if let Some(team) = workspace.teams.first_mut() {
-                    f(&mut team.organization_settings.sandboxed_agent_settings);
-                } else {
-                    panic!(
-                        "No team found in current workspace. Did you call setup_test_workspace()?"
-                    );
-                }
-            },
-            ctx,
-        );
-    }
-
-    pub fn update_ai_autonomy_settings<F>(&mut self, f: F, ctx: &mut ModelContext<Self>)
-    where
-        F: FnOnce(&mut AiAutonomySettings),
-    {
-        self.update_current_workspace(
-            |workspace| {
-                if let Some(team) = workspace.teams.first_mut() {
-                    f(&mut team.organization_settings.ai_autonomy_settings);
-                } else {
-                    panic!(
-                        "No team found in current workspace. Did you call setup_test_workspace()?"
-                    );
-                }
-            },
-            ctx,
-        );
     }
 
     pub fn update_ai_autonomy_policy_flag(&mut self, enabled: bool, ctx: &mut ModelContext<Self>) {

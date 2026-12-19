@@ -761,3 +761,44 @@ fn test_layout_code_block_urls() {
         });
     })
 }
+
+#[test]
+fn italicize_ranges_splits_runs_at_comment_edges() {
+    use super::italicize_ranges;
+    use crate::content::buffer::{StyledBufferRun, StyledTextBlock};
+    use crate::content::text::{BufferBlockStyle, TextStylesWithMetadata};
+
+    let run = |text: &str| StyledBufferRun {
+        run: text.to_string(),
+        text_styles: TextStylesWithMetadata::default(),
+        block_style: BufferBlockStyle::PlainText,
+    };
+    let block = StyledTextBlock {
+        block: vec![run("let a; // hi\n"), run("b\n"), run("/* c\n"), run("d */\n")],
+        style: BufferBlockStyle::PlainText,
+        content_length: CharOffset::from(13 + 2 + 5 + 5),
+    };
+    // Block starts at offset 1: "// hi" is chars 7..12 of the first run, "/* c\nd */" spans two runs.
+    let ranges = vec![
+        CharOffset::from(8)..CharOffset::from(13),
+        CharOffset::from(16)..CharOffset::from(25),
+    ];
+    let result = italicize_ranges(block, CharOffset::from(1), &ranges);
+    let pieces: Vec<(String, bool)> = result
+        .block
+        .iter()
+        .map(|run| (run.run.clone(), run.text_styles.is_italic()))
+        .collect();
+    assert_eq!(
+        pieces,
+        vec![
+            ("let a; ".to_string(), false),
+            ("// hi".to_string(), true),
+            ("\n".to_string(), false),
+            ("b\n".to_string(), false),
+            ("/* c\n".to_string(), true),
+            ("d */".to_string(), true),
+            ("\n".to_string(), false),
+        ]
+    );
+}

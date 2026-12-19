@@ -22,9 +22,9 @@ fn test_keybinding_name_to_display_string() {
                 )
                 .with_key_binding("cmd-,"),
                 EditableBinding::new(
-                    "workspace:toggle_resource_center",
-                    "Toggle Resource Center",
-                    WorkspaceAction::ToggleResourceCenter,
+                    "workspace:toggle_keybindings_page",
+                    "Toggle Keybindings Page",
+                    WorkspaceAction::ToggleKeybindingsPage,
                 ),
             ]);
 
@@ -40,7 +40,7 @@ fn test_keybinding_name_to_display_string() {
 
             assert_eq!(
                 None,
-                keybinding_name_to_display_string("workspace:toggle_resource_center", ctx)
+                keybinding_name_to_display_string("workspace:toggle_keybindings_page", ctx)
             );
 
             ctx.set_custom_trigger(
@@ -59,7 +59,7 @@ fn test_keybinding_name_to_display_string() {
             );
 
             ctx.set_custom_trigger(
-                "workspace:toggle_resource_center".to_owned(),
+                "workspace:toggle_keybindings_page".to_owned(),
                 Trigger::Keystrokes(vec![Keystroke::parse("cmd-alt-/").unwrap()]),
             );
 
@@ -70,7 +70,7 @@ fn test_keybinding_name_to_display_string() {
             };
             assert_eq!(
                 Some(expected_keybinding),
-                keybinding_name_to_display_string("workspace:toggle_resource_center", ctx)
+                keybinding_name_to_display_string("workspace:toggle_keybindings_page", ctx)
                     .as_deref()
             );
         });

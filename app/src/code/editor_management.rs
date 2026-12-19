@@ -3,14 +3,11 @@ use std::{
     path::PathBuf,
 };
 
-use crate::ai::skills::SkillOpenOrigin;
-use ai::skills::SkillReference;
 use serde::{Deserialize, Serialize};
 use warp_util::path::LineAndColumnArg;
-use warpui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity, ViewHandle, WindowId};
+use warpui::{AppContext, Entity, EntityId, SingletonEntity, ViewHandle, WindowId};
 
 use crate::{
-    ai::agent::AIAgentActionId,
     code_review::code_review_view::CodeReviewView,
     pane_group::{PaneGroup, PaneId},
     workspace::PaneViewLocator,
@@ -115,10 +112,6 @@ pub enum CodeSource {
         range_start: Option<LineAndColumnArg>,
         range_end: Option<LineAndColumnArg>,
     },
-    /// Opened from an active AI agent conversation.
-    AIAction { id: AIAgentActionId },
-    /// Opened from project rules (WARP.md) file.
-    ProjectRules { path: PathBuf },
     /// Opened from file tree.
     FileTree { path: PathBuf },
     /// 从远端文件树点击打开的远端文件(openWarp 独有)。通过 buffer-sync 协议
@@ -129,12 +122,6 @@ pub enum CodeSource {
     },
     /// Opened from macOS Finder via "Open With".
     Finder { path: PathBuf },
-    /// Opened from a skill.
-    Skill {
-        reference: SkillReference,
-        path: PathBuf,
-        origin: SkillOpenOrigin,
-    },
 }
 
 impl CodeSource {
@@ -144,12 +131,9 @@ impl CodeSource {
                 default_directory, ..
             } => default_directory.as_ref(),
             Self::Link { .. }
-            | Self::AIAction { .. }
-            | Self::ProjectRules { .. }
             | Self::FileTree { .. }
             | Self::RemoteFileTree { .. }
-            | Self::Finder { .. }
-            | Self::Skill { .. } => None,
+            | Self::Finder { .. } => None,
         }
     }
 
@@ -157,12 +141,10 @@ impl CodeSource {
     /// [`Self::location`] 取统一身份。
     pub fn path(&self) -> Option<PathBuf> {
         match self {
-            Self::New { .. } | Self::AIAction { .. } | Self::RemoteFileTree { .. } => None,
-            Self::Link { path, .. }
-            | Self::ProjectRules { path }
-            | Self::FileTree { path }
-            | Self::Finder { path }
-            | Self::Skill { path, .. } => Some(path.clone()),
+            Self::New { .. } | Self::RemoteFileTree { .. } => None,
+            Self::Link { path, .. } | Self::FileTree { path } | Self::Finder { path } => {
+                Some(path.clone())
+            }
         }
     }
 
@@ -172,27 +154,14 @@ impl CodeSource {
     /// 都用 [`BufferLocation`] 作为 key。
     pub fn location(&self) -> Option<BufferLocation> {
         match self {
-            Self::New { .. } | Self::AIAction { .. } => None,
+            Self::New { .. } => None,
             Self::RemoteFileTree { remote_path } => {
                 Some(BufferLocation::Remote(remote_path.clone()))
             }
-            Self::Link { path, .. }
-            | Self::ProjectRules { path }
-            | Self::FileTree { path }
-            | Self::Finder { path }
-            | Self::Skill { path, .. } => Some(BufferLocation::Local(path.clone())),
-        }
-    }
-
-    /// Returns true if this is a bundled skill that should be read-only.
-    pub fn is_bundled_skill(&self) -> bool {
-        matches!(
-            self,
-            Self::Skill {
-                reference: SkillReference::BundledSkillId(_),
-                ..
+            Self::Link { path, .. } | Self::FileTree { path } | Self::Finder { path } => {
+                Some(BufferLocation::Local(path.clone()))
             }
-        )
+        }
     }
 
     pub fn omit_line_col(&self) -> CodeSource {
@@ -212,21 +181,17 @@ impl CodeSource {
         match self {
             Self::New { .. } => "new",
             Self::Link { .. } => "link",
-            Self::AIAction { .. } => "ai_action",
-            Self::ProjectRules { .. } => "project_rules",
             Self::FileTree { .. } => "file_tree",
             Self::RemoteFileTree { .. } => "remote_file_tree",
             Self::Finder { .. } => "finder",
-            Self::Skill { .. } => "skill",
         }
     }
 
     /// Returns `true` if this source should be restored across app restarts.
     ///
-    /// `AIAction` is ephemeral (tied to a live conversation) and should not
-    /// be restored. `RemoteFileTree` 依赖活跃 SSH 连接,同样不恢复。
+    /// `RemoteFileTree` 依赖活跃 SSH 连接,不恢复。
     pub fn is_restorable(&self) -> bool {
-        !matches!(self, Self::AIAction { .. } | Self::RemoteFileTree { .. })
+        !matches!(self, Self::RemoteFileTree { .. })
     }
 }
 
@@ -235,12 +200,6 @@ struct CodePaneData {
     window_id: WindowId,
     #[allow(unused)]
     locator: PaneViewLocator,
-}
-
-// Allow dead_code here for wasm compilation
-#[allow(dead_code)]
-pub enum CodeManagerEvent {
-    EditCompleted { action_id: AIAgentActionId },
 }
 
 /// Singleton model for managing the state of open code panes. It is responsible for
@@ -278,6 +237,14 @@ impl CodeManager {
     pub fn deregister_pane(&mut self, source: &CodeSource) {
         self.source_to_pane_data.remove(&source.omit_line_col());
     }
+    /// Returns the locator for a code pane that has `location` open in any tab.
+    pub fn get_locator_for_location(&self, location: &BufferLocation) -> Option<PaneViewLocator> {
+        self.source_to_pane_data
+            .iter()
+            .find(|(source, _)| source.location().as_ref() == Some(location))
+            .map(|(_, data)| data.locator)
+    }
+
     /// Returns the locator for a code pane that already has `location` open in
     /// the given pane group. `location` 统一覆盖本地与远端文件。
     pub fn get_locator_for_location_in_tab(
@@ -293,24 +260,14 @@ impl CodeManager {
             })
             .map(|(_, data)| data.locator)
     }
-
-    // Allow dead_code here for wasm compilation
-    #[allow(dead_code)]
-    pub fn complete_pending_diffs(&mut self, source: CodeSource, ctx: &mut ModelContext<Self>) {
-        if !self.source_to_pane_data.contains_key(&source) {
-            log::warn!("Trying to complete an edit on a source that doesn't exist");
-        }
-
-        let CodeSource::AIAction { id } = source else {
-            return;
-        };
-
-        ctx.emit(CodeManagerEvent::EditCompleted { action_id: id })
-    }
 }
 
+#[cfg(test)]
+#[path = "editor_management_tests.rs"]
+mod tests;
+
 impl Entity for CodeManager {
-    type Event = CodeManagerEvent;
+    type Event = ();
 }
 
 impl SingletonEntity for CodeManager {}

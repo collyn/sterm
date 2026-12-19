@@ -18,7 +18,7 @@ use crate::{
     util::file::external_editor::{
         settings::{
             EditorChoice, EditorLayout, OpenCodePanelsFileEditor, OpenFileEditor, OpenFileLayout,
-            PreferMarkdownViewer, PreferTabbedEditorView,
+            ColorIdentifiersByName, FontLigatures, PreferMarkdownViewer, PreferTabbedEditorView,
         },
         EditorSettings, SUPPORTED_EDITORS,
     },
@@ -34,6 +34,8 @@ pub enum ExternalEditorAction {
     SetCodePanelsEditor(EditorChoice),
     SetLayout(EditorLayout),
     TogglePreferMarkdownViewer,
+    ToggleFontLigatures,
+    ToggleColorIdentifiersByName,
     ToggleTabbedEditorView,
     OpenUrl(String),
 }
@@ -45,6 +47,8 @@ pub struct ExternalEditorView {
     tabbed_editor_view_mouse_state: SwitchStateHandle,
     prefer_markdown_viewer_switch: SwitchStateHandle,
     markdown_viewer_mouse_state: MouseStateHandle,
+    font_ligatures_switch: SwitchStateHandle,
+    color_by_name_switch: SwitchStateHandle,
     local_only_icon_states: RefCell<HashMap<String, MouseStateHandle>>,
 }
 
@@ -112,6 +116,8 @@ impl ExternalEditorView {
             tabbed_editor_view_mouse_state: Default::default(),
             prefer_markdown_viewer_switch: Default::default(),
             markdown_viewer_mouse_state: Default::default(),
+            font_ligatures_switch: Default::default(),
+            color_by_name_switch: Default::default(),
             local_only_icon_states: Default::default(),
         }
     }
@@ -227,6 +233,18 @@ impl ExternalEditorView {
             },
             ctx
         );
+    }
+
+    fn toggle_font_ligatures(&mut self, ctx: &mut ViewContext<Self>) {
+        EditorSettings::handle(ctx).update(ctx, |settings, ctx| {
+            report_if_error!(settings.font_ligatures.toggle_and_save_value(ctx));
+        });
+    }
+
+    fn toggle_color_identifiers_by_name(&mut self, ctx: &mut ViewContext<Self>) {
+        EditorSettings::handle(ctx).update(ctx, |settings, ctx| {
+            report_if_error!(settings.color_identifiers_by_name.toggle_and_save_value(ctx));
+        });
     }
 
     /// Handles [`ExternalEditorAction::TogglePreferMarkdownViewer`]
@@ -359,6 +377,52 @@ impl View for ExternalEditorView {
         }
 
         column.add_child(render_body_item::<ExternalEditorAction>(
+            crate::t!("settings-external-editor-font-ligatures"),
+            None,
+            LocalOnlyIconState::for_setting(
+                FontLigatures::storage_key(),
+                FontLigatures::sync_to_cloud(),
+                &mut self.local_only_icon_states.borrow_mut(),
+                app,
+            ),
+            ToggleState::Enabled,
+            appearance,
+            appearance
+                .ui_builder()
+                .switch(self.font_ligatures_switch.clone())
+                .check(*EditorSettings::as_ref(app).font_ligatures.value())
+                .build()
+                .on_click(|ctx, _, _| {
+                    ctx.dispatch_typed_action(ExternalEditorAction::ToggleFontLigatures);
+                })
+                .finish(),
+            Some(crate::t!("settings-external-editor-font-ligatures-desc")),
+        ));
+
+        column.add_child(render_body_item::<ExternalEditorAction>(
+            crate::t!("settings-external-editor-color-by-name"),
+            None,
+            LocalOnlyIconState::for_setting(
+                ColorIdentifiersByName::storage_key(),
+                ColorIdentifiersByName::sync_to_cloud(),
+                &mut self.local_only_icon_states.borrow_mut(),
+                app,
+            ),
+            ToggleState::Enabled,
+            appearance,
+            appearance
+                .ui_builder()
+                .switch(self.color_by_name_switch.clone())
+                .check(*EditorSettings::as_ref(app).color_identifiers_by_name.value())
+                .build()
+                .on_click(|ctx, _, _| {
+                    ctx.dispatch_typed_action(ExternalEditorAction::ToggleColorIdentifiersByName);
+                })
+                .finish(),
+            Some(crate::t!("settings-external-editor-color-by-name-desc")),
+        ));
+
+        column.add_child(render_body_item::<ExternalEditorAction>(
             crate::t!("settings-external-editor-prefer-markdown"),
             Some(AdditionalInfo {
                 mouse_state: self.markdown_viewer_mouse_state.clone(),
@@ -402,6 +466,10 @@ impl TypedActionView for ExternalEditorView {
             ExternalEditorAction::SetLayout(layout) => self.set_layout(layout, ctx),
             ExternalEditorAction::TogglePreferMarkdownViewer => {
                 self.toggle_prefer_markdown_viewer(ctx)
+            }
+            ExternalEditorAction::ToggleFontLigatures => self.toggle_font_ligatures(ctx),
+            ExternalEditorAction::ToggleColorIdentifiersByName => {
+                self.toggle_color_identifiers_by_name(ctx)
             }
             ExternalEditorAction::ToggleTabbedEditorView => {
                 self.toggle_prefer_tabbed_editor_view(ctx);

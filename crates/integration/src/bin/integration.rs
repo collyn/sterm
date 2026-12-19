@@ -37,7 +37,6 @@ pub fn main() -> Result<()> {
             ),
             logfile_name: "warp_integration.log".into(),
             autoupdate_config: None,
-            mcp_static_config: None,
         },
     ));
 
@@ -182,10 +181,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_restore_snapshot_with_deleted_cwd);
     register_test!(test_session_restoration_with_multiple_shells);
     register_test!(test_restore_snapshot_with_background_output);
-    register_test!(test_restore_snapshot_with_notebooks);
-    register_test!(test_restore_snapshot_with_workflows);
-    register_test!(test_restore_snapshot_with_test_json_object);
-    register_test!(test_restore_snapshot_with_common_shareable_metadata_ids);
     register_test!(test_restore_snapshot_with_markdown_file);
     register_test!(test_restore_snapshot_with_code_file);
     register_test!(test_restore_snapshot_with_settings_page);
@@ -204,7 +199,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_function_completions);
     register_test!(test_builtin_completions);
     register_test!(test_keyword_completions);
-    register_test!(test_with_launch_config);
     register_test!(test_command_xray_hover);
     register_test!(test_command_xray_for_partial_command);
     register_test!(test_ctrl_r_multi_cursor);
@@ -224,9 +218,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     #[cfg(target_os = "macos")]
     register_test!(test_preview_config_dir_migration);
     register_test!(test_launch_warp_with_theme_in_warp_config);
-    register_test!(test_add_launch_config_to_warp_config);
-    register_test!(test_add_workflows_to_warp_config);
-    register_test!(test_loading_project_workflows);
     register_test!(test_cmd_enter);
     register_test!(test_alias_expansion_has_limit);
     register_test!(test_command_corrections);
@@ -236,13 +227,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_git_prompt);
     register_test!(test_terminal_announces_capabilities_to_shell);
     register_test!(test_open_new_tab_with_specific_shell_from_new_session_menu);
-    register_test!(test_open_launch_config_from_add_tab_menu_legacy);
-    register_test!(test_open_launch_config_with_custom_size);
-    register_test!(test_launch_config_single_child_branch);
-    register_test!(test_open_launch_config_in_active_window);
-    register_test!(test_with_launch_config_with_active_tab_index);
-    register_test!(test_with_launch_config_with_active_pane);
-    register_test!(test_with_launch_config_with_no_active_pane);
     register_test!(test_find_query_not_evaluated_on_terminal_mode_change);
     register_test!(test_bash_bootstraps_with_prompt_command_array);
     register_test!(test_bash_bootstraps_with_prompt_command_array_that_sets_ps1);
@@ -255,7 +239,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_ssh_into_sh);
     register_test!(test_ssh_into_ash);
     register_test!(test_ssh_with_shell_override);
-    register_test!(test_ssh_server_group_dropdown);
     register_test!(test_custom_open_completions_menu_binding);
     register_test!(test_color_overrides_in_prompt_dont_crash);
     register_test!(test_copy_prompt_from_block_honor_ps1_disabled);
@@ -300,9 +283,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
 
     register_test!(test_can_auto_bootstrap);
 
-    register_test!(test_ask_warp_ai_keybinding_for_selected_block);
-    register_test!(test_create_folder_from_command_palette);
-
     register_test!(test_tab_behavior_setting);
 
     register_test!(test_private_public_settings_routing_with_flag_enabled);
@@ -341,16 +321,9 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_closed_panes_cleared_on_rearrangement);
     register_test!(test_tab_closes_when_last_visible_pane_closed);
 
-    register_test!(test_notebook_pane_tracking);
-    register_test!(test_close_notebook_tab);
     register_test!(test_open_in_warp_banner);
-    register_test!(test_close_notebook_window);
-    register_test!(test_backspace_inside_rendered_mermaid_block_is_atomic);
 
     // Workflow tests
-    register_test!(test_open_workflow_in_pane);
-    register_test!(test_create_personal_workflow_pane_from_command_palette);
-    register_test!(test_create_team_workflow_pane_from_command_palette);
 
     register_test!(test_block_filtering_keybinding);
     register_test!(test_block_filtering_keybinding_with_long_running_command);
@@ -364,7 +337,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_block_filtering_clear_blocklist);
 
     register_test!(test_autosuggestions_are_hidden_when_opening_tab_completions);
-    register_test!(test_latest_buffer_operations);
 
     register_test!(test_pass_control_sequences_to_long_running_block);
     register_test!(test_settings_file_migration_from_native_store);
@@ -377,29 +349,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
 
     register_test!(test_middle_click_paste);
 
-    register_test!(test_selection_first_to_last_through_ai_simple);
-    register_test!(test_copy_on_select_first_to_last_through_ai_simple);
-    register_test!(test_selection_first_to_last_through_ai_semantic);
-    register_test!(test_selection_first_to_last_through_ai_lines);
-    register_test!(test_selection_last_to_first_through_ai_simple);
-    register_test!(test_selection_last_to_first_through_ai_semantic);
-    register_test!(test_selection_last_to_first_through_ai_lines);
-    register_test!(test_selection_first_to_ai_simple);
-    register_test!(test_selection_first_to_ai_semantic);
-    register_test!(test_selection_first_to_ai_lines);
-    register_test!(test_selection_ai_to_first_simple);
-    register_test!(test_selection_ai_to_first_semantic);
-    register_test!(test_selection_ai_to_first_lines);
-    register_test!(test_selection_ai_to_last_simple);
-    register_test!(test_selection_ai_to_last_semantic);
-    register_test!(test_selection_ai_to_last_lines);
-    register_test!(test_selection_last_to_ai_simple);
-    register_test!(test_copy_on_select_within_ai_simple);
-    register_test!(test_selection_last_to_ai_semantic);
-    register_test!(test_selection_last_to_ai_lines);
-    register_test!(test_restored_ai_block_renders_mermaid_and_local_images);
-
-    register_test!(test_agent_mode_pane_minimum_size);
     register_test!(test_git_prompt_chips);
 
     // These tests are only invoked manually, and not included in the
@@ -407,10 +356,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_with_24_bit_color);
     register_test!(test_with_long_line);
     register_test!(make_1000_blocks_memory_benchmark);
-
-    register_test!(test_rule_creation);
-    register_test!(test_rule_update);
-    register_test!(test_rule_pane_opening);
     register_test!(test_undo_close_stack_timeout_cleanup);
 
     // File tree tests
@@ -428,25 +373,7 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_goto_line_clamps_out_of_range);
 
     // SFTP browser popup tests
-    register_test!(test_sftp_pane_opens_in_workspace);
-    register_test!(test_sftp_pane_focus_and_keyboard);
-    register_test!(test_sftp_pane_close);
-    register_test!(test_sftp_pane_tab_switch);
-    register_test!(test_sftp_pane_disconnected_render);
     // SFTP mock backend UI integration tests
-    register_test!(test_sftp_mock_backend_connected);
-    register_test!(test_sftp_toolbar_refresh);
-    register_test!(test_sftp_toolbar_new_folder);
-    register_test!(test_sftp_toolbar_upload);
-    register_test!(test_sftp_toolbar_up);
-    register_test!(test_sftp_click_file_row_selects);
-    register_test!(test_sftp_right_click_opens_menu);
-    register_test!(test_sftp_ctx_menu_delete);
-    register_test!(test_sftp_ctx_menu_rename);
-    register_test!(test_sftp_breadcrumb_root_click);
-    register_test!(test_sftp_keyboard_backspace_up);
-    register_test!(test_sftp_keyboard_delete);
-    register_test!(test_sftp_keyboard_escape_close_dialog);
 
     // Keyboard protocol tests
     register_test!(test_keyboard_protocol_disabled_shift_enter);

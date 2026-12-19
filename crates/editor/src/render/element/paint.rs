@@ -24,7 +24,6 @@ use crate::{
     },
 };
 use string_offset::CharOffset;
-use vim::vim::VimMode;
 
 const DEFAULT_BLOCK_CURSOR_WIDTH: f32 = 8.;
 
@@ -77,10 +76,6 @@ pub struct RenderContext<'a, 'b> {
     pub paint: &'a mut PaintContext<'b>,
     saved_positions: &'a SavedPositions,
     pub viewport_size: Vector2F,
-    /// Current VimMode of the rich text element, if there is one.
-    pub vim_mode: Option<VimMode>,
-    /// Vim visual tails - stored cursor positions when entering vim visual mode
-    pub vim_visual_tails: &'a [CharOffset],
 }
 
 impl<'a, 'b> RenderContext<'a, 'b> {
@@ -96,8 +91,6 @@ impl<'a, 'b> RenderContext<'a, 'b> {
         viewport_size: Vector2F,
         model: &'a RenderState,
         paint: &'a mut PaintContext<'b>,
-        vim_mode: Option<VimMode>,
-        vim_visual_tails: &'a [CharOffset],
     ) -> Self {
         Self {
             bounds,
@@ -113,8 +106,6 @@ impl<'a, 'b> RenderContext<'a, 'b> {
             paint,
             saved_positions: model.saved_positions(),
             viewport_size,
-            vim_mode,
-            vim_visual_tails,
         }
     }
 

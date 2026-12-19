@@ -254,20 +254,31 @@ pub enum HeaderToolbarChipSelection {
 }
 
 impl HeaderToolbarChipSelection {
+    /// The tools panel (file explorer) always sits on the left, right after the tabs panel, as in
+    /// VS Code, whatever an older saved layout says.
     pub fn left_items(&self) -> Vec<super::header_toolbar_item::HeaderToolbarItemKind> {
         use super::header_toolbar_item::HeaderToolbarItemKind;
-        match self {
+        let mut items: Vec<_> = match self {
             Self::Default => HeaderToolbarItemKind::default_left(),
             Self::Custom { left, .. } => left.clone(),
-        }
+        };
+        items.retain(|item| *item != HeaderToolbarItemKind::ToolsPanel);
+        let position = items
+            .iter()
+            .position(|item| *item == HeaderToolbarItemKind::TabsPanel)
+            .map_or(0, |index| index + 1);
+        items.insert(position, HeaderToolbarItemKind::ToolsPanel);
+        items
     }
 
     pub fn right_items(&self) -> Vec<super::header_toolbar_item::HeaderToolbarItemKind> {
         use super::header_toolbar_item::HeaderToolbarItemKind;
-        match self {
+        let mut items = match self {
             Self::Default => HeaderToolbarItemKind::default_right(),
             Self::Custom { right, .. } => right.clone(),
-        }
+        };
+        items.retain(|item| *item != HeaderToolbarItemKind::ToolsPanel);
+        items
     }
 }
 
@@ -477,12 +488,21 @@ define_settings_group!(TabSettings, settings: [
     },
     use_vertical_tabs: UseVerticalTabs {
         type: bool,
-        default: true,
+        default: false,
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
         toml_path: "appearance.vertical_tabs.enabled",
         description: "Whether to display tabs vertically instead of horizontally.",
+    },
+    show_activity_bar: ShowActivityBar {
+        type: bool,
+        default: true,
+        supported_platforms: SupportedPlatforms::ALL,
+        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
+        private: false,
+        toml_path: "appearance.activity_bar.enabled",
+        description: "Whether to show the activity bar with the explorer, search and code review buttons.",
     },
     show_vertical_tab_panel_in_restored_windows: ShowVerticalTabPanelInRestoredWindows {
         type: bool,

@@ -1,5 +1,3 @@
-use std::iter;
-
 use pathfinder_geometry::vector::vec2f;
 use warpui::clipboard::ClipboardContent;
 use warpui::elements::{
@@ -15,9 +13,6 @@ use warpui::{
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use warpui::elements::FormattedTextElement;
 
-use crate::ai::blocklist::code_block::{
-    render_code_block_plain, CodeBlockOptions, CodeSnippetButtonHandles,
-};
 use crate::appearance::Appearance;
 use crate::terminal::cli_agent_sessions::plugin_manager::PluginInstructions;
 use crate::terminal::CLIAgent;
@@ -30,7 +25,8 @@ pub(crate) struct PluginInstructionsBlock {
     instructions: &'static PluginInstructions,
     is_remote_session: bool,
     close_button: ViewHandle<ActionButton>,
-    step_code_handles: Vec<CodeSnippetButtonHandles>,
+    /// One (copy, run) button pair per step; the run button exists only for executable steps.
+    step_buttons: Vec<(ViewHandle<ActionButton>, Option<ViewHandle<ActionButton>>)>,
     should_hide: bool,
     /// Pre-computed commands with the custom command prefix substituted in.
     /// Each entry corresponds to the same-indexed step in `instructions.steps`.
@@ -45,10 +41,6 @@ impl PluginInstructionsBlock {
         is_remote_session: bool,
         ctx: &mut ViewContext<Self>,
     ) -> Self {
-        let total_steps = instructions.steps.len();
-        let mut step_code_handles = Vec::with_capacity(total_steps);
-        step_code_handles.resize_with(total_steps, CodeSnippetButtonHandles::default);
-
         // When the session was detected via a custom toolbar command, the
         // user's binary likely differs from the agent's standard CLI tool
         // (e.g. `my-claude-wrapper` instead of `claude`).
@@ -63,7 +55,7 @@ impl PluginInstructionsBlock {
                 }
                 _ => step.command.to_owned(),
             })
-            .collect();
+            .collect::<Vec<String>>();
 
         let close_button = ctx.add_typed_action_view(|_ctx| {
             ActionButton::new("", NakedTheme)
@@ -74,11 +66,46 @@ impl PluginInstructionsBlock {
                 })
         });
 
+        let step_buttons = instructions
+            .steps
+            .iter()
+            .enumerate()
+            .map(|(index, step)| {
+                let copy_button = ctx.add_typed_action_view(|_ctx| {
+                    ActionButton::new("", NakedTheme)
+                        .with_icon(Icon::Copy)
+                        .with_size(ButtonSize::XSmall)
+                        .on_click(move |ctx| {
+                            ctx.dispatch_typed_action(PluginInstructionsBlockAction::CopyCommand(
+                                index,
+                            ));
+                        })
+                });
+                let run_button = step.executable.then(|| {
+                    let command = resolved_commands
+                        .get(index)
+                        .cloned()
+                        .unwrap_or_else(|| step.command.to_owned());
+                    ctx.add_typed_action_view(|_ctx| {
+                        ActionButton::new("", NakedTheme)
+                            .with_icon(Icon::Play)
+                            .with_size(ButtonSize::XSmall)
+                            .on_click(move |ctx| {
+                                ctx.dispatch_typed_action(WorkspaceAction::RunCommand(
+                                    command.clone(),
+                                ));
+                            })
+                    })
+                });
+                (copy_button, run_button)
+            })
+            .collect();
+
         Self {
             instructions,
             is_remote_session,
             close_button,
-            step_code_handles,
+            step_buttons,
             should_hide: false,
             resolved_commands,
         }
@@ -90,9 +117,7 @@ impl PluginInstructionsBlock {
         index: usize,
         description: &str,
         command: &str,
-        executable: bool,
         link: Option<&str>,
-        handles: CodeSnippetButtonHandles,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let appearance = Appearance::handle(app).as_ref(app);
@@ -138,32 +163,34 @@ impl PluginInstructionsBlock {
         column.add_child(title_row);
 
         if !command.is_empty() {
-            let code_block = render_code_block_plain(
-                command,
-                Box::new(iter::empty()),
-                CodeBlockOptions {
-                    on_open: None,
-                    on_execute: if executable {
-                        Some(Box::new(move |code, ctx| {
-                            ctx.dispatch_typed_action(WorkspaceAction::RunCommand(code));
-                        }))
-                    } else {
-                        None
-                    },
-                    on_copy: Some(Box::new(move |_code, ctx| {
-                        ctx.dispatch_typed_action(PluginInstructionsBlockAction::CopyCommand(
-                            index,
-                        ));
-                    })),
-                    on_insert: None,
-                    footer_element: None,
-                    mouse_handles: Some(handles),
-                    file_path: None,
-                },
-                true,
-                app,
-                None,
-            );
+            let mut code_row = Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_child(
+                    Expanded::new(
+                        1.,
+                        Text::new(
+                            command.to_owned(),
+                            appearance.monospace_font_family(),
+                            appearance.monospace_font_size(),
+                        )
+                        .with_color(theme.main_text_color(theme.surface_1()).into_solid())
+                        .with_selectable(true)
+                        .finish(),
+                    )
+                    .finish(),
+                );
+            if let Some((copy_button, run_button)) = self.step_buttons.get(index) {
+                if let Some(run_button) = run_button {
+                    code_row.add_child(ChildView::new(run_button).finish());
+                }
+                code_row.add_child(ChildView::new(copy_button).finish());
+            }
+            let code_block = Container::new(code_row.finish())
+                .with_uniform_padding(8.)
+                .with_background(theme.surface_1())
+                .with_border(Border::all(1.).with_border_fill(theme.outline()))
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+                .finish();
             column.add_child(Container::new(code_block).with_padding_left(40.).finish());
         }
 
@@ -219,11 +246,6 @@ impl View for PluginInstructionsBlock {
         content.add_child(subtitle);
 
         for (step_index, step) in self.instructions.steps.iter().enumerate() {
-            let handles = self
-                .step_code_handles
-                .get(step_index)
-                .cloned()
-                .unwrap_or_default();
             let command = self
                 .resolved_commands
                 .get(step_index)
@@ -233,9 +255,7 @@ impl View for PluginInstructionsBlock {
                 step_index,
                 step.description,
                 command,
-                step.executable,
                 step.link,
-                handles,
                 app,
             ));
         }

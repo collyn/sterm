@@ -3,8 +3,6 @@ mod figma_utils;
 mod model;
 mod movement;
 mod snapshot;
-#[cfg(feature = "voice_input")]
-mod voice;
 
 /// The editor interfaces that we publicly expose to consumers.
 /// This should be a very limited set; if you need to add something here,
@@ -21,59 +19,32 @@ pub use {
 use self::model::{LocalSelections, Selection, UpdateBufferOption};
 use super::soft_wrap::{ClampDirection, DisplayPointAndClampDirection};
 use super::Point;
-#[cfg(feature = "voice_input")]
-use crate::view_components::FeaturePopup;
-use base64::{engine::general_purpose, Engine as _};
 use element::CommandXRayMouseStateHandle;
-use figma_utils::is_figma_png;
 use itertools::{Either, Itertools};
-use mime_guess::from_path;
 use model::{
-    Anchor, AnchorBias, Bias, DisplayMap, DrawableSelection, LocalPendingSelection, LocalSelection,
+    Anchor, Bias, DisplayMap, DrawableSelection, LocalPendingSelection, LocalSelection,
     MarkedTextState, MovementResult, SelectionMode, SubwordBoundaries, ToBufferOffset,
     ToCharOffset, ToDisplayPoint, ToPoint,
 };
-use model::{EditorModel, EditorModelEvent, Edits};
+use model::{Direction, EditorModel, EditorModelEvent, Edits};
 use pathfinder_color::ColorU;
 use settings::Setting as _;
 use snapshot::{EditorHeightShrinkDelay, ViewSnapshot};
 use vec1::{vec1, Vec1};
-use warp_core::{safe_error, send_telemetry_from_ctx};
 use warp_util::{path::ShellFamily, user_input::UserInput};
-use warpui::platform::keyboard::KeyCode;
-use warpui::ui_components::button::ButtonTooltipPosition;
-use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use warpui::{elements, ViewHandle};
 
-use crate::ai::agent::ImageContext;
-use crate::ai::blocklist::{BlocklistAIContextModel, PendingAttachment, PendingFile};
-use crate::ai::predict::next_command_model::{NextCommandModel, NextCommandSuggestionState};
 use crate::appearance::Appearance;
 use crate::channel::{Channel, ChannelState};
 use crate::editor::accept_autosuggestion_keybinding_view::AcceptAutosuggestionKeybinding;
 use crate::editor::autosuggestion_ignore_view::{AutosuggestionIgnore, AutosuggestionIgnoreEvent};
-use crate::search::ai_context_menu::mixer::AIContextMenuSearchableAction;
-use crate::search::ai_context_menu::view::{
-    AIContextMenu, AIContextMenuCategory, AIContextMenuEvent,
-};
-use crate::server::telemetry::TelemetryEvent;
 use crate::settings_view::flags;
-use crate::suggestions::ignored_suggestions_model::{IgnoredSuggestionsModel, SuggestionType};
-use crate::ui_components::buttons::icon_button;
-use crate::ui_components::icons;
-use crate::view_components::DismissibleToast;
-use crate::vim_registers::{RegisterContent, VimRegisters};
-use crate::workspace::ToastStack;
-use crate::{ai::blocklist::InputType, settings::AISettings};
 
 use crate::editor::RangeExt;
 use crate::features::FeatureFlag;
-#[cfg(feature = "voice_input")]
-use crate::settings::AISettingsChangedEvent;
 use crate::settings::{AppEditorSettings, CursorBlink};
-use crate::settings::{
-    AppEditorSettingsChangedEvent, CursorDisplayType, InputSettings, SelectionSettings,
-};
+use crate::settings::{AppEditorSettingsChangedEvent, CursorDisplayType, SelectionSettings};
 use crate::terminal::grid_size_util::grid_cell_dimensions;
 use crate::terminal::model::block::BlockId;
 use crate::themes::theme::Fill;
@@ -81,29 +52,16 @@ use crate::ui_components::avatar::{Avatar, AvatarContent};
 use crate::util::bindings::{cmd_or_ctrl_shift, keybinding_name_to_keystroke, CustomAction};
 use crate::util::clipboard::clipboard_content_with_escaped_paths;
 use crate::util::color::{ContrastingColor, MinimumAllowedContrast};
-use crate::util::image::{resize_image, MAX_IMAGE_COUNT_FOR_QUERY, MAX_IMAGE_SIZE_BYTES};
+use crate::util::image::MAX_IMAGE_COUNT_FOR_QUERY;
 use crate::util::merge_ranges;
-use crate::{workspace::Workspace, BlocklistAIHistoryModel};
 use anyhow::Result;
 use core::f32;
-use std::path::Path;
-use vim::vim::{
-    BracketChar, CharacterMotion, Direction, FindCharMotion, FirstNonWhitespaceMotion,
-    InsertPosition, LineMotion, ModeTransition, MotionType, TextObjectInclusion, TextObjectType,
-    VimHandler, VimMode, VimModel, VimMotion, VimOperand, VimOperator, VimState, VimSubscriber,
-    VimTextObject, WordBound, WordMotion, WordType,
-};
-use vim::{
-    vim_a_block, vim_a_paragraph, vim_a_quote, vim_a_word, vim_inner_block, vim_inner_paragraph,
-    vim_inner_quote, vim_inner_word, vim_word_iterator_from_offset,
-};
 use warp_core::semantic_selection::SemanticSelection;
 
 use num_traits::SaturatingSub;
 use parking_lot::Mutex;
 use pathfinder_geometry::vector::Vector2F;
 
-use async_fs;
 use std::collections::HashMap;
 use std::{borrow::Cow, rc::Rc};
 use std::{
@@ -118,15 +76,12 @@ use warp_completer::completer::Description;
 use warp_editor::editor::NavigationKey;
 use warpui::actions::StandardAction;
 use warpui::clipboard::ClipboardContent;
-use warpui::elements::{
-    ChildView, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable, MainAxisSize,
-    ParentElement, Shrinkable, DEFAULT_UI_LINE_HEIGHT_RATIO,
-};
+use warpui::elements::{CornerRadius, Hoverable, DEFAULT_UI_LINE_HEIGHT_RATIO};
 use warpui::elements::{MouseStateHandle, Radius};
 use warpui::fonts::{FamilyId, Properties, Weight};
-use warpui::keymap::{Keystroke, PerPlatformKeystroke};
-use warpui::platform::{Cursor, FilePickerConfiguration, OperatingSystem};
-use warpui::r#async::{SpawnedFutureHandle, Timer};
+use warpui::keymap::PerPlatformKeystroke;
+use warpui::platform::{Cursor, OperatingSystem};
+use warpui::r#async::Timer;
 use warpui::text::word_boundaries::WordBoundariesPolicy;
 use warpui::text::TextBuffer;
 use warpui::text_layout::TextStyle;
@@ -146,8 +101,6 @@ const DEFAULT_TAB_SIZE: usize = 4;
 pub const ACCEPT_AUTOSUGGESTION_KEYBINDING_NAME: &str = "editor_view:insert_autosuggestion";
 pub const MAX_IMAGES_PER_CONVERSATION: usize = 200;
 
-use warpui::clipboard_utils::CLIPBOARD_IMAGE_MIME_TYPES;
-
 #[derive(Clone, Copy)]
 pub enum AutosuggestionLocation {
     EndOfBuffer,
@@ -165,15 +118,7 @@ pub enum AutosuggestionType {
     },
 }
 
-impl AutosuggestionType {
-    pub fn matches_input_type(&self, input_type: InputType) -> bool {
-        if input_type.is_ai() {
-            matches!(self, AutosuggestionType::AgentModeQuery { .. })
-        } else {
-            matches!(self, AutosuggestionType::Command { .. })
-        }
-    }
-}
+impl AutosuggestionType {}
 
 impl fmt::Display for AutosuggestionLocation {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -202,12 +147,7 @@ pub fn init(ctx: &mut AppContext) {
         FixedBinding::new(
             "backspace",
             EditorAction::Backspace,
-            id!("EditorView") & !id!("IMEOpen") & !id!("Vim"),
-        ),
-        FixedBinding::new(
-            "backspace",
-            EditorAction::VimBackspace,
-            id!("EditorView") & !id!("IMEOpen") & id!("Vim"),
+            id!("EditorView") & !id!("IMEOpen"),
         ),
         FixedBinding::new(
             "enter",
@@ -267,6 +207,18 @@ pub fn init(ctx: &mut AppContext) {
             EditorAction::Paste,
             crate::t!("keybinding-desc-editor-paste"),
             id!("EditorView") & !id!("IMEOpen"),
+        ),
+        #[cfg(not(any(target_os = "macos", windows)))]
+        FixedBinding::new(
+            "ctrl-c",
+            EditorAction::Copy,
+            id!("EditorView") & id!(VSCODE_CLIPBOARD_KEYS_FLAG) & !id!("IMEOpen"),
+        ),
+        #[cfg(not(any(target_os = "macos", windows)))]
+        FixedBinding::new(
+            "ctrl-v",
+            EditorAction::Paste,
+            id!("EditorView") & id!(VSCODE_CLIPBOARD_KEYS_FLAG) & !id!("IMEOpen"),
         ),
         FixedBinding::new(
             "ctrl-y",
@@ -815,7 +767,7 @@ pub fn init(ctx: &mut AppContext) {
             crate::t!("keybinding-desc-editor-clear-lines"),
             EditorAction::ClearAndCopyLines,
         )
-        .with_context_predicate(id!("EditorView") & !id!("IMEOpen") & !id!("Vim"))
+        .with_context_predicate(id!("EditorView") & !id!("IMEOpen"))
         // Mac only because otherwise this would conflict with the keybinding to clear all blocks.
         // NOTE ctrl-u exists as a default binding for this action that works across all platforms.
         .with_mac_key_binding("cmd-shift-K"),
@@ -998,19 +950,6 @@ pub fn init(ctx: &mut AppContext) {
     )
     .with_context_predicate(id!("EditorView") & !id!("IMEOpen"))
     .with_key_binding("alt-space")]);
-
-    ctx.register_editable_bindings([EditableBinding::new(
-        "editor_view:vim_exit_insert_mode",
-        crate::t!("keybinding-desc-editor-vim-exit-insert-mode"),
-        EditorAction::VimEscape,
-    )
-    .with_context_predicate(id!("EditorView") & !id!("IMEOpen") & id!("Vim"))
-    .with_key_binding("ctrl-[")]);
-    ctx.register_fixed_bindings([FixedBinding::new(
-        "ctrl-r",
-        EditorAction::Redo,
-        id!("EditorView") & !id!("IMEOpen") & id!("VimNormalMode"),
-    )]);
 }
 
 /// Actions that can be performed on an [`EditorView`].
@@ -1019,7 +958,6 @@ pub enum EditorAction {
     Scroll(Vector2F),
     Select(SelectAction),
     UserInsert(UserInput<String>),
-    VimUserInsert(UserInput<String>),
     DragAndDropFiles(Vec<UserInput<String>>),
     SetMarkedText {
         marked_text: UserInput<String>,
@@ -1049,9 +987,7 @@ pub enum EditorAction {
     DeleteAllLeft,
     Delete,
     Backspace,
-    VimBackspace,
     Escape,
-    VimEscape,
     Up,
     Down,
     Left,
@@ -1114,18 +1050,6 @@ pub enum EditorAction {
     ShowCharacterPalette,
     InsertAutosuggestion,
     EmacsBinding,
-    #[cfg(feature = "voice_input")]
-    ToggleVoiceInput(voice_input::VoiceInputToggledFrom),
-    AttachFiles,
-    SetAIContextMenuOpen(bool),
-    ReadAndProcessImagesAsync {
-        num_images_user_attached: usize,
-        file_paths: Vec<String>,
-    },
-    /// Stores non-image file paths picked via the attach-file button into the pending files state.
-    ProcessNonImageFiles {
-        file_paths: Vec<String>,
-    },
 }
 
 impl EditorAction {
@@ -1420,6 +1344,9 @@ type RenderDecoratorElementsFn = Box<dyn Fn(&AppContext) -> EditorDecoratorEleme
 
 /// Type alias for a closure that allows parent views to add flags to the EditorView's keymap context.
 /// The closure takes the context by mutable reference and can insert additional flags.
+/// Cờ keymap: ô nhập này dùng ctrl-c / ctrl-v như VS Code.
+pub const VSCODE_CLIPBOARD_KEYS_FLAG: &str = "VsCodeClipboardKeys";
+
 pub type KeymapContextModifierFn = Box<dyn Fn(&mut warpui::keymap::Context, &AppContext)>;
 
 /// Enum to choose between different methods of computing the baseline offset for text.
@@ -1432,9 +1359,6 @@ pub enum BaselinePositionComputationMethod {
     /// computation for a Line (ultimately uses TOP_BOTTOM_RATIO).
     Default,
 }
-
-// Re-export voice transcription types for backwards compatibility
-pub use crate::voice::transcriber::{Transcriber, VoiceTranscriber};
 
 /// Similar to [`ImageContext`], but contains un-processed and un-resized image data.
 #[derive(Clone)]
@@ -1470,8 +1394,6 @@ pub struct EditorOptions {
     pub autocomplete_symbols: bool,
     pub soft_wrap: bool,
     pub placeholder_soft_wrap: bool,
-    /// Whether or not this editor should acknowledge the AppEditorSettings::vim_mode option.
-    pub supports_vim_mode: bool,
     /// Closures that should return a top section, left notch and right notch elements, if we want to paint them
     /// (above, top-left and top-right of EditorElement).
     pub render_decorator_elements: Option<RenderDecoratorElementsFn>,
@@ -1486,7 +1408,6 @@ pub struct EditorOptions {
     /// If true, the user's [`CursorDisplayType`] will be respected.
     pub allow_user_cursor_preference: bool,
     pub convert_newline_to_space: bool,
-    pub include_ai_context_menu: bool,
     /// If true, this editor will delegate handling of paste events to its parent instead of
     /// inserting clipboard contents directly.
     pub delegate_paste_handling: bool,
@@ -1519,7 +1440,6 @@ impl Default for EditorOptions {
             autocomplete_symbols: false,
             soft_wrap: false,
             placeholder_soft_wrap: false,
-            supports_vim_mode: false,
             render_decorator_elements: None,
             select_all_on_focus: false,
             clear_selections_on_blur: false,
@@ -1529,7 +1449,6 @@ impl Default for EditorOptions {
             middle_click_paste: true,
             allow_user_cursor_preference: false,
             convert_newline_to_space: false,
-            include_ai_context_menu: false,
             delegate_paste_handling: false,
             drag_drop_path_transformer: None,
             is_password: false,
@@ -1554,7 +1473,6 @@ impl From<SingleLineEditorOptions> for EditorOptions {
             autocomplete_symbols: options.autocomplete_symbols,
             soft_wrap: options.soft_wrap,
             placeholder_soft_wrap: options.placeholder_soft_wrap,
-            supports_vim_mode: false,
             render_decorator_elements: None,
             select_all_on_focus: options.select_all_on_focus,
             clear_selections_on_blur: options.clear_selections_on_blur,
@@ -1564,11 +1482,14 @@ impl From<SingleLineEditorOptions> for EditorOptions {
             middle_click_paste: options.middle_click_paste,
             allow_user_cursor_preference: options.allow_user_cursor_preference,
             convert_newline_to_space: options.convert_newline_to_space,
-            include_ai_context_menu: false,
             delegate_paste_handling: false,
             drag_drop_path_transformer: None,
             is_password: options.is_password,
-            keymap_context_modifier: None,
+            keymap_context_modifier: options.vscode_clipboard_keys.then(|| {
+                Box::new(|context: &mut warpui::keymap::Context, _app: &AppContext| {
+                    context.set.insert(VSCODE_CLIPBOARD_KEYS_FLAG);
+                }) as KeymapContextModifierFn
+            }),
         }
     }
 }
@@ -1601,6 +1522,9 @@ pub struct SingleLineEditorOptions {
     pub allow_user_cursor_preference: bool,
     pub convert_newline_to_space: bool,
     pub is_password: bool,
+    /// Bật ctrl-c / ctrl-v sao chép, dán trên Linux (như VS Code). Chỉ dùng cho ô nhập
+    /// của giao diện kiểu editor, không dùng cho ô lệnh terminal.
+    pub vscode_clipboard_keys: bool,
 }
 
 impl Default for SingleLineEditorOptions {
@@ -1624,6 +1548,7 @@ impl Default for SingleLineEditorOptions {
             allow_user_cursor_preference: false,
             convert_newline_to_space: true,
             is_password: false,
+            vscode_clipboard_keys: false,
         }
     }
 }
@@ -1640,28 +1565,6 @@ pub fn default_cursor_colors(ctx: &AppContext) -> CursorColors {
             .cursor()
             .on_background(theme.background(), MinimumAllowedContrast::Text),
         selection: theme.text_selection_color(),
-    }
-}
-
-#[derive(Debug)]
-pub enum VoiceTranscriptionOptions {
-    /// Voice transcription is enabled, possibly showing a microphone button.
-    Enabled { show_button: bool },
-
-    /// Voice transcription is disabled.
-    Disabled,
-}
-
-impl VoiceTranscriptionOptions {
-    pub fn is_enabled(&self) -> bool {
-        matches!(self, VoiceTranscriptionOptions::Enabled { .. })
-    }
-
-    pub fn should_show_button(&self) -> bool {
-        matches!(
-            self,
-            VoiceTranscriptionOptions::Enabled { show_button: true }
-        )
     }
 }
 
@@ -1779,13 +1682,6 @@ impl ImageContextOptions {
     }
 }
 
-pub struct AIContextMenuState {
-    ai_context_menu: ViewHandle<AIContextMenu>,
-
-    /// The mouse handle for the at context menu icon.
-    at_context_menu_button_mouse_handle: MouseStateHandle,
-}
-
 pub struct EditorView {
     view_id: EntityId,
     editor_model: ModelHandle<EditorModel>,
@@ -1821,7 +1717,6 @@ pub struct EditorView {
     cursor_display_override: Option<CursorDisplayType>,
     window_id: WindowId,
     autosuggestion_state: Option<Arc<AutosuggestionState>>,
-    next_command_model: Option<ModelHandle<NextCommandModel>>,
 
     /// The height of the editor at the last render.
     /// This is needed because autosuggestions soft wrap and can increase the height of the editor.
@@ -1841,14 +1736,6 @@ pub struct EditorView {
     /// What the starting text of the view was. Helpful for determining if the editor is
     /// "dirty", i.e., a user has changed the contents from what is persisted elsewhere.
     base_buffer_text: String,
-
-    /// For now, specific editors need to be opted-in to allow vim keybindings. Both the
-    /// AppEditorSettings::vim_mode user option and this field need to be true for the vim
-    /// keybindings to be active on this editor. There are some editors in which vim keybindings
-    /// won't be relevant, e.g. the font size editor.
-    supports_vim_mode: bool,
-    /// The model that holds the Vim state machine.
-    vim_model: ModelHandle<VimModel>,
 
     /// Optionally, we render left/right decorator elements, using the given closure.
     render_decorator_elements: Option<RenderDecoratorElementsFn>,
@@ -1893,53 +1780,12 @@ pub struct EditorView {
     show_autosuggestion_keybinding_hint: bool,
     show_autosuggestion_ignore_button: bool,
 
-    /// The state of voice input for this editor.
-    /// Must only be mutated through [`Self::set_voice_input_state`], which keeps
-    /// the editor's [`InteractionState`] in sync (locking input during voice).
-    #[cfg(feature = "voice_input")]
-    voice_input_state: voice::VoiceInputState,
-
-    /// The interaction state before voice input was activated, to restore when voice input ends.
-    #[cfg(feature = "voice_input")]
-    interaction_state_before_voice: Option<InteractionState>,
-
-    /// Options for voice transcription.
-    #[cfg(feature = "voice_input")]
-    voice_transcription_options: VoiceTranscriptionOptions,
-
-    /// The mouse handle for the voice transcription icon.
-    #[cfg(feature = "voice_input")]
-    voice_transcription_button_mouse_handle: MouseStateHandle,
-
-    /// The new feature popup for voice transcription.
-    #[cfg(feature = "voice_input")]
-    voice_new_feature_popup: ViewHandle<FeaturePopup>,
-
-    context_model: Option<ModelHandle<BlocklistAIContextModel>>,
-
-    /// Options for attaching image context.
-    /// Made public to allow terminal input to access image attachment state and limits.
-    pub image_context_options: ImageContextOptions,
-
-    /// The mouse handle for the image context icon.
-    image_context_button_mouse_handle: MouseStateHandle,
-
-    /// Because the AIContextMenu also contains a text editor,
-    /// we need to avoid infinite recursion and selectively
-    /// allow the creation of AIContextMenuState.
-    pub ai_context_menu_state: Option<AIContextMenuState>,
-
-    /// Whether this editor is in AI input mode.
-    is_ai_input: bool,
-
     /// Whether this editor should delegate handling of paste events to its parent.
     delegate_paste_handling: bool,
 
     /// Optional hook that transforms each dropped path before it is escaped and inserted into
     /// the buffer. See [`EditorOptions::drag_drop_path_transformer`].
     drag_drop_path_transformer: Option<PathTransformerFn>,
-
-    process_attached_images_future_handle: Option<SpawnedFutureHandle>,
 
     is_password: bool,
 
@@ -1997,902 +1843,6 @@ impl AutosuggestionState {
     }
 }
 
-impl VimHandler for EditorView {
-    fn insert_char(&mut self, c: char, ctx: &mut ViewContext<Self>) {
-        self.user_insert(&c.to_string(), ctx);
-    }
-
-    fn keyword_prg(&mut self, ctx: &mut ViewContext<Self>) {
-        ctx.emit(Event::TryToShowXRay(CommandXRayAnchor::Cursor));
-    }
-
-    // Note that this event is intended for use in [`VimMode::Normal`]. Insertions should leave the
-    // cursor _on_ the last char of the insertion, but [`EditorView::user_insert`] leaves the cursor
-    // _after_ the last char. So, we have to call [`EditorModel::move_cursors_by_offset`] at
-    // the end of this method.
-    fn insert_text(
-        &mut self,
-        text: &str,
-        position: &InsertPosition,
-        count: u32,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        use InsertPosition as I;
-        self.edit(
-            ctx,
-            Edits::new()
-                .with_update_buffer(
-                    PlainTextEditorViewAction::InsertChar,
-                    EditOrigin::UserInitiated,
-                    |editor_model, ctx| {
-                        let text_to_repeat = match position {
-                            I::LineAbove => text.to_owned() + "\n",
-                            I::LineBelow => String::from("\n") + text,
-                            _ => text.to_owned(),
-                        };
-                        editor_model.insert(
-                            text_to_repeat.repeat(count as usize).as_str(),
-                            None,
-                            ctx,
-                        );
-                    },
-                )
-                .with_change_selections(|editor_model, ctx| {
-                    match position {
-                        I::AtCursor => {}
-                        I::AfterCursor => editor_model.move_cursors_by_offset(
-                            1,
-                            &Direction::Forward,
-                            /* keep_selection */ false,
-                            /* stop_at_line_boundary */ false,
-                            ctx,
-                        ),
-                        I::LineFirstNonWhitespace => {
-                            editor_model.cursor_line_start_non_whitespace(false, ctx)
-                        }
-                        I::LineAbove => {
-                            editor_model.cursor_line_start(/* keep_selection */ false, ctx)
-                        }
-                        I::LineEnd | I::LineBelow => {
-                            editor_model.cursor_line_end(/* keep_selection */ false, ctx)
-                        }
-                    }
-                })
-                .with_post_buffer_edit_change_selections(|editor_model, ctx| {
-                    editor_model.move_cursors_by_offset(
-                        1,
-                        &Direction::Backward,
-                        /* keep_selection */ false,
-                        /* stop_at_line_boundary */ false,
-                        ctx,
-                    );
-                }),
-        );
-    }
-
-    fn navigate_char(
-        &mut self,
-        character_count: u32,
-        motion: &CharacterMotion,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        // Analogous to how right-arrow accepts an autosuggestion, do this for `l`.
-        if *motion == CharacterMotion::Right && self.single_cursor_at_autosuggestion_beginning(ctx)
-        {
-            self.insert_full_autosuggestion(ctx);
-            return;
-        }
-
-        // The up-arrow history menu is unable to handle counts >1. Only emit "Up" and "Down"
-        // events the parent view if the count is 1.
-        // TODO: Update [`NavigationKey::Up`] and [`NavigationKey::Down`] to accept count.
-        if *motion == CharacterMotion::Up
-            && character_count == 1
-            && self.vim_should_propagate_upward_navigation(ctx)
-        {
-            ctx.emit(Event::Navigate(NavigationKey::Up));
-            return;
-        }
-
-        if *motion == CharacterMotion::Down
-            && character_count == 1
-            && self.vim_should_propagate_downward_navigation(ctx)
-        {
-            ctx.emit(Event::Navigate(NavigationKey::Down));
-            return;
-        }
-
-        self.change_selections(ctx, |editor_model, ctx| {
-            match motion {
-                CharacterMotion::Left => {
-                    editor_model.move_cursors_by_offset(
-                        character_count,
-                        &Direction::Backward,
-                        /* keep_selection */ false,
-                        /* stop_at_line_boundary */ true,
-                        ctx,
-                    )
-                }
-                CharacterMotion::Right => {
-                    editor_model.move_cursors_by_offset(
-                        character_count,
-                        &Direction::Forward,
-                        /* keep_selection */ false,
-                        /* stop_at_line_boundary */ true,
-                        ctx,
-                    )
-                }
-                CharacterMotion::WrappingLeft => {
-                    editor_model.move_cursor_ignoring_newlines(
-                        character_count,
-                        &Direction::Backward,
-                        /* keep_selection */ false,
-                        ctx,
-                    )
-                }
-                CharacterMotion::WrappingRight => {
-                    editor_model.move_cursor_ignoring_newlines(
-                        character_count,
-                        &Direction::Forward,
-                        /* keep_selection */ false,
-                        ctx,
-                    )
-                }
-                CharacterMotion::Up => editor_model.move_up_by_offset(character_count, ctx),
-                CharacterMotion::Down => editor_model.move_down_by_offset(character_count, ctx),
-            }
-        });
-    }
-
-    fn navigate_word(&mut self, word_count: u32, motion: &WordMotion, ctx: &mut ViewContext<Self>) {
-        let WordMotion {
-            direction,
-            bound,
-            word_type,
-        } = motion;
-        match direction {
-            Direction::Forward => self.vim_cursor_forward_word(*bound, *word_type, word_count, ctx),
-            Direction::Backward => {
-                self.vim_cursor_backward_word(*bound, *word_type, word_count, ctx)
-            }
-        }
-    }
-
-    fn navigate_line(&mut self, line_count: u32, motion: &LineMotion, ctx: &mut ViewContext<Self>) {
-        match motion {
-            LineMotion::Start => self.move_to_line_start(ctx),
-            LineMotion::FirstNonWhitespace => {
-                self.change_selections(ctx, |editor_model, ctx| {
-                    editor_model.cursor_line_start_non_whitespace(false, ctx);
-                });
-            }
-            LineMotion::End => {
-                if self.single_cursor_at_autosuggestion_beginning(ctx) {
-                    self.insert_full_autosuggestion(ctx);
-                } else {
-                    // Only moving to the end of the line ($) uses number-repeat.
-                    self.change_selections(ctx, |editor_model, ctx| {
-                        editor_model.move_down_by_offset(line_count.saturating_sub(1), ctx);
-                        editor_model.cursor_line_end(false, ctx);
-                    });
-                }
-            }
-        }
-    }
-
-    fn first_nonwhitespace_motion(
-        &mut self,
-        count: u32,
-        motion: &FirstNonWhitespaceMotion,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.change_selections(ctx, |editor_model, ctx| {
-            match motion {
-                FirstNonWhitespaceMotion::Up => editor_model.move_up_by_offset(count, ctx),
-                FirstNonWhitespaceMotion::Down => editor_model.move_down_by_offset(count, ctx),
-                FirstNonWhitespaceMotion::DownMinusOne => {
-                    editor_model.move_down_by_offset(count - 1, ctx)
-                }
-            };
-            editor_model.cursor_line_start_non_whitespace(false /* keep_selection */, ctx);
-        });
-    }
-
-    fn find_char(
-        &mut self,
-        occurrence_count: u32,
-        motion: &FindCharMotion,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.change_selections(ctx, |editor_model, ctx| {
-            editor_model.vim_find_char(
-                false, /* keep_selection */
-                occurrence_count,
-                motion,
-                ctx,
-            );
-        });
-    }
-
-    fn navigate_paragraph(
-        &mut self,
-        count: u32,
-        direction: &Direction,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.change_selections(ctx, |editor_model, ctx| {
-            editor_model.vim_move_by_paragraph(count, direction, false, ctx);
-        });
-    }
-
-    fn replace_char(&mut self, c: char, char_count: u32, ctx: &mut ViewContext<Self>) {
-        if char_count <= self.distance_to_line_end(ctx) {
-            self.replace_characters(c, char_count, ctx);
-        }
-    }
-
-    fn operation(
-        &mut self,
-        operator: &VimOperator,
-        operand_count: u32,
-        operand: &VimOperand,
-        register_name: char,
-        replacement_text: &str,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        // Selection logic is almost the same for all operators, so capture that in a closure first.
-        let selection_change =
-            |editor_model: &mut EditorModel, ctx: &mut ModelContext<EditorModel>| {
-                match operand {
-                    VimOperand::Motion {
-                        motion,
-                        motion_type,
-                    } => {
-                        match motion {
-                            VimMotion::Character(motion) => {
-                                editor_model.vim_select_for_char_motion(
-                                    motion,
-                                    motion_type,
-                                    operator,
-                                    operand_count,
-                                    ctx,
-                                );
-                            }
-                            VimMotion::Word(motion) => {
-                                editor_model.vim_select_words(motion, operand_count, ctx);
-                            }
-                            VimMotion::Line(motion) => {
-                                editor_model.vim_select_for_line_motion(motion, operand_count, ctx);
-                            }
-                            VimMotion::FirstNonWhitespace(motion) => {
-                                editor_model.vim_select_for_first_nonwhitespace_motion(
-                                    motion,
-                                    motion_type,
-                                    operator,
-                                    operand_count,
-                                    ctx,
-                                );
-                            }
-                            VimMotion::FindChar(motion) => {
-                                editor_model.vim_find_char(
-                                    /* keep_selection */ true,
-                                    operand_count,
-                                    motion,
-                                    ctx,
-                                );
-                            }
-                            VimMotion::JumpToMatchingBracket => {
-                                editor_model.vim_select_for_matching_bracket(ctx);
-                            }
-                            VimMotion::JumpToUnmatchedBracket(bracket) => {
-                                editor_model.vim_move_cursor_to_unmatched_bracket(
-                                    bracket, /* keep_selection */ true, ctx,
-                                );
-                            }
-                            VimMotion::Paragraph(direction) => {
-                                editor_model.vim_move_by_paragraph(
-                                    operand_count,
-                                    direction,
-                                    /* keep_selection */ true,
-                                    ctx,
-                                );
-
-                                if *motion_type == MotionType::Linewise {
-                                    let include_newline = *operator != VimOperator::Change;
-                                    editor_model.extend_selection_linewise(include_newline, ctx);
-                                }
-                            }
-                            VimMotion::JumpToLastLine => {
-                                editor_model
-                                    .move_to_buffer_end(/* keep_selection */ true, ctx);
-                                if *motion_type == MotionType::Linewise {
-                                    let include_newline = *operator != VimOperator::Change;
-                                    editor_model.extend_selection_linewise(include_newline, ctx);
-                                }
-                            }
-                            VimMotion::JumpToFirstLine => {
-                                let mut new_selections = editor_model.selections(ctx).clone();
-                                for selection in new_selections.iter_mut() {
-                                    selection.set_start(Anchor::Start);
-                                }
-                                editor_model.change_selections(new_selections, ctx);
-
-                                if *motion_type == MotionType::Linewise {
-                                    let include_newline = *operator != VimOperator::Change;
-                                    editor_model.extend_selection_linewise(include_newline, ctx);
-                                }
-                            }
-                            VimMotion::JumpToLine(_line_number) => {
-                                // Jumping to line number not supported
-                            }
-                        }
-                    }
-                    VimOperand::Line => {
-                        let include_newline = *operator != VimOperator::Change;
-                        editor_model.extend_selection_below(operand_count.saturating_sub(1), ctx);
-                        editor_model.extend_selection_linewise(include_newline, ctx);
-                    }
-                    VimOperand::TextObject(VimTextObject {
-                        inclusion,
-                        object_type,
-                    }) => {
-                        editor_model.vim_select_text_object(object_type, *inclusion, operator, ctx);
-                    }
-                }
-            };
-
-        let motion_type = match operand {
-            VimOperand::Motion { motion_type, .. } => *motion_type,
-            VimOperand::TextObject(text_object) => match text_object {
-                VimTextObject {
-                    object_type: TextObjectType::Paragraph,
-                    ..
-                } => MotionType::Linewise,
-                _ => MotionType::Charwise,
-            },
-            VimOperand::Line => MotionType::Linewise,
-        };
-
-        // Depending on the operator, we may or may not want a new Edit on the UndoStack.
-        match operator {
-            VimOperator::Delete | VimOperator::Change => {
-                self.edit(
-                    ctx,
-                    Edits::new()
-                        .with_update_buffer(
-                            PlainTextEditorViewAction::Delete,
-                            EditOrigin::UserInitiated,
-                            |editor_model, ctx| {
-                                editor_model.insert(replacement_text, None, ctx);
-                            },
-                        )
-                        .with_change_selections(selection_change)
-                        .with_before_buffer_edit(|editor_model, ctx| {
-                            editor_model.copy_selection_to_vim_register(
-                                register_name,
-                                motion_type,
-                                ctx,
-                            );
-                        })
-                        .with_post_buffer_edit_change_selections(|editor_model, ctx| {
-                            if motion_type == MotionType::Linewise {
-                                editor_model.cursor_line_start(false, ctx);
-                            }
-                        }),
-                );
-            }
-            VimOperator::ToggleCase | VimOperator::Lowercase | VimOperator::Uppercase => {
-                self.edit(
-                    ctx,
-                    Edits::new()
-                        .with_update_buffer(
-                            PlainTextEditorViewAction::Delete,
-                            EditOrigin::UserInitiated,
-                            |editor_model, ctx| {
-                                if operator == &VimOperator::ToggleCase {
-                                    editor_model.toggle_selection_case(ctx);
-                                } else if operator == &VimOperator::Lowercase {
-                                    editor_model.selection_to_lowercase(ctx);
-                                } else if operator == &VimOperator::Uppercase {
-                                    editor_model.selection_to_uppercase(ctx);
-                                }
-                            },
-                        )
-                        .with_change_selections(selection_change),
-                );
-            }
-            VimOperator::Yank => {
-                self.change_selections(ctx, |editor_model, ctx| {
-                    let existing_selections = editor_model.selections(ctx).clone();
-                    selection_change(editor_model, ctx);
-                    editor_model.copy_selection_to_vim_register(register_name, motion_type, ctx);
-                    // Linewise motions don't alter the cursor position after the yank, but
-                    // charwise motions do.
-                    if motion_type == MotionType::Linewise {
-                        // Reset the selections to what they were before the yank.
-                        editor_model.change_selections(existing_selections, ctx);
-                    } else {
-                        editor_model.deselect(ctx);
-                    }
-                });
-            }
-            VimOperator::ToggleComment => {
-                // Commenting is not enabled for the EditorView.
-            }
-        }
-    }
-
-    fn change_mode(&mut self, old: &VimMode, new: &ModeTransition, ctx: &mut ViewContext<Self>) {
-        match new.mode {
-            VimMode::Normal => {
-                if *old == VimMode::Insert {
-                    // when exiting insert mode, move cursor back to cover
-                    // the character that was last inserted.
-                    self.move_left(/* stop at line start */ true, ctx);
-                }
-                self.vim_maybe_enforce_cursor_line_cap(ctx);
-            }
-            VimMode::Insert => self.vim_apply_insert_position(&new.position, ctx),
-            VimMode::Visual(_) => self.vim_set_visual_tail(ctx),
-            _ => {}
-        }
-        ctx.notify();
-    }
-
-    fn toggle_case(&mut self, char_count: u32, ctx: &mut ViewContext<Self>) {
-        let chars_to_toggle = u32::min(char_count, self.distance_to_line_end(ctx));
-        self.toggle_character_case(chars_to_toggle, ctx);
-    }
-
-    fn search(&mut self, direction: &Direction, ctx: &mut ViewContext<Self>) {
-        ctx.emit(Event::Search {
-            direction: *direction,
-            term: None,
-        });
-    }
-
-    fn cycle_search(&mut self, _direction: &Direction, _ctx: &mut ViewContext<Self>) {
-        // Using "n" and "N" to navigate search is currently not supported for the generic editor view
-    }
-
-    /// The "*" and "#" commands are only supported when there is a single cursor.
-    fn search_word_at_cursor(&mut self, direction: &Direction, ctx: &mut ViewContext<Self>) {
-        let Some(point) = self.single_cursor_to_point(ctx) else {
-            return;
-        };
-        let term = self
-            .editor_model
-            .as_ref(ctx)
-            .buffer(ctx)
-            .get_word_nearest_to_point(&point);
-
-        ctx.emit(Event::Search {
-            direction: *direction,
-            term,
-        });
-    }
-
-    fn ex_command(&mut self, ctx: &mut ViewContext<Self>) {
-        ctx.emit(Event::ExCommand);
-    }
-
-    fn jump_to_first_line(&mut self, ctx: &mut ViewContext<Self>) {
-        self.cursor_top(ctx);
-    }
-
-    fn jump_to_last_line(&mut self, ctx: &mut ViewContext<Self>) {
-        self.change_selections(ctx, |editor_model, ctx| {
-            editor_model.move_to_buffer_end(false /* keep_selection */, ctx);
-            editor_model.cursor_line_start(false /* keep_selection */, ctx);
-        });
-    }
-
-    fn jump_to_line(&mut self, _line_number: u32, _ctx: &mut ViewContext<Self>) {
-        // Jumping to line number not supported
-    }
-
-    fn jump_to_matching_bracket(&mut self, ctx: &mut ViewContext<Self>) {
-        self.change_selections(ctx, |editor_model, ctx| {
-            editor_model.vim_move_cursor_to_matching_bracket(/* keep_selection */ false, ctx);
-        });
-    }
-
-    fn jump_to_unmatched_bracket(&mut self, bracket: &BracketChar, ctx: &mut ViewContext<Self>) {
-        self.change_selections(ctx, |editor_model, ctx| {
-            editor_model.vim_move_cursor_to_unmatched_bracket(
-                bracket, /* keep_selection */ false, ctx,
-            );
-        });
-    }
-
-    fn paste(
-        &mut self,
-        count: u32,
-        direction: &Direction,
-        register_name: char,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        let Some(RegisterContent { text, motion_type }) = VimRegisters::handle(ctx)
-            .update(ctx, |registers, ctx| {
-                registers.read_from_register(register_name, ctx)
-            })
-        else {
-            return;
-        };
-        match motion_type {
-            MotionType::Charwise => {
-                self.edit(
-                    ctx,
-                    Edits::new()
-                        .with_update_buffer(
-                            PlainTextEditorViewAction::Paste,
-                            EditOrigin::UserInitiated,
-                            |editor_model, ctx| {
-                                for _ in 0..count {
-                                    editor_model.insert(&text, None, ctx);
-                                }
-                            },
-                        )
-                        .with_change_selections(|editor_model, ctx| {
-                            if *direction == Direction::Forward {
-                                editor_model.move_cursors_by_offset(
-                                    1,
-                                    &Direction::Forward,
-                                    /* keep_selection */ false,
-                                    /* stop_at_line_boundary */ false,
-                                    ctx,
-                                );
-                            }
-                        })
-                        .with_post_buffer_edit_change_selections(|editor_model, ctx| {
-                            editor_model.move_cursors_by_offset(
-                                1,
-                                &Direction::Backward,
-                                /* keep_selection */ false,
-                                /* stop_at_line_boundary */ false,
-                                ctx,
-                            );
-                        }),
-                );
-            }
-            MotionType::Linewise => {
-                self.edit(
-                    ctx,
-                    Edits::new()
-                        .with_update_buffer(
-                            PlainTextEditorViewAction::Paste,
-                            EditOrigin::UserInitiated,
-                            |editor_model, ctx| {
-                                let text_to_insert = match direction {
-                                    Direction::Backward => text.clone(),
-                                    Direction::Forward => {
-                                        "\n".to_owned()
-                                            + if text.ends_with('\n') {
-                                                &text[..text.len() - 1]
-                                            } else {
-                                                &text
-                                            }
-                                    }
-                                };
-                                for _ in 0..count {
-                                    editor_model.insert(&text_to_insert, None, ctx);
-                                }
-                            },
-                        )
-                        .with_change_selections(|editor_model, ctx| match direction {
-                            Direction::Backward => {
-                                editor_model.cursor_line_start(/* keep_selection */ false, ctx)
-                            }
-                            Direction::Forward => {
-                                editor_model.cursor_line_end(/* keep_selection */ false, ctx)
-                            }
-                        })
-                        .with_post_buffer_edit_change_selections(|editor_model, ctx| {
-                            match direction {
-                                Direction::Backward => {
-                                    for _ in 0..(text.len() * (count as usize)) {
-                                        editor_model.move_cursors_by_offset(
-                                            1,
-                                            &Direction::Backward,
-                                            /* keep_selection */ false,
-                                            /* stop_at_line_boundary */ false,
-                                            ctx,
-                                        );
-                                    }
-                                }
-                                Direction::Forward => {
-                                    editor_model.cursor_line_start_non_whitespace(
-                                        /* keep_selection */ false, ctx,
-                                    );
-                                }
-                            };
-                        }),
-                );
-            }
-        }
-    }
-
-    /// Join the current line with the following one(s).
-    /// This is implemented by replacing newline characters with spaces.
-    fn join_line(&mut self, mut line_count: u32, ctx: &mut ViewContext<Self>) {
-        // 1J joins two lines, which is the same as 2J.
-        if line_count == 1 {
-            line_count = 2;
-        }
-        self.edit(
-            ctx,
-            Edits::new().with_update_buffer(
-                PlainTextEditorViewAction::Delete,
-                EditOrigin::UserInitiated,
-                |editor_model, ctx| {
-                    let buffer = editor_model.buffer(ctx);
-                    let mut new_selections: Vec<LocalSelection> = vec![];
-                    for selection in editor_model.selections(ctx).iter() {
-                        let Ok(start_offset) = selection.start().to_char_offset(buffer) else {
-                            continue;
-                        };
-                        let Ok(chars) = buffer.chars_at(start_offset) else {
-                            continue;
-                        };
-                        chars
-                            .enumerate()
-                            .filter(|&(_, c)| c == '\n')
-                            .take(line_count.saturating_sub(1) as usize)
-                            .for_each(|(addtl_offset, _)| {
-                                let Ok(start_anchor) =
-                                    buffer.anchor_before(start_offset + addtl_offset)
-                                else {
-                                    return;
-                                };
-                                let Ok(end_anchor) =
-                                    buffer.anchor_before(start_offset + addtl_offset + 1)
-                                else {
-                                    return;
-                                };
-
-                                new_selections.push(LocalSelection {
-                                    selection: Selection {
-                                        start: start_anchor,
-                                        end: end_anchor,
-                                        reversed: false,
-                                    },
-                                    clamp_direction: Default::default(),
-                                    goal_start_column: None,
-                                    goal_end_column: None,
-                                })
-                            });
-                    }
-                    if let Ok(new_selections) = Vec1::try_from_vec(new_selections) {
-                        editor_model.change_selections(new_selections, ctx);
-                        editor_model.insert(" ", None, ctx);
-                        editor_model.move_cursors_by_offset(
-                            1,
-                            &Direction::Backward,
-                            /* keep_selection */ false,
-                            /* stop_at_line_boundary */ true,
-                            ctx,
-                        );
-                        editor_model.change_selections(
-                            vec1![editor_model.last_selection(ctx).clone()],
-                            ctx,
-                        );
-                    }
-                },
-            ),
-        );
-    }
-
-    fn undo(&mut self, ctx: &mut ViewContext<Self>) {
-        self.undo(ctx);
-    }
-
-    fn visual_operator(
-        &mut self,
-        operator: &VimOperator,
-        motion_type: MotionType,
-        register_name: char,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        let selection_change =
-            |editor_model: &mut EditorModel, ctx: &mut ModelContext<EditorModel>| {
-                let include_newline = *operator != VimOperator::Change;
-                editor_model.vim_visual_selection_range(motion_type, include_newline, ctx);
-            };
-        match operator {
-            VimOperator::Delete | VimOperator::Change => {
-                self.edit(
-                    ctx,
-                    Edits::new()
-                        .with_update_buffer(
-                            PlainTextEditorViewAction::Delete,
-                            EditOrigin::UserInitiated,
-                            |editor_model, ctx| {
-                                editor_model.insert("", None, ctx);
-                            },
-                        )
-                        .with_change_selections(selection_change)
-                        .with_before_buffer_edit(|editor_model, ctx| {
-                            editor_model.copy_selection_to_vim_register(
-                                register_name,
-                                motion_type,
-                                ctx,
-                            );
-                        })
-                        .with_post_buffer_edit_change_selections(|editor_model, ctx| {
-                            if motion_type == MotionType::Linewise {
-                                editor_model.cursor_line_start(false, ctx);
-                            }
-                        }),
-                );
-            }
-            VimOperator::ToggleCase | VimOperator::Lowercase | VimOperator::Uppercase => {
-                self.edit(
-                    ctx,
-                    Edits::new()
-                        .with_update_buffer(
-                            PlainTextEditorViewAction::InsertChar,
-                            EditOrigin::UserInitiated,
-                            |editor_model, ctx| {
-                                if operator == &VimOperator::ToggleCase {
-                                    editor_model.toggle_selection_case(ctx);
-                                } else if operator == &VimOperator::Lowercase {
-                                    editor_model.selection_to_lowercase(ctx);
-                                } else if operator == &VimOperator::Uppercase {
-                                    editor_model.selection_to_uppercase(ctx);
-                                }
-                            },
-                        )
-                        .with_change_selections(selection_change),
-                );
-            }
-            VimOperator::Yank => {
-                self.change_selections(ctx, |editor_model, ctx| {
-                    selection_change(editor_model, ctx);
-                    editor_model.copy_selection_to_vim_register(register_name, motion_type, ctx);
-                    editor_model.deselect(ctx);
-                });
-            }
-            VimOperator::ToggleComment => {
-                // Commenting is not enabled for the EditorView.
-            }
-        }
-    }
-
-    fn visual_paste(
-        &mut self,
-        motion_type: MotionType,
-        read_register_name: char,
-        write_register_name: char,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        let Some(RegisterContent {
-            text,
-            motion_type: yanked_motion_type,
-        }) = VimRegisters::handle(ctx).update(ctx, |registers, ctx| {
-            registers.read_from_register(read_register_name, ctx)
-        })
-        else {
-            return;
-        };
-        self.edit(
-            ctx,
-            Edits::new()
-                .with_update_buffer(
-                    PlainTextEditorViewAction::Paste,
-                    EditOrigin::UserInitiated,
-                    |editor_model, ctx| {
-                        editor_model.insert(&text, None, ctx);
-                    },
-                )
-                .with_change_selections(
-                    |editor_model: &mut EditorModel, ctx: &mut ModelContext<EditorModel>| {
-                        let include_newline = motion_type == MotionType::Linewise
-                            && yanked_motion_type == MotionType::Linewise;
-                        editor_model.vim_visual_selection_range(motion_type, include_newline, ctx);
-                    },
-                )
-                .with_before_buffer_edit(|editor_model, ctx| {
-                    editor_model.copy_selection_to_vim_register(
-                        write_register_name,
-                        motion_type,
-                        ctx,
-                    );
-                })
-                .with_post_buffer_edit_change_selections(|editor_model, ctx| {
-                    if motion_type == MotionType::Linewise {
-                        editor_model.cursor_line_start(false, ctx);
-                    }
-                }),
-        );
-    }
-
-    fn visual_text_object(&mut self, text_object: &VimTextObject, ctx: &mut ViewContext<Self>) {
-        self.change_selections(ctx, |editor_model, ctx| {
-            let buffer = editor_model.buffer(ctx);
-            // Text objects in visual mode actually change the selection tail from what we had set when we first entered visual mode.
-            // Once we figure out the bounds for the text object(s), store the new tails in this Vec.
-            let mut visual_tails = vec![];
-            let VimTextObject {
-                inclusion,
-                object_type,
-            } = text_object;
-
-            let mut new_selections = editor_model.selections(ctx).clone();
-            for selection in new_selections.iter_mut() {
-                let Ok(offset) = selection.head().to_char_offset(buffer) else {
-                    continue;
-                };
-                let selection_range = match (object_type, inclusion) {
-                    (TextObjectType::Word(word_type), TextObjectInclusion::Around) => {
-                        vim_a_word(buffer, offset, *word_type)
-                    }
-                    (TextObjectType::Word(word_type), TextObjectInclusion::Inner) => {
-                        vim_inner_word(buffer, offset, *word_type)
-                    }
-                    // `vim_a_paragraph` and `vim_inner_paragraph` do _not_ include the trailing
-                    // newline. For other operators, we rely on [`Self::extend_selection_linewise`]
-                    // to grow the range to include the newline, but we don't call that for visual
-                    // mode expansion of text objects.
-                    (TextObjectType::Paragraph, TextObjectInclusion::Around) => {
-                        vim_a_paragraph(buffer, offset).map(|range| range.start..range.end + 1)
-                    }
-                    (TextObjectType::Paragraph, TextObjectInclusion::Inner) => {
-                        vim_inner_paragraph(buffer, offset).map(|range| range.start..range.end + 1)
-                    }
-                    (TextObjectType::Quote(quote_type), TextObjectInclusion::Around) => {
-                        vim_a_quote(buffer, offset, *quote_type)
-                    }
-                    (TextObjectType::Quote(quote_type), TextObjectInclusion::Inner) => {
-                        vim_inner_quote(buffer, offset, *quote_type)
-                    }
-                    (TextObjectType::Block(bracket_type), TextObjectInclusion::Around) => {
-                        vim_a_block(buffer, offset, *bracket_type)
-                    }
-                    (TextObjectType::Block(bracket_type), TextObjectInclusion::Inner) => {
-                        vim_inner_block(buffer, offset, *bracket_type, false)
-                    }
-                };
-                let Some(Range { start, mut end }) = selection_range else {
-                    continue;
-                };
-                if end > start {
-                    end -= 1;
-                }
-                let Ok(mut end_point) = buffer.point_for_offset(end) else {
-                    continue;
-                };
-                // Cursor always snaps to column 0 on paragraph text objects.
-                if let TextObjectType::Paragraph = text_object.object_type {
-                    end_point.column = 0;
-                }
-                let Ok(new_head) = buffer.anchor_at(end_point, AnchorBias::Left) else {
-                    continue;
-                };
-                let Ok(new_tail) = buffer.anchor_at(start, AnchorBias::Left) else {
-                    continue;
-                };
-                selection.set_start(new_head.clone());
-                selection.set_end(new_head);
-                visual_tails.push(new_tail);
-            }
-            editor_model.change_selections(new_selections, ctx);
-            editor_model.vim_set_visual_tails(visual_tails);
-        });
-    }
-
-    fn backspace(&mut self, ctx: &mut ViewContext<Self>) {
-        self.backspace(ctx);
-    }
-
-    fn delete_forward(&mut self, ctx: &mut ViewContext<Self>) {
-        self.delete(ctx);
-    }
-
-    fn escape(&mut self, ctx: &mut ViewContext<Self>) {
-        self.escape(ctx);
-    }
-}
-
 impl EditorView {
     fn snapshot(&self, ctx: &AppContext) -> ViewSnapshot {
         let font_cache = ctx.font_cache();
@@ -2923,9 +1873,6 @@ impl EditorView {
             cached_buffer_points: self.cached_buffer_points.clone(),
 
             baseline_position_computation_method: self.baseline_position_computation_method.clone(),
-
-            #[cfg(feature = "voice_input")]
-            voice_input_state: self.voice_input_state.clone(),
 
             editor_height_shrink_delay: self.editor_height_shrink_delay.clone(),
         }
@@ -2976,23 +1923,6 @@ impl EditorView {
         Self::new_internal("", options, ctx)
     }
 
-    pub fn with_next_command_model(
-        self,
-        next_command_model: ModelHandle<NextCommandModel>,
-    ) -> Self {
-        Self {
-            next_command_model: Some(next_command_model),
-            ..self
-        }
-    }
-
-    pub fn with_context_model(self, context_model: ModelHandle<BlocklistAIContextModel>) -> Self {
-        Self {
-            context_model: Some(context_model),
-            ..self
-        }
-    }
-
     /// Creates an [`EditorView`] with the initial text
     /// equal to `base_text` and with behaviour specified by `options`.
     #[cfg(test)]
@@ -3020,28 +1950,6 @@ impl EditorView {
             },
         );
 
-        #[cfg(feature = "voice_input")]
-        {
-            use crate::workspaces::user_workspaces::UserWorkspaces;
-
-            ctx.subscribe_to_model(&UserWorkspaces::handle(ctx), |me, _handle, _event, ctx| {
-                me.update_voice_transcription_options(Self::voice_options(ctx), ctx);
-                // Re-render if teams-related data changed that may affect whether features such as voice input are enabled.
-                ctx.notify();
-            });
-
-            ctx.subscribe_to_model(
-                &AISettings::handle(ctx),
-                |editor, _, event, ctx| match event {
-                    AISettingsChangedEvent::VoiceInputEnabled { .. } => {
-                        editor.update_voice_transcription_options(Self::voice_options(ctx), ctx)
-                    }
-                    AISettingsChangedEvent::VoiceInputToggleKey { .. } => ctx.notify(),
-                    _ => {}
-                },
-            );
-        }
-
         let editor_model = ctx.add_model(|ctx| {
             EditorModel::new(
                 base_text.clone(),
@@ -3052,10 +1960,6 @@ impl EditorView {
             )
         });
         ctx.subscribe_to_model(&editor_model, Self::handle_model_event);
-
-        let vim_model = ctx.add_model(|_| VimModel::new());
-
-        ctx.subscribe_to_model(&vim_model, Self::handle_vim_event);
 
         let editor_settings_handle = &AppEditorSettings::handle(ctx);
         ctx.subscribe_to_model(
@@ -3083,75 +1987,6 @@ impl EditorView {
             },
         );
 
-        let ai_context_menu_state = if options.include_ai_context_menu {
-            let ai_context_menu = ctx.add_typed_action_view(AIContextMenu::new);
-            ctx.subscribe_to_view(
-                &ai_context_menu,
-                |me, _, event: &AIContextMenuEvent, ctx| {
-                    let is_udi_enabled =
-                        InputSettings::as_ref(ctx).is_universal_developer_input_enabled(ctx);
-                    let current_input_mode = if me.is_ai_input {
-                        InputType::AI
-                    } else {
-                        InputType::Shell
-                    };
-                    match event {
-                        AIContextMenuEvent::Close {
-                            item_count,
-                            query_length,
-                        } => {
-                            send_telemetry_from_ctx!(
-                                TelemetryEvent::AtMenuInteracted {
-                                    action: "cancelled".to_string(),
-                                    item_count: *item_count,
-                                    query_length: Some(*query_length),
-                                    is_udi_enabled,
-                                    current_input_mode,
-                                },
-                                ctx
-                            );
-
-                            ctx.emit(Event::SetAIContextMenuOpen(false));
-                            ctx.focus_self();
-                            ctx.notify();
-                        }
-                        AIContextMenuEvent::ResultAccepted {
-                            action,
-                            item_count,
-                            query_length,
-                        } => {
-                            send_telemetry_from_ctx!(
-                                TelemetryEvent::AtMenuInteracted {
-                                    action: "item_selected".to_string(),
-                                    item_count: *item_count,
-                                    query_length: Some(*query_length),
-                                    is_udi_enabled,
-                                    current_input_mode,
-                                },
-                                ctx
-                            );
-
-                            ctx.emit(Event::AcceptAIContextMenuItem(action.clone()));
-                            ctx.focus_self();
-                            ctx.notify();
-                        }
-                        AIContextMenuEvent::CategorySelected { category } => {
-                            ctx.emit(Event::SelectAIContextMenuCategory(*category));
-                            ctx.focus_self();
-                            ctx.notify();
-                        }
-                    }
-                },
-            );
-
-            Some(AIContextMenuState {
-                at_context_menu_button_mouse_handle: Default::default(),
-                ai_context_menu,
-            })
-        } else {
-            None
-        };
-
         Self {
             view_id: ctx.view_id(),
             editor_model,
@@ -3175,7 +2010,6 @@ impl EditorView {
             autocomplete_symbols_setting: *editor_settings_handle.as_ref(ctx).autocomplete_symbols,
             cursor_display_override,
             autosuggestion_state: None,
-            next_command_model: None,
             editor_height_shrink_delay: Arc::new(Mutex::new(EditorHeightShrinkDelay {
                 editor_height_before_shrink: 0.,
                 editor_height_shrink_start: None,
@@ -3188,8 +2022,6 @@ impl EditorView {
             soft_wrap: options.soft_wrap,
             placeholder_soft_wrap: options.placeholder_soft_wrap,
             base_buffer_text: base_text,
-            supports_vim_mode: options.supports_vim_mode,
-            vim_model,
             render_decorator_elements: options.render_decorator_elements,
             select_all_on_focus: options.select_all_on_focus,
             clear_selections_on_blur: options.clear_selections_on_blur,
@@ -3206,55 +2038,12 @@ impl EditorView {
             show_autosuggestion_ignore_button: *editor_settings_handle
                 .as_ref(ctx)
                 .show_autosuggestion_ignore_button,
-            #[cfg(feature = "voice_input")]
-            voice_transcription_button_mouse_handle: Default::default(),
-            #[cfg(feature = "voice_input")]
-            voice_input_state: Default::default(),
-            #[cfg(feature = "voice_input")]
-            interaction_state_before_voice: None,
-            #[cfg(feature = "voice_input")]
-            voice_transcription_options: Self::voice_options(ctx),
-            #[cfg(feature = "voice_input")]
-            voice_new_feature_popup: Self::create_voice_new_feature_popup(ctx),
-            is_ai_input: false,
             convert_newline_to_space: options.convert_newline_to_space,
-            context_model: None,
-            image_context_options: ImageContextOptions::Disabled,
-            image_context_button_mouse_handle: Default::default(),
-            ai_context_menu_state,
             delegate_paste_handling: options.delegate_paste_handling,
             drag_drop_path_transformer: options.drag_drop_path_transformer,
-            process_attached_images_future_handle: None,
             is_password: options.is_password,
             keymap_context_modifier: options.keymap_context_modifier,
         }
-    }
-
-    pub fn set_is_ai_input(&mut self, is_ai_input: bool, ctx: &mut ViewContext<Self>) {
-        self.is_ai_input = is_ai_input;
-        if !self.is_ai_input && !FeatureFlag::AtMenuOutsideOfAIMode.is_enabled() {
-            ctx.emit(Event::SetAIContextMenuOpen(false));
-        }
-        ctx.notify();
-    }
-
-    pub fn update_image_context_options(
-        &mut self,
-        options: ImageContextOptions,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        log::debug!("update_image_context_options: {options:?}");
-        self.image_context_options = options;
-        ctx.notify();
-    }
-
-    pub fn abort_attached_images_future_handle(&mut self, ctx: &mut ViewContext<Self>) {
-        if let Some(process_attached_images_future_handle) =
-            self.process_attached_images_future_handle.take()
-        {
-            process_attached_images_future_handle.abort();
-        }
-        ctx.emit(Event::ProcessingAttachedImages(false));
     }
 
     /// The replica ID of the collaborative buffer.
@@ -3455,14 +2244,6 @@ impl EditorView {
         buffer.to_point(char_offset)
     }
 
-    fn next_command_state<'a, A: ModelAsRef>(&self, ctx: &'a A) -> &'a NextCommandSuggestionState {
-        self.next_command_model
-            .as_ref()
-            .map_or(&NextCommandSuggestionState::None, |model| {
-                model.as_ref(ctx).get_state()
-            })
-    }
-
     /// Set an autosuggestion that is rendered natively within the editor as "ghosted" text. This
     /// autosuggestion will continue to be displayed as long as the text in the editor stays the
     /// same or a user inserts a prefix of autosuggestion text.
@@ -3492,54 +2273,6 @@ impl EditorView {
             });
 
             ctx.notify();
-        }
-    }
-
-    /// Clears any existing autosuggestions (intelligent or not) that weren't for the current input_type.
-    /// If there's an empty buffer, populates the input with an intelligent autosuggestion for the input_type.
-    pub fn maybe_populate_intelligent_autosuggestion(
-        &mut self,
-        input_type: InputType,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        // If our existing autosuggestion is not meant for the current input type, clear it.
-        if self
-            .autosuggestion_state
-            .as_ref()
-            .is_some_and(|state| !state.autosuggestion_type.matches_input_type(input_type))
-        {
-            self.clear_autosuggestion(ctx);
-        }
-        if input_type.is_ai() {
-            // The server does not return AI query suggestions currently.
-            // If we switched to AI input, clear the next command state.
-            // This way when switching back to shell input, there should be no next command suggestion populated.
-            self.clear_next_command_state(ctx);
-        } else if let Some(command) = self
-            .next_command_state(ctx)
-            .command_suggestion()
-            .map(|command| command.to_owned())
-        {
-            // Check if this suggestion is ignored before applying it
-            let is_ignored = IgnoredSuggestionsModel::as_ref(ctx)
-                .is_ignored(&command, SuggestionType::ShellCommand);
-
-            if !is_ignored {
-                // If input type is shell, populate with suggested shell command.
-                // The suggestion must contain the current buffer text as a prefix.
-                let Some(autosuggestion) = command.strip_prefix(self.buffer_text(ctx).as_str())
-                else {
-                    return;
-                };
-                self.set_autosuggestion(
-                    autosuggestion,
-                    AutosuggestionLocation::EndOfBuffer,
-                    AutosuggestionType::Command {
-                        was_intelligent_autosuggestion: true,
-                    },
-                    ctx,
-                );
-            }
         }
     }
 
@@ -3605,16 +2338,6 @@ impl EditorView {
             view.set_current_autosuggestion(None);
         });
 
-        ctx.notify();
-    }
-
-    /// Clears any next command state. Autosuggestion (ghosted text) is not cleared.
-    fn clear_next_command_state(&mut self, ctx: &mut ViewContext<Self>) {
-        if let Some(next_command_model) = &self.next_command_model {
-            next_command_model.update(ctx, |model, _| {
-                model.clear_state();
-            });
-        }
         ctx.notify();
     }
 
@@ -3694,14 +2417,6 @@ impl EditorView {
         interaction_state: InteractionState,
         ctx: &mut ViewContext<Self>,
     ) {
-        #[cfg(feature = "voice_input")]
-        if self.is_voice_input_active() {
-            // Voice has locked the editor to Selectable. Stash the requested
-            // state so it's restored correctly when voice ends.
-            self.interaction_state_before_voice = Some(interaction_state);
-            return;
-        }
-
         self.editor_model.update(ctx, |model, _| {
             model.set_interaction_state(interaction_state);
         });
@@ -3765,9 +2480,7 @@ impl EditorView {
     fn select(&mut self, arg: &SelectAction, ctx: &mut ViewContext<Self>) {
         self.maybe_commit_incomplete_ime_text(ctx);
         if self.can_select(ctx) {
-            if let SelectAction::Update { .. } | SelectAction::Extend { .. } = arg {
-                self.vim_force_insert_mode(ctx);
-            }
+            if let SelectAction::Update { .. } | SelectAction::Extend { .. } = arg {}
             match arg {
                 SelectAction::Begin { position, add } => {
                     self.begin_selection(position.point, position.clamp_direction, *add, ctx)
@@ -4014,7 +2727,6 @@ impl EditorView {
     pub fn select_line(&mut self, position: &DisplayPoint, ctx: &mut ViewContext<Self>) {
         let row = position.row();
 
-        self.vim_force_insert_mode(ctx);
         self.change_selections(ctx, |editor_model, ctx| {
             let buffer = editor_model.buffer(ctx);
             match buffer.line_len(row) {
@@ -4114,7 +2826,6 @@ impl EditorView {
     pub fn select_word(&mut self, position: &DisplayPoint, ctx: &mut ViewContext<Self>) {
         let position = *position;
 
-        self.vim_force_insert_mode(ctx);
         self.change_selections(ctx, |editor_model, ctx| {
             // SemanticSelection determines the editor's word definition via the policy
             let policy = SemanticSelection::as_ref(ctx).word_boundary_policy();
@@ -4324,14 +3035,9 @@ impl EditorView {
         );
     }
 
-    /// Clears editor buffer if the vim mode allows for it, but does not
+    /// Clears editor buffer, but does not
     /// clear the undo/redo stack.
     pub fn handle_ctrl_c(&mut self, ctx: &mut ViewContext<Self>) {
-        #[cfg(feature = "voice_input")]
-        {
-            self.stop_voice_input(true, ctx);
-        }
-
         #[cfg(windows)]
         // On Windows, if there is selected text, users expect ctrl-c to copy.
         if !self.selected_text(ctx).is_empty() {
@@ -4343,68 +3049,8 @@ impl EditorView {
             return;
         }
 
-        let terminal_view = ctx
-            .windows()
-            .active_window()
-            .and_then(|active_window| {
-                ctx
-                    // Need to get the workspace info since we don't have access to the terminal view
-                    // from the ClearBuffer action.
-                    .views_of_type::<Workspace>(active_window)
-                    .and_then(|views| views.first().cloned())
-            })
-            .and_then(|workspace| {
-                workspace
-                    .as_ref(ctx)
-                    .active_tab_pane_group()
-                    .as_ref(ctx)
-                    .active_session_view(ctx)
-            });
-
-        // If an agent is responding, we don't want ctrl+c to clear the persistent input.
-        let is_agent_responding = terminal_view
-            .as_ref()
-            .and_then(|terminal_view| {
-                BlocklistAIHistoryModel::as_ref(ctx).active_conversation(terminal_view.id())
-            })
-            .is_some_and(|conversation| {
-                conversation.status().is_in_progress() && conversation.exchange_count() > 0
-            });
-
-        // If there is a pending passive ai block, we don't want ctrl+c to clear the buffer.
-        let is_pending_passive_ai_block = terminal_view.is_some_and(|terminal_view| {
-            let terminal_model = terminal_view.as_ref(ctx).model.lock();
-            terminal_model
-                .block_list()
-                .last_non_hidden_ai_block_handle(ctx)
-                .is_some_and(|ai_block| {
-                    let block = ai_block.as_ref(ctx);
-                    // Ctrl+c should dismiss the passive ai block only if the keybindings for the block are not hidden.
-                    let is_pending_code_diff = block.find_undismissed_code_diff(ctx).is_some();
-                    let is_pending_suggested_prompt = block
-                        .pending_unit_test_suggestion(ctx)
-                        .is_some_and(|suggested_prompt| {
-                            !suggested_prompt.as_ref(ctx).is_keybindings_hidden()
-                        });
-                    block.is_passive_conversation(ctx)
-                        && (is_pending_code_diff || is_pending_suggested_prompt)
-                })
-        });
-
-        let mut cleared_buffer_len = 0;
-        if (!self.vim_mode_enabled(ctx)
-            || self
-                .vim_mode(ctx)
-                .is_some_and(|vim_mode| matches![vim_mode, VimMode::Normal | VimMode::Insert]))
-            && !is_agent_responding
-            && !is_pending_passive_ai_block
-        {
-            cleared_buffer_len = self.buffer_size(ctx).as_usize();
-            self.clear_buffer(ctx);
-        }
-        if !is_agent_responding || !is_pending_passive_ai_block {
-            self.vim_interrupt(ctx);
-        }
+        let cleared_buffer_len = self.buffer_size(ctx).as_usize();
+        self.clear_buffer(ctx);
 
         ctx.emit(Event::CtrlC { cleared_buffer_len });
     }
@@ -4948,10 +3594,6 @@ impl EditorView {
         );
     }
 
-    pub fn vim_mode_enabled(&self, ctx: &AppContext) -> bool {
-        self.supports_vim_mode && AppEditorSettings::as_ref(ctx).vim_mode_enabled()
-    }
-
     pub fn user_insert(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
         let should_autocomplete_symbols =
             self.autocomplete_symbols_allowed && self.autocomplete_symbols_setting;
@@ -4968,435 +3610,7 @@ impl EditorView {
         );
     }
 
-    fn voice_input_toggle_key_code(&self, ctx: &AppContext) -> Option<KeyCode> {
-        let ai_settings_handle = &AISettings::handle(ctx);
-        ai_settings_handle
-            .as_ref(ctx)
-            .voice_input_toggle_key
-            .value()
-            .to_key_code()
-    }
-
-    pub fn attach_files(&mut self, ctx: &mut ViewContext<Self>) {
-        let window_id = ctx.window_id();
-        let view_id = self.view_id;
-
-        let file_picker_config = FilePickerConfiguration::new().allow_multi_select();
-
-        let is_unsupported_model = self.image_context_options.is_unsupported_model();
-        let num_images_attached = self.image_context_options.num_images_attached();
-        let num_images_in_conversation = self.image_context_options.num_images_in_conversation();
-
-        ctx.open_file_picker(
-            move |result, ctx| {
-                match result {
-                    Ok(paths) => {
-                        // Split picked paths into image and non-image files by MIME type.
-                        let mut image_paths = Vec::new();
-                        let mut non_image_paths = Vec::new();
-                        for path in &paths {
-                            let mime = mime_guess::from_path(path)
-                                .first_or_octet_stream()
-                                .to_string();
-                            if CLIPBOARD_IMAGE_MIME_TYPES.contains(&mime.as_str()) {
-                                image_paths.push(path.clone());
-                            } else {
-                                non_image_paths.push(path.clone());
-                            }
-                        }
-
-                        // If the model doesn't support vision, show toast and clear images.
-                        if !image_paths.is_empty() && is_unsupported_model {
-                            ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                                toast_stack.add_ephemeral_toast(
-                                    DismissibleToast::error(
-                                        "The selected model does not support images as context."
-                                            .to_string(),
-                                    ),
-                                    window_id,
-                                    ctx,
-                                );
-                            });
-                            image_paths.clear();
-                        }
-
-                        // Apply image count limits.
-                        let num_images_user_attached = image_paths.len();
-                        let num_excess_images_by_query_limit = (image_paths.len()
-                            + num_images_attached)
-                            .saturating_sub(MAX_IMAGE_COUNT_FOR_QUERY);
-                        let num_excess_images_by_conversation_limit =
-                            (image_paths.len() + num_images_attached + num_images_in_conversation)
-                                .saturating_sub(MAX_IMAGES_PER_CONVERSATION);
-                        let num_excess_images = num_excess_images_by_query_limit
-                            .max(num_excess_images_by_conversation_limit);
-
-                        if num_excess_images > 0 {
-                            let limit_reason = if num_excess_images
-                                == num_excess_images_by_query_limit
-                            {
-                                format!("limit is {MAX_IMAGE_COUNT_FOR_QUERY} per query")
-                            } else {
-                                format!("limit is {MAX_IMAGES_PER_CONVERSATION} per conversation")
-                            };
-
-                            let message = if num_excess_images == 1 {
-                                format!("1 image wasn't attached - {limit_reason}.")
-                            } else {
-                                format!(
-                                    "{num_excess_images} images weren't attached - {limit_reason}."
-                                )
-                            };
-
-                            ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                                toast_stack.add_persistent_toast(
-                                    DismissibleToast::error(message),
-                                    window_id,
-                                    ctx,
-                                );
-                            });
-                        }
-
-                        // Process image paths (excluding excess).
-                        let image_paths_to_process: Vec<String> =
-                            image_paths[0..(image_paths.len() - num_excess_images)].to_vec();
-
-                        if !image_paths_to_process.is_empty() {
-                            ctx.dispatch_typed_action_for_view(
-                                window_id,
-                                view_id,
-                                &EditorAction::ReadAndProcessImagesAsync {
-                                    num_images_user_attached,
-                                    file_paths: image_paths_to_process,
-                                },
-                            );
-                        }
-
-                        // Process non-image file paths.
-                        if !non_image_paths.is_empty() {
-                            ctx.dispatch_typed_action_for_view(
-                                window_id,
-                                view_id,
-                                &EditorAction::ProcessNonImageFiles {
-                                    file_paths: non_image_paths,
-                                },
-                            );
-                        }
-                    }
-                    Err(err) => {
-                        ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                            toast_stack.add_persistent_toast(
-                                DismissibleToast::error(format!("{err}")),
-                                window_id,
-                                ctx,
-                            );
-                        });
-                    }
-                }
-            },
-            file_picker_config,
-        );
-
-        ctx.notify();
-    }
-
-    /// Reads and processes images asynchronously from file paths.
-    ///
-    /// This function reads image files from the given paths, validates they are supported formats,
-    /// and processes them for AI context attachment via `process_and_attach_images_as_ai_context`.
-    pub fn read_and_process_images_async(
-        &mut self,
-        num_images_user_attached: usize,
-        file_paths: Vec<String>,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if !self.image_context_options.is_enabled() {
-            if self.image_context_options.is_unsupported_model() {
-                let window_id = ctx.window_id();
-                ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                    toast_stack.add_ephemeral_toast(
-                        DismissibleToast::error(
-                            "The selected model does not support images as context".to_owned(),
-                        ),
-                        window_id,
-                        ctx,
-                    );
-                });
-            }
-            return;
-        }
-
-        let window_id = ctx.window_id();
-
-        ctx.spawn(
-            async move {
-                let mut images = vec![];
-                let mut num_unsupported_images: usize = 0;
-                let mut num_read_errors: usize = 0;
-
-                for path_str in &file_paths {
-                    match async_fs::read(path_str).await {
-                        Ok(bytes) => {
-                            let path = Path::new(path_str);
-                            let Some(file_name) = path
-                                .file_name()
-                                .and_then(|path| path.to_str())
-                                .map(|path| path.to_string())
-                            else {
-                                continue;
-                            };
-
-                            let mime_type = from_path(path).first_or_octet_stream().to_string();
-
-                            if !CLIPBOARD_IMAGE_MIME_TYPES.contains(&mime_type.as_str()) {
-                                num_unsupported_images += 1;
-                                continue;
-                            }
-
-                            images.push(AttachedImage {
-                                data: bytes,
-                                mime_type,
-                                file_name,
-                            });
-                        }
-                        Err(e) => {
-                            safe_error!(
-                                safe: ("Failed to read file: {e}"),
-                                full: ("Failed to read file {path_str}: {e}")
-                            );
-                            num_read_errors += 1;
-                        }
-                    }
-                }
-
-                (images, num_unsupported_images, num_read_errors)
-            },
-            move |this, (images, num_unsupported_images, num_read_errors), ctx| {
-                if num_unsupported_images > 0 {
-                    let message = if num_unsupported_images == 1 && num_images_user_attached == 1 {
-                        "Image cannot be attached - supported types are PNG, JPG, GIF, WEBP.".into()
-                    } else if num_unsupported_images == 1 {
-                        "1 image wasn't attached - supported types are PNG, JPG, GIF, WEBP.".into()
-                    } else {
-                        format!("{num_unsupported_images} images weren't attached - supported types are PNG, JPG, GIF, WEBP.")
-                    };
-
-                    ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                        toast_stack.add_persistent_toast(
-                            DismissibleToast::error(message),
-                            window_id,
-                            ctx,
-                        );
-                    });
-                }
-
-                if num_read_errors > 0 {
-                    let message = if num_read_errors == 1 && num_images_user_attached == 1 {
-                        "Image cannot be attached - failed to read file.".into()
-                    } else if num_read_errors == 1 {
-                        "1 image wasn't attached - failed to read file.".into()
-                    } else {
-                        format!("{num_read_errors} images weren't attached - failed to read files.")
-                    };
-
-                    ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                        toast_stack.add_persistent_toast(
-                            DismissibleToast::error(message),
-                            window_id,
-                            ctx,
-                        );
-                    });
-                }
-
-                if !images.is_empty() {
-                    this.process_and_attach_images_as_ai_context(num_images_user_attached, images, ctx);
-                }
-            },
-        );
-    }
-
-    /// Processes and attaches images to the AI context model.
-    ///
-    /// This function handles the final step of image attachment after validation,
-    /// updating the context model and UI state accordingly.
-    pub fn process_and_attach_images_as_ai_context(
-        &mut self,
-        num_images_user_attached: usize,
-        pending_images: Vec<AttachedImage>,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if !self.image_context_options.is_enabled() {
-            if self.image_context_options.is_unsupported_model() {
-                let window_id = ctx.window_id();
-                ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                    toast_stack.add_ephemeral_toast(
-                        DismissibleToast::error(
-                            "The selected model does not support images as context".to_owned(),
-                        ),
-                        window_id,
-                        ctx,
-                    );
-                });
-            }
-            return;
-        }
-
-        let is_udi_enabled = InputSettings::as_ref(ctx).is_universal_developer_input_enabled(ctx);
-
-        send_telemetry_from_ctx!(
-            TelemetryEvent::AttachedImagesToAgentModeQuery {
-                num_images: pending_images.len(),
-                is_udi_enabled,
-            },
-            ctx
-        );
-
-        self.process_attached_images_future_handle = Some(ctx.spawn(
-            async move {
-                let mut processed_pending_images = vec![];
-                let mut num_oversized_images: usize = 0;
-                let mut num_unprocessed_images: usize = 0;
-
-                for image in pending_images {
-                    let is_figma = is_figma_png(&image.data);
-
-                    let resized_image_bytes = match resize_image(&image.data) {
-                        Ok(resized_image_bytes) => resized_image_bytes,
-                        Err(err) => {
-                            num_unprocessed_images += 1;
-                            log::warn!("Error resizing attached image {err:?}");
-                            continue;
-                        }
-                    };
-
-                    if resized_image_bytes.len() > MAX_IMAGE_SIZE_BYTES {
-                        num_oversized_images += 1;
-                        continue;
-                    }
-
-                    let base64_str = general_purpose::STANDARD.encode(&resized_image_bytes);
-
-                    processed_pending_images.push(ImageContext {
-                        data: base64_str,
-                        mime_type: image.mime_type,
-                        file_name: image.file_name,
-                        is_figma,
-                    });
-                }
-
-                (
-                    num_oversized_images,
-                    num_unprocessed_images,
-                    processed_pending_images,
-                )
-            },
-            move |this, (num_oversized_images, num_unprocessed_images, pending_images), ctx| {
-                // Future was aborted
-                if this.process_attached_images_future_handle.is_none() {
-                    return;
-                }
-
-                let window_id = ctx.window_id();
-
-                if num_oversized_images > 0 {
-                    let message = if num_oversized_images == 1 && num_images_user_attached == 1 {
-                        "Image cannot be attached - file is too large.".into()
-                    } else if num_oversized_images == 1 {
-                        "1 image wasn't attached — file is too large.".into()
-                    } else {
-                        format!(
-                            "{num_oversized_images} images weren't attached — files are too large."
-                        )
-                    };
-
-                    ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                        toast_stack.add_persistent_toast(
-                            DismissibleToast::error(message),
-                            window_id,
-                            ctx,
-                        );
-                    });
-                }
-
-                if num_unprocessed_images > 0 {
-                    let message = if num_unprocessed_images == 1 && num_images_user_attached == 1 {
-                        "Image cannot be attached - error processing.".into()
-                    } else if num_unprocessed_images == 1 {
-                        "1 image wasn't attached - error processing.".into()
-                    } else {
-                        format!(
-                            "{num_unprocessed_images} images weren't attached - error processing."
-                        )
-                    };
-
-                    ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                        toast_stack.add_persistent_toast(
-                            DismissibleToast::error(message),
-                            window_id,
-                            ctx,
-                        );
-                    });
-                }
-
-                if let Some(context_model) = &this.context_model {
-                    context_model.update(ctx, |context_model, ctx| {
-                        context_model.append_pending_images(pending_images, ctx);
-                    });
-                }
-
-                ctx.emit(Event::ProcessingAttachedImages(false));
-            },
-        ));
-
-        ctx.emit(Event::ProcessingAttachedImages(true));
-    }
-
-    /// Stores non-image files selected via the file picker into the pending files context.
-    fn process_non_image_files(&mut self, file_paths: Vec<String>, ctx: &mut ViewContext<Self>) {
-        let attachments: Vec<PendingAttachment> = file_paths
-            .iter()
-            .filter_map(|path_str| {
-                let path = std::path::Path::new(path_str);
-                let file_name = path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .map(|s| s.to_string())?;
-                let mime_type = from_path(path).first_or_octet_stream().to_string();
-                Some(PendingAttachment::File(PendingFile {
-                    file_name,
-                    file_path: path.to_path_buf(),
-                    mime_type,
-                }))
-            })
-            .collect();
-
-        if let Some(context_model) = &self.context_model {
-            context_model.update(ctx, |context_model, ctx| {
-                context_model.append_pending_attachments(attachments, ctx);
-            });
-        }
-    }
-
-    /// Alternate path to Self::user_insert for when Vim mode is enabled. Forwards character
-    /// commands to the VimFSA for interpretation.
-    fn vim_user_insert(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
-        self.vim_model.update(ctx, |vim_model, ctx| {
-            for c in text.chars() {
-                vim_model.typed_character(c, ctx);
-            }
-        });
-        ctx.emit(Event::VimStatusUpdate)
-    }
-
     fn ime_commit(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
-        // If Vim is in Normal or Visual mode, we don't want to insert any text.
-        if matches!(
-            self.vim_mode(ctx),
-            Some(VimMode::Normal) | Some(VimMode::Visual(_))
-        ) {
-            return;
-        }
-
         self.edit(
             ctx,
             Edits::new().with_update_buffer(
@@ -5405,28 +3619,6 @@ impl EditorView {
                 |editor_model, ctx| editor_model.clear_marked_text_and_commit(text, ctx),
             ),
         )
-    }
-
-    /// Similar to Self::vim_user_insert, but for keystrokes which aren't represented by a char.
-    pub fn vim_keystroke(&mut self, keystroke: &Keystroke, ctx: &mut ViewContext<Self>) {
-        self.vim_model.update(ctx, |vim_model, ctx| {
-            vim_model.keypress(keystroke, ctx);
-        });
-        ctx.emit(Event::VimStatusUpdate)
-    }
-
-    /// Clears the VimFSA's pending command state and enters insert mode.
-    fn vim_force_insert_mode(&mut self, ctx: &mut ViewContext<Self>) {
-        self.vim_model.update(ctx, |vim, ctx| {
-            vim.force_insert_mode(ctx);
-        });
-    }
-
-    /// Clears the VimFSA's pending command state and switches modes if necessary.
-    fn vim_interrupt(&mut self, ctx: &mut ViewContext<Self>) {
-        self.vim_model.update(ctx, |vim, ctx| {
-            vim.interrupt(ctx);
-        });
     }
 
     fn add_non_expanding_space(&mut self, ctx: &mut ViewContext<Self>) {
@@ -5448,15 +3640,7 @@ impl EditorView {
                 EnterAction::InsertNewLineIfMultiLine if !self.single_line => {
                     self.newline_internal(ctx)
                 }
-                _ => {
-                    // On submitting a command for execution, we reset the Vim FSA
-                    // to Insert mode. Since the contents of the buffer will be cleared,
-                    // it makes more sense to put the user in a state where they can
-                    // immediately be ready to enter the next command.
-                    // This behavior mirrors bash and zsh's vi mode implementations.
-                    self.vim_force_insert_mode(ctx);
-                    ctx.emit(Event::Enter)
-                }
+                _ => ctx.emit(Event::Enter),
             }
         }
     }
@@ -5585,7 +3769,7 @@ impl EditorView {
     /// the characters in the selection.
     pub fn delete(&mut self, ctx: &mut ViewContext<Self>) {
         // Do not perform this edit if it would do nothing (to avoid adding to the UndoStack).
-        if self.single_cursor_at_buffer_end(false /* respect_line_cap */, ctx) {
+        if self.single_cursor_at_buffer_end(ctx) {
             return;
         }
         self.edit(
@@ -5737,7 +3921,6 @@ impl EditorView {
     }
 
     pub fn select_to_line_start(&mut self, ctx: &mut ViewContext<Self>) {
-        self.vim_force_insert_mode(ctx);
         self.change_selections(ctx, |editor_model, ctx| {
             editor_model.cursor_line_start(true, ctx);
         });
@@ -5865,7 +4048,6 @@ impl EditorView {
     }
 
     pub fn select_to_line_end(&mut self, ctx: &mut ViewContext<Self>) {
-        self.vim_force_insert_mode(ctx);
         self.change_selections(ctx, |editor_model, ctx| {
             editor_model.cursor_line_end(true, ctx);
         });
@@ -6021,7 +4203,6 @@ impl EditorView {
     }
 
     pub fn select_left(&mut self, ctx: &mut ViewContext<Self>) {
-        self.vim_force_insert_mode(ctx);
         self.change_selections(ctx, |editor_model, ctx| {
             let buffer = editor_model.buffer(ctx);
             let map = editor_model.display_map(ctx);
@@ -6081,15 +4262,8 @@ impl EditorView {
     }
 
     pub fn escape(&mut self, ctx: &mut ViewContext<Self>) {
-        if self.propagate_escape_key == PropagateAndNoOpEscapeKey::HandleFirst
-            && self.vim_mode_enabled(ctx)
-            && self.vim_has_pending(ctx)
-        {
-            self.vim_escape(ctx);
-        } else if self.can_select(ctx) {
-            if FeatureFlag::ClearAutosuggestionOnEscape.is_enabled()
-                && (!self.vim_mode_enabled(ctx) || self.vim_mode(ctx) == Some(VimMode::Normal))
-            {
+        if self.can_select(ctx) {
+            if FeatureFlag::ClearAutosuggestionOnEscape.is_enabled() {
                 self.clear_autosuggestion(ctx);
             }
 
@@ -6101,8 +4275,6 @@ impl EditorView {
                 });
             }
         }
-        #[cfg(feature = "voice_input")]
-        self.stop_voice_input(true, ctx);
     }
 
     fn delete_all(&mut self, direction: CutDirection, cut: bool, ctx: &mut ViewContext<Self>) {
@@ -6276,9 +4448,7 @@ impl EditorView {
         if self.single_cursor_at_autosuggestion_beginning(ctx) {
             self.insert_autosuggestion(move_single_word, ctx);
         } else {
-            if select {
-                self.vim_force_insert_mode(ctx);
-            }
+            if select {}
             self.change_selections(ctx, |editor_model, ctx| {
                 let buffer = editor_model.buffer(ctx);
                 let map = editor_model.display_map(ctx);
@@ -6315,9 +4485,7 @@ impl EditorView {
     }
 
     fn cursor_backward_one_word(&mut self, select: bool, ctx: &mut ViewContext<Self>) {
-        if select {
-            self.vim_force_insert_mode(ctx);
-        }
+        if select {}
         self.change_selections(ctx, |editor_model, ctx| {
             let buffer = editor_model.buffer(ctx);
             let map = editor_model.display_map(ctx);
@@ -6353,9 +4521,7 @@ impl EditorView {
     }
 
     fn cursor_forward_one_subword(&mut self, select: bool, ctx: &mut ViewContext<Self>) {
-        if select {
-            self.vim_force_insert_mode(ctx);
-        }
+        if select {}
         if self.single_cursor_at_autosuggestion_beginning(ctx) {
             self.insert_autosuggestion(
                 |text| {
@@ -6418,9 +4584,7 @@ impl EditorView {
     }
 
     fn cursor_backward_one_subword(&mut self, select: bool, ctx: &mut ViewContext<Self>) {
-        if select {
-            self.vim_force_insert_mode(ctx);
-        }
+        if select {}
         self.change_selections(ctx, |editor_model, ctx| {
             let buffer = editor_model.buffer(ctx);
             let map = editor_model.display_map(ctx);
@@ -6465,7 +4629,6 @@ impl EditorView {
     }
 
     pub fn select_right(&mut self, ctx: &mut ViewContext<Self>) {
-        self.vim_force_insert_mode(ctx);
         self.change_selections(ctx, |editor_model, ctx| {
             let buffer = editor_model.buffer(ctx);
             let map = editor_model.display_map(ctx);
@@ -6514,39 +4677,7 @@ impl EditorView {
         match self.propagate_horizontal_navigation_keys {
             PropagateHorizontalNavigationKeys::Always => true,
             PropagateHorizontalNavigationKeys::Never => false,
-            PropagateHorizontalNavigationKeys::AtBoundary => {
-                self.single_cursor_at_buffer_end(/* respect_line_cap */ false, ctx)
-            }
-        }
-    }
-
-    /// Vim keybinding-specific function to determine if an upward motion (i.e. `k`)
-    /// should be propagated to the parent View.
-    ///
-    /// When Vim keybindings are enabled,
-    /// j/k navigation should be prioritize in-editor navigation.
-    /// whereas arrow keys should propagate as usual.
-    fn vim_should_propagate_upward_navigation(&self, ctx: &mut ViewContext<Self>) -> bool {
-        match self.propagate_vertical_navigation_keys {
-            PropagateAndNoOpNavigationKeys::Never => false,
-            PropagateAndNoOpNavigationKeys::Always | PropagateAndNoOpNavigationKeys::AtBoundary => {
-                self.single_cursor_on_first_line(ctx)
-            }
-        }
-    }
-
-    /// Vim keybinding-specific function to determine if a downward motion (i.e. `j`)
-    /// should be propagated to the parent View.
-    ///
-    /// When Vim keybindings are enabled,
-    /// j/k navigation should be prioritize in-editor navigation.
-    /// whereas arrow keys should propagate as usual.
-    fn vim_should_propagate_downward_navigation(&self, ctx: &mut ViewContext<Self>) -> bool {
-        match self.propagate_vertical_navigation_keys {
-            PropagateAndNoOpNavigationKeys::Never => false,
-            PropagateAndNoOpNavigationKeys::Always | PropagateAndNoOpNavigationKeys::AtBoundary => {
-                self.single_cursor_on_last_line(ctx)
-            }
+            PropagateHorizontalNavigationKeys::AtBoundary => self.single_cursor_at_buffer_end(ctx),
         }
     }
 
@@ -6602,12 +4733,8 @@ impl EditorView {
             && self.first_selection(ctx).end().to_point(buffer).unwrap() == Point::new(0, 0)
     }
 
-    /// Check if there is only one cursor and if it is at the end of the editor. The "end" may
-    /// depend on if Vim mode is active and we're in normal mode, as the normal mode block cursor
-    /// cannot go past the final character as the beam cursor can. We call this limitation "line
-    /// capping". The `respect_line_cap` parameter being true means this Vim cursor behavior is
-    /// acknowledged.
-    pub fn single_cursor_at_buffer_end(&self, respect_line_cap: bool, ctx: &AppContext) -> bool {
+    /// Check if there is only one cursor and if it is at the end of the editor.
+    pub fn single_cursor_at_buffer_end(&self, ctx: &AppContext) -> bool {
         let single_cursor = self.editor_model.as_ref(ctx).is_single_cursor_only(ctx);
         if !single_cursor {
             return false;
@@ -6620,14 +4747,7 @@ impl EditorView {
             .to_point(buffer)
             .expect("There is always at least one selection");
         let at_max_row = max_point.row == cursor.row;
-        let at_max_col = if self.vim_mode(ctx) == Some(VimMode::Normal)
-            && respect_line_cap
-            && max_point.column > 0
-        {
-            max_point.column - 1 == cursor.column
-        } else {
-            max_point.column == cursor.column
-        };
+        let at_max_col = max_point.column == cursor.column;
         single_cursor && at_max_row && at_max_col
     }
 
@@ -6699,9 +4819,7 @@ impl EditorView {
     pub fn single_cursor_at_autosuggestion_beginning(&mut self, ctx: &AppContext) -> bool {
         if let Some(location) = self.autosuggestion_location() {
             match location {
-                AutosuggestionLocation::EndOfBuffer => {
-                    self.single_cursor_at_buffer_end(true /* respect_line_cap */, ctx)
-                }
+                AutosuggestionLocation::EndOfBuffer => self.single_cursor_at_buffer_end(ctx),
                 AutosuggestionLocation::Inline(line_ix) => {
                     if self.editor_model.as_ref(ctx).is_single_cursor_only(ctx) {
                         let buffer = self.editor_model.as_ref(ctx).buffer(ctx);
@@ -6796,7 +4914,6 @@ impl EditorView {
 
     pub fn select_up(&mut self, ctx: &mut ViewContext<Self>) {
         if !self.single_line {
-            self.vim_force_insert_mode(ctx);
             self.change_selections(ctx, |editor_model, ctx| {
                 let buffer = editor_model.buffer(ctx);
                 let map = editor_model.display_map(ctx);
@@ -6895,7 +5012,6 @@ impl EditorView {
 
     pub fn select_down(&mut self, ctx: &mut ViewContext<Self>) {
         if !self.single_line {
-            self.vim_force_insert_mode(ctx);
             self.change_selections(ctx, |editor_model, ctx| {
                 let buffer = editor_model.buffer(ctx);
                 let map = editor_model.display_map(ctx);
@@ -6944,7 +5060,6 @@ impl EditorView {
     pub fn select_all(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.emit(Event::EmacsBindingUsed);
 
-        self.vim_force_insert_mode(ctx);
         self.change_selections(ctx, |editor_model, ctx| {
             editor_model
                 .select_ranges_by_offset([CharOffset::zero()..editor_model.buffer_len(ctx)], ctx)
@@ -7505,12 +5620,6 @@ impl EditorView {
     }
 
     fn should_draw_cursors(&self, ctx: &AppContext) -> bool {
-        // Always draw cursors when voice input is active.
-        #[cfg(feature = "voice_input")]
-        if self.voice_input_state.is_active() {
-            return true;
-        }
-
         self.cursors_visible && self.focused_in_active_window(ctx) && self.can_edit(ctx)
     }
 
@@ -7524,14 +5633,12 @@ impl EditorView {
             EditorModelEvent::Edited { edit_origin } => {
                 // Update the autosuggestion state after an edit.
                 self.update_autosuggestion_state(ctx);
-                self.vim_maybe_enforce_cursor_line_cap(ctx);
                 self.accept_autosuggestion_keybinding_view
                     .update(ctx, |view, ctx| view.close_menu(ctx));
                 ctx.emit(Event::Edited(*edit_origin))
             }
             EditorModelEvent::BufferReplaced => ctx.emit(Event::BufferReplaced),
             EditorModelEvent::SelectionsChanged => {
-                self.vim_maybe_enforce_cursor_line_cap(ctx);
                 ctx.emit(Event::SelectionChanged);
             }
             EditorModelEvent::ShellCut(text) => {
@@ -7558,25 +5665,6 @@ impl EditorView {
         }
         *self.autoscroll_requested.lock() = true;
         ctx.notify();
-    }
-
-    /// When in Vim mode, specifically normal mode, the block cursor cannot go past the last
-    /// character on the line as the beam cursor can. We call this "line capping." This helper
-    /// method determines if line capping needs to be enforced, and if so, enforces it.
-    ///
-    /// TODO: ideally, this wouldn't be treated as a separate 'edit' from the 'edit' that was
-    /// produced by the initial user-action.
-    fn vim_maybe_enforce_cursor_line_cap(&mut self, ctx: &mut ViewContext<Self>) {
-        if let Some(VimMode::Normal) = self.vim_mode(ctx) {
-            if self.editor_model.as_ref(ctx).vim_needs_line_capping(ctx) {
-                self.edit(
-                    ctx,
-                    Edits::new().with_change_selections(|model, ctx| {
-                        model.vim_enforce_cursor_line_cap(ctx);
-                    }),
-                );
-            }
-        }
     }
 
     /// Returns an option around the string that represents the current state of whatever content
@@ -7667,182 +5755,6 @@ impl EditorView {
                 autosuggestion_type: autosuggestion_state.autosuggestion_type.clone(),
             }))
         }
-    }
-
-    /// If vim keybindings are enabled, return the [`VimMode`]. Otherwise, return None.
-    pub fn vim_mode(&self, ctx: &AppContext) -> Option<VimMode> {
-        self.vim_state(ctx).map(|state| state.mode)
-    }
-
-    /// If vim keybindings are enabled, return the [`VimState`]. Otherwise, return None.
-    pub fn vim_state<'a>(&self, ctx: &'a AppContext) -> Option<VimState<'a>> {
-        self.vim_mode_enabled(ctx)
-            .then(|| self.vim_model.as_ref(ctx).state())
-    }
-
-    /// Return whether the vim state has any pending commands or mode changes.
-    fn vim_has_pending(&self, ctx: &AppContext) -> bool {
-        self.vim_state(ctx).is_some_and(|vim_state| {
-            (vim_state.mode != VimMode::Normal) || (!vim_state.showcmd.is_empty())
-        })
-    }
-
-    /// Send the 'escape' keystroke to the VimFSA.
-    fn vim_escape(&mut self, ctx: &mut ViewContext<Self>) {
-        self.vim_keystroke(&Keystroke::parse("escape").expect("escape parses"), ctx)
-    }
-
-    fn vim_apply_insert_position(
-        &mut self,
-        position: &InsertPosition,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match position {
-            InsertPosition::AtCursor => {}
-            InsertPosition::AfterCursor => {
-                self.change_selections(ctx, |editor_model, ctx| {
-                    editor_model.move_cursors_by_offset(
-                        1,
-                        &Direction::Forward,
-                        /* keep_selection */ false,
-                        /* stop_at_line_boundary */ true,
-                        ctx,
-                    );
-                });
-            }
-            InsertPosition::LineFirstNonWhitespace => {
-                self.change_selections(ctx, |editor_model, ctx| {
-                    editor_model.cursor_line_start_non_whitespace(false, ctx);
-                });
-            }
-            InsertPosition::LineEnd => self.move_to_line_end_no_autosuggestions(ctx),
-            InsertPosition::LineAbove => self.newline_before(ctx),
-            InsertPosition::LineBelow => self.newline_after(ctx),
-        }
-    }
-
-    fn vim_set_visual_tail(&mut self, ctx: &mut ViewContext<Self>) {
-        self.editor_model.update(ctx, |editor_model, ctx| {
-            editor_model.vim_set_visual_tail_to_selection_heads(ctx);
-        });
-    }
-
-    fn vim_cursor_forward_word(
-        &mut self,
-        bound: WordBound,
-        word_type: WordType,
-        word_count: u32,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if self.single_cursor_at_autosuggestion_beginning(ctx) {
-            self.insert_autosuggestion(
-                |text| {
-                    let Ok(iter) = vim_word_iterator_from_offset(
-                        0,
-                        text,
-                        Direction::Forward,
-                        // NOTE: We use `WordBound::End` here instead of the `bound` parameter.
-                        // This converts a `w` motion to a `e` with the exact same reasoning that
-                        // Vim converts `cw` to `ce`, see docs:
-                        // https://vimhelp.org/motion.txt.html#WORD:~:text=before%20the%20fold.-,Special%20case,-%3A%20%22cw%22%20and
-                        WordBound::End,
-                        word_type,
-                    ) else {
-                        return CharOffset::zero();
-                    };
-                    iter.take(word_count as usize)
-                        .last()
-                        .map(|offset| {
-                            // We have to add 1 to the offset because the char the block cursor is
-                            // on should be included. The cursor line-capping will take care of
-                            // moving the cursor back 1 after the autosuggestion is partially
-                            // accepted.
-                            offset + 1
-                        })
-                        .unwrap_or(CharOffset::zero())
-                },
-                ctx,
-            );
-        } else {
-            self.change_selections(ctx, |editor_model, ctx| {
-                let buffer = editor_model.buffer(ctx);
-
-                let mut new_selections = editor_model.selections(ctx).clone();
-                for selection in new_selections.iter_mut() {
-                    let Ok(end_offset) = selection.end().to_char_offset(buffer) else {
-                        continue;
-                    };
-
-                    let Ok(boundaries) = vim_word_iterator_from_offset(
-                        end_offset,
-                        buffer,
-                        Direction::Forward,
-                        bound,
-                        word_type,
-                    ) else {
-                        continue;
-                    };
-
-                    let cursor = buffer
-                        .anchor_at(
-                            boundaries
-                                .take(word_count as usize)
-                                .last()
-                                .unwrap_or(end_offset),
-                            AnchorBias::Right,
-                        )
-                        .unwrap_or_else(|_| selection.end().clone());
-
-                    selection.set_selection(Selection::single_cursor(cursor));
-                    selection.goal_start_column = None;
-                    selection.goal_end_column = None;
-                }
-                editor_model.change_selections(new_selections, ctx);
-            });
-        }
-    }
-
-    fn vim_cursor_backward_word(
-        &mut self,
-        bound: WordBound,
-        word_type: WordType,
-        word_count: u32,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.change_selections(ctx, |editor_model, ctx| {
-            let buffer = editor_model.buffer(ctx);
-            let mut new_selections = editor_model.selections(ctx).clone();
-            for selection in new_selections.iter_mut() {
-                let Ok(end_offset) = selection.end().to_char_offset(buffer) else {
-                    continue;
-                };
-
-                let Ok(boundaries) = vim_word_iterator_from_offset(
-                    end_offset,
-                    buffer,
-                    Direction::Backward,
-                    bound,
-                    word_type,
-                ) else {
-                    continue;
-                };
-
-                let cursor = buffer
-                    .anchor_at(
-                        boundaries
-                            .take(word_count as usize)
-                            .last()
-                            .unwrap_or(end_offset),
-                        AnchorBias::Left,
-                    )
-                    .unwrap_or_else(|_| selection.end().clone());
-
-                selection.set_selection(Selection::single_cursor(cursor));
-                selection.goal_start_column = None;
-                selection.goal_end_column = None;
-            }
-            editor_model.change_selections(new_selections, ctx);
-        });
     }
 
     fn first_selection<'a, C: ModelAsRef>(&'a self, ctx: &'a C) -> &'a LocalSelection {
@@ -8000,111 +5912,6 @@ impl EditorView {
         })
     }
 
-    fn render_image_context_button(
-        &self,
-        disabled: bool,
-        tooltip_text: String,
-        icon_size: f32,
-        appearance: &Appearance,
-    ) -> Box<dyn Element> {
-        let button = icon_button(
-            appearance,
-            icons::Icon::Image,
-            false,
-            self.image_context_button_mouse_handle.clone(),
-        )
-        .with_tooltip_position(ButtonTooltipPosition::Above)
-        .with_tooltip(self.render_menu_button_tooltip(tooltip_text, appearance))
-        .with_style(UiComponentStyles {
-            width: Some(icon_size),
-            height: Some(icon_size),
-            padding: Some(Coords::uniform(icon_size / 10.)),
-            ..Default::default()
-        });
-
-        let button = if disabled {
-            button
-                .with_style(UiComponentStyles {
-                    font_color: Some(
-                        appearance
-                            .theme()
-                            .disabled_text_color(appearance.theme().background())
-                            .into(),
-                    ),
-                    ..Default::default()
-                })
-                .with_hovered_styles(UiComponentStyles {
-                    background: None,
-                    ..Default::default()
-                })
-                .build()
-                .with_cursor(Cursor::Arrow)
-        } else {
-            button
-                .build()
-                .on_click(move |ctx, _, _| {
-                    ctx.dispatch_typed_action(EditorAction::AttachFiles);
-                })
-                .with_cursor(Cursor::PointingHand)
-        };
-
-        button.finish()
-    }
-
-    pub fn render_ai_context_menu(&self) -> Option<Box<dyn Element>> {
-        if let Some(ai_context_menu_state) = &self.ai_context_menu_state {
-            Some(ChildView::new(&ai_context_menu_state.ai_context_menu).finish())
-        } else {
-            None
-        }
-    }
-
-    pub fn ai_context_menu(&self) -> Option<&ViewHandle<AIContextMenu>> {
-        self.ai_context_menu_state
-            .as_ref()
-            .map(|state| &state.ai_context_menu)
-    }
-
-    fn render_at_context_menu_button(
-        &self,
-        icon_size: f32,
-        appearance: &Appearance,
-    ) -> Option<Box<dyn Element>> {
-        let Some(ai_context_menu_state) = &self.ai_context_menu_state else {
-            return None;
-        };
-
-        let button = icon_button(
-            appearance,
-            icons::Icon::AtSign,
-            false,
-            ai_context_menu_state
-                .at_context_menu_button_mouse_handle
-                .clone(),
-        )
-        .with_style(UiComponentStyles {
-            width: Some(icon_size),
-            height: Some(icon_size),
-            padding: Some(Coords::uniform(icon_size / 10.)),
-            ..Default::default()
-        });
-        let button =
-            button
-                .with_tooltip_position(ButtonTooltipPosition::Above)
-                .with_tooltip(self.render_menu_button_tooltip(
-                    "Search files and directories".to_string(),
-                    appearance,
-                ))
-                .build()
-                .with_cursor(Cursor::PointingHand)
-                .on_click(move |ctx, _, _| {
-                    ctx.dispatch_typed_action(EditorAction::SetAIContextMenuOpen(true));
-                })
-                .finish();
-
-        Some(button)
-    }
-
     /// Commits the currently composed text from the IME (if there is any) to properly handle one of the following:
     /// - a new selection
     /// - clicking outside of the editor
@@ -8138,14 +5945,6 @@ impl EditorView {
             return;
         }
 
-        // If in Normal or Visual mode, we don't want to insert any text.
-        if matches!(
-            self.vim_mode(ctx),
-            Some(VimMode::Normal) | Some(VimMode::Visual(_))
-        ) {
-            return;
-        }
-
         let cursor_colors = (self.get_cursor_colors_fn)(ctx);
         self.edit(
             ctx,
@@ -8175,99 +5974,6 @@ impl EditorView {
         self.editor_model.update(ctx, |editor_model, ctx| {
             editor_model.clear_marked_text(ctx);
         });
-    }
-
-    /// If the editor should show any controls, render them.
-    /// Otherwise, return the child element.
-    fn render_controls(&self, ctx: &AppContext) -> Option<Box<dyn Element>> {
-        cfg_if::cfg_if! {
-            if #[cfg(feature = "voice_input")] {
-                let should_show_voice = self.voice_transcription_options.should_show_button();
-            } else {
-                let should_show_voice = false;
-            }
-        }
-        let input_settings = InputSettings::as_ref(ctx);
-        let is_universal_input_enabled = input_settings.is_universal_developer_input_enabled(ctx);
-        let is_any_ai_enabled = AISettings::as_ref(ctx).is_any_ai_enabled(ctx);
-        let should_show_image = !FeatureFlag::AgentView.is_enabled()
-            && self.image_context_options.should_show_button()
-            && !is_universal_input_enabled;
-        let should_show_at_context_menu = !FeatureFlag::AgentView.is_enabled()
-            && !is_universal_input_enabled
-            && is_any_ai_enabled
-            && {
-                if !self.is_ai_input {
-                    // In terminal mode, check the setting
-                    if !*InputSettings::as_ref(ctx).at_context_menu_in_terminal_mode {
-                        false
-                    } else {
-                        self.ai_context_menu_state
-                            .as_ref()
-                            .map(|state| state.ai_context_menu.as_ref(ctx).should_render(ctx))
-                            .unwrap_or(false)
-                    }
-                } else {
-                    // In AI mode, always allow if available
-                    self.ai_context_menu_state
-                        .as_ref()
-                        .map(|state| state.ai_context_menu.as_ref(ctx).should_render(ctx))
-                        .unwrap_or(false)
-                }
-            };
-
-        if !should_show_voice && !should_show_image && !should_show_at_context_menu {
-            return None;
-        }
-
-        let appearance = Appearance::as_ref(ctx);
-        let font_cache = ctx.font_cache();
-        let icon_size = self.line_height(font_cache, appearance);
-
-        let mut controls = Flex::row().with_main_axis_size(MainAxisSize::Min);
-
-        if should_show_at_context_menu {
-            let at_context_menu_button = self.render_at_context_menu_button(icon_size, appearance);
-            if let Some(at_context_menu_button) = at_context_menu_button {
-                controls.add_child(
-                    Container::new(at_context_menu_button)
-                        .with_margin_left(4.)
-                        .finish(),
-                );
-            }
-        }
-
-        if should_show_image {
-            controls.add_child(
-                Container::new(self.render_image_context_button(
-                    !self.image_context_options.is_enabled(),
-                    self.image_context_options.tooltip_text(),
-                    icon_size,
-                    appearance,
-                ))
-                .with_margin_left(4.)
-                .finish(),
-            );
-        }
-
-        #[cfg(feature = "voice_input")]
-        if should_show_voice {
-            controls.add_child(
-                Container::new(self.render_voice_transcription_button(icon_size, appearance, ctx))
-                    .with_margin_left(4.)
-                    .finish(),
-            );
-
-            if self.should_show_voice_new_feature_popup(ctx) {
-                controls.add_child(
-                    Container::new(ChildView::new(&self.voice_new_feature_popup).finish())
-                        .with_margin_left(4.)
-                        .finish(),
-                );
-            }
-        }
-
-        Some(controls.finish())
     }
 }
 
@@ -8349,22 +6055,6 @@ pub enum Event {
     TryToShowXRay(CommandXRayAnchor),
     HideXRay,
     InsertLastWordPrevCommand,
-    /// EditorView-initiated search experience, e.g. triggered by some Vim keybindings. The way the
-    /// parent view handles this will depend on the parent view.
-    Search {
-        /// For parent views that cycle through results, analogous to how Vim does it, indicate the
-        /// direction in which to cycle.
-        direction: Direction,
-        /// Sometimes there is no initial search time, as in "/" or "?", and sometimes there is, as
-        /// in "*" or "#".
-        term: Option<String>,
-    },
-    /// Open a menu (command-line mode) to accept an ex-command. See ":help :" in Vim.
-    ExCommand,
-    /// Notify subscribers that the VimFSA state may have changed. The EditorView itself doesn't
-    /// display status info for Vim. Parent views may show it instead and they need to get
-    /// notified.
-    VimStatusUpdate,
     /// Signifies that something has been pasted into the view
     Paste,
     MiddleClickPaste,
@@ -8375,14 +6065,6 @@ pub enum Event {
     EmacsBindingUsed,
     UpdatePeers {
         operations: Rc<Vec<CrdtOperation>>,
-    },
-    SetAIContextMenuOpen(bool),
-    AcceptAIContextMenuItem(AIContextMenuSearchableAction),
-    SelectAIContextMenuCategory(AIContextMenuCategory),
-    ProcessingAttachedImages(bool),
-    VoiceStateUpdated {
-        is_listening: bool,
-        is_transcribing: bool,
     },
     /// Request parent to process image file paths from drag-and-drop
     DroppedImageFiles(Vec<String>),
@@ -8453,22 +6135,6 @@ impl TypedActionView for EditorView {
             Scroll(position) => self.scroll(*position, ctx),
             Select(action) => self.select(action, ctx),
             UserInsert(text) => self.user_insert(text.as_ref(), ctx),
-            #[cfg(feature = "voice_input")]
-            ToggleVoiceInput(source) => {
-                self.toggle_voice_input(source, ctx);
-            }
-            AttachFiles => self.attach_files(ctx),
-            ReadAndProcessImagesAsync {
-                num_images_user_attached,
-                file_paths,
-            } => self.read_and_process_images_async(
-                *num_images_user_attached,
-                file_paths.clone(),
-                ctx,
-            ),
-            ProcessNonImageFiles { file_paths } => {
-                self.process_non_image_files(file_paths.clone(), ctx);
-            }
             Tab => self.tab(ctx),
             ShiftTab => self.shift_tab(ctx),
             Copy => self.copy(ctx),
@@ -8588,28 +6254,9 @@ impl TypedActionView for EditorView {
                 }
             }
             InsertAutosuggestion => self.insert_autosuggestion_from_action(ctx),
-            VimUserInsert(text) => self.vim_user_insert(text.as_ref(), ctx),
-            VimBackspace => self.vim_keystroke(
-                &Keystroke::parse("backspace").expect("backspace parses"),
-                ctx,
-            ),
-            VimEscape => self.vim_escape(ctx),
             EmacsBinding => ctx.emit(Event::EmacsBindingUsed),
             DragAndDropFiles(paths) => {
                 self.drag_and_drop_files(paths, ctx);
-            }
-            SetAIContextMenuOpen(open) => {
-                if !self.is_ai_input && *open {
-                    // In terminal mode, check the setting before opening
-                    let input_settings = InputSettings::as_ref(ctx);
-                    if *input_settings.at_context_menu_in_terminal_mode {
-                        ctx.emit(Event::SetAIContextMenuOpen(*open));
-                    }
-                    // If setting is false, don't emit the event to open the menu
-                } else {
-                    // In AI mode or when closing, always allow
-                    ctx.emit(Event::SetAIContextMenuOpen(*open));
-                }
             }
             ImeCommit(text) => self.ime_commit(text, ctx),
             SetMarkedText {
@@ -8668,46 +6315,32 @@ impl View for EditorView {
             self.soft_wrap,
             soft_wrap_state,
             self.placeholder_soft_wrap,
-            self.vim_mode(ctx),
             text_colors,
             editor_decorator_elements,
             local_selection_data,
             remote_selections_data,
             self.cursor_display_override,
-            self.voice_input_toggle_key_code(ctx),
         )
         .with_input_editor_icons(
             &self.accept_autosuggestion_keybinding_view,
             &self.autosuggestion_ignore_view,
             self.show_autosuggestion_keybinding_hint,
             self.show_autosuggestion_ignore_button,
-            self.next_command_state(ctx).is_cycling(),
+            false,
             ctx,
         );
-
-        #[cfg(feature = "voice_input")]
-        let editor_element = self.configure_editor_element_voice(editor_element, appearance);
 
         let hoverable = Hoverable::new(self.hover_handle.clone(), |_state| editor_element.finish())
             .with_cursor(Cursor::IBeam)
             .finish();
 
-        if let Some(controls) = self.render_controls(ctx) {
-            let mut row = Flex::row()
-                .with_main_axis_size(MainAxisSize::Max)
-                .with_cross_axis_alignment(CrossAxisAlignment::End);
-            row.add_child(Shrinkable::new(1., hoverable).finish());
-            row.add_child(controls);
-            row.finish()
-        } else {
-            hoverable
-        }
+        hoverable
     }
 
     fn keymap_context(&self, ctx: &AppContext) -> warpui::keymap::Context {
         let mut context = Self::default_keymap_context();
 
-        if self.single_cursor_at_buffer_end(false /* respect_line_cap */, ctx) {
+        if self.single_cursor_at_buffer_end(ctx) {
             context.set.insert("EditorView_SingleCursorBufferEnd");
         }
 
@@ -8718,17 +6351,6 @@ impl View for EditorView {
 
         if self.autosuggestion_state.is_some() {
             context.set.insert("Has_Autosuggestion");
-        }
-
-        if let Some(vim_mode) = self.vim_mode(ctx) {
-            context.set.insert("Vim");
-            if vim_mode == VimMode::Normal {
-                context.set.insert("VimNormalMode");
-            }
-        }
-
-        if self.is_ai_input {
-            context.set.insert("AIInput");
         }
 
         // Allow parent views to add additional flags to the context

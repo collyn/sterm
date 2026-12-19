@@ -88,3 +88,28 @@ where
     let coloru: ColorU = color.to_owned().into();
     coloru_to_hex_string(&coloru).serialize(serializer)
 }
+
+/// Serde adapter for `Option<ColorU>` stored as an optional `#rrggbb` string.
+pub mod option {
+    use super::{coloru_from_hex_string, coloru_to_hex_string};
+    use serde::{de, Deserialize, Deserializer, Serializer};
+    use warpui::color::ColorU;
+
+    pub fn serialize<S: Serializer>(
+        color: &Option<ColorU>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match color {
+            Some(color) => serializer.serialize_some(&coloru_to_hex_string(color)),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<ColorU>, D::Error> {
+        Option::<String>::deserialize(deserializer)?
+            .map(|s| coloru_from_hex_string(&s).map_err(de::Error::custom))
+            .transpose()
+    }
+}

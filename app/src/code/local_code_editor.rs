@@ -5,7 +5,7 @@
 //
 // LSP 全栈下线后,本文件不再承载任何 LSP / hover / goto-definition /
 // find-references / 诊断装饰相关逻辑;只保留文件 load/save、diff 接受/拒绝、
-// 选区上下文 tooltip、版本冲突横幅、TabConfig footer 等本地能力。
+// 选区上下文 tooltip、版本冲突横幅等本地能力。
 use std::{
     ops::Range,
     path::{Path, PathBuf},
@@ -44,7 +44,6 @@ use crate::{
 };
 use crate::{
     code::{
-        footer::{CodeFooterView, CodeFooterViewEvent},
         global_buffer_model::{BufferState, GlobalBufferModel},
         SaveOutcome,
     },
@@ -54,7 +53,6 @@ use crate::{
 };
 use ai::diff_validation::DiffType;
 use pathfinder_color::ColorU;
-use vim::vim::{MotionType, VimMode};
 use warp_core::ui::icons::Icon;
 
 use crate::workspace::WorkspaceAction;
@@ -95,8 +93,6 @@ pub enum LocalCodeEditorEvent {
     },
     DiffAccepted,
     DiffRejected,
-    /// Emitted when a user presses Escape in Vim Normal mode inside the embedded editor.
-    VimMinimizeRequested,
     /// Emitted when a user edits the file.
     UserEdited,
     /// Emitted when the diff status changes (e.g., line counts update).
@@ -124,10 +120,6 @@ pub enum LocalCodeEditorEvent {
     ViewportUpdated,
     /// Emitted when the render state layout has been updated.
     LayoutInvalidated,
-    /// TabConfig footer 上点击「/update-tab-config」后递到上层处理。
-    RunTabConfigSkill {
-        path: PathBuf,
-    },
     DelayedRenderingFlushed,
 }
 
@@ -177,6 +169,8 @@ pub struct LocalCodeEditorView {
     /// A marker for when the backing file has first been loaded. This is used to prevent applying
     /// a diff before it can be properly calculated.
     file_loaded: Condition,
+    /// Đã có bản gốc do nơi khác chỉ định (ví dụ panel Git), nên không lấy `HEAD` đè lên.
+    has_explicit_base: bool,
     /// Whether content was changed from its base.
     was_edited: bool,
     /// Content version of the base file state.
@@ -184,8 +178,6 @@ pub struct LocalCodeEditorView {
     conflict_banner_mouse_states: ConflictResolutionBannerMouseStates,
     /// Default directory to use for save dialogs when creating new files
     default_directory: Option<PathBuf>,
-    /// Footer for displaying TabConfig actions. Only created for tab config TOML files.
-    footer: Option<ViewHandle<CodeFooterView>>,
     /// Pending scroll position to apply after the file is loaded. This is used when
     /// `set_pending_scroll` is called before the file content has finished loading
     /// (e.g., in the GlobalBuffer path where content loads asynchronously).
@@ -211,9 +203,6 @@ impl LocalCodeEditorView {
                     me.was_edited = true;
                     ctx.emit(LocalCodeEditorEvent::UserEdited);
                 }
-            }
-            CodeEditorEvent::VimEscapeInNormalMode => {
-                ctx.emit(LocalCodeEditorEvent::VimMinimizeRequested);
             }
             CodeEditorEvent::EscapePressed => {}
             CodeEditorEvent::DiffUpdated => {
@@ -265,12 +254,12 @@ impl LocalCodeEditorView {
             metadata: None,
             enable_diff_nav_by_default,
             file_loaded: Condition::new(),
+            has_explicit_base: false,
             selection_as_context_tooltip: None,
             was_edited: false,
             base_content_version: None,
             conflict_banner_mouse_states: Default::default(),
             default_directory: None,
-            footer: None,
             pending_scroll_on_load: None,
         };
 
@@ -351,6 +340,15 @@ impl LocalCodeEditorView {
 
     pub fn set_default_directory(&mut self, directory: Option<PathBuf>) {
         self.default_directory = directory;
+    }
+
+    /// Shows this file's differences from `base` inline once the file has loaded.
+    pub fn compare_with_base(&mut self, base: String, ctx: &mut ViewContext<Self>) {
+        self.has_explicit_base = true;
+        ctx.spawn(self.file_loaded.wait(), move |me, _, ctx| {
+            me.editor
+                .update(ctx, |editor, ctx| editor.set_base(&base, true, ctx));
+        });
     }
 
     pub fn reset_with_state(&mut self, state: InitialBufferState, ctx: &mut ViewContext<Self>) {
@@ -476,6 +474,7 @@ impl LocalCodeEditorView {
     fn on_file_loaded(&mut self, ctx: &mut ViewContext<Self>) {
         self.apply_diffs_if_any(ctx);
         self.file_loaded.set();
+        self.mark_changes_against_git_head(ctx);
 
         // Apply any pending scroll position that was set before the file finished loading.
         if let Some(position) = self.pending_scroll_on_load.take() {
@@ -484,6 +483,40 @@ impl LocalCodeEditorView {
                 editor.set_pending_scroll(ScrollTrigger::new(position, version));
             });
         }
+    }
+
+    /// Lấy bản `HEAD` của file làm gốc để lề số dòng và minimap đánh dấu chỗ đã thay đổi, như
+    /// VS Code. Bỏ qua khi file không nằm trong git hoặc chưa được theo dõi, khi đây là editor
+    /// diff của code review, hoặc khi nơi khác đã chỉ định bản gốc.
+    fn mark_changes_against_git_head(&mut self, ctx: &mut ViewContext<Self>) {
+        if self.diff_type.is_some() || self.has_explicit_base {
+            return;
+        }
+        let Some(path) = self.file_path() else {
+            return;
+        };
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+            return;
+        };
+        let dir = dir.to_path_buf();
+        let spec = format!("HEAD:./{}", name.to_string_lossy());
+        ctx.spawn(
+            async move {
+                crate::util::git::run_git_command(&dir, &["show", &spec])
+                    .await
+                    .ok()
+            },
+            |me, base, ctx| {
+                let Some(base) = base else {
+                    return;
+                };
+                if me.has_explicit_base {
+                    return;
+                }
+                me.editor
+                    .update(ctx, |editor, ctx| editor.set_base(&base, true, ctx));
+            },
+        );
     }
 
     /// Updates the enablement state of the visible "add as context" gutter button based on the file state.
@@ -519,25 +552,6 @@ impl LocalCodeEditorView {
             terminal_target_fn,
         });
         self
-    }
-
-    /// Adds the TabConfig footer to the editor view if the file is a tab config TOML.
-    /// LSP 下线后,普通源码文件不再渲染 footer。
-    pub(crate) fn add_footer(&mut self, ctx: &mut ViewContext<Self>) {
-        let Some(path) = self.file_path() else {
-            return;
-        };
-        if !CodeFooterView::is_tab_config_path(path) {
-            return;
-        }
-        let path_buf = path.to_path_buf();
-        let footer = ctx.add_typed_action_view(|ctx| CodeFooterView::new(path_buf, ctx));
-        ctx.subscribe_to_view(&footer, |_, _, event, ctx| match event {
-            CodeFooterViewEvent::RunTabConfigSkill { path } => {
-                ctx.emit(LocalCodeEditorEvent::RunTabConfigSkill { path: path.clone() });
-            }
-        });
-        self.footer = Some(footer);
     }
 
     /// Unsubscribes from any existing GlobalBufferModel subscription and sets up a
@@ -905,23 +919,10 @@ impl LocalCodeEditorView {
         let mut line_range: Option<Range<LineCount>> = None;
         let mut selected_text: Option<String> = None;
         self.editor.update(ctx, |editor, ctx| {
-            // If we have a vim visual selection, update the editor model to use that as a selection range
-            let has_vim_visual = matches!(editor.vim_mode(ctx), Some(VimMode::Visual(_)));
-            if has_vim_visual {
-                editor.model.update(ctx, |model, ctx| {
-                    model.vim_visual_selection_range(MotionType::Linewise, false, ctx);
-                });
-            }
-
             if let Some((start, end)) = editor.selected_lines(ctx) {
                 // selected_lines() returns 1-indexed row numbers.
                 line_range = Some(LineCount::from(start as usize)..LineCount::from(end as usize));
                 selected_text = Some(editor.selected_text(ctx).unwrap_or_default());
-            }
-
-            // Enter normal mode
-            if has_vim_visual {
-                editor.enter_vim_normal_mode(ctx);
             }
         });
 
@@ -1084,18 +1085,7 @@ impl View for LocalCodeEditorView {
             }
         }
 
-        if let Some(footer) = &self.footer {
-            let mut col = Flex::column();
-
-            if self.editor.as_ref(app).needs_vertical_constraint() {
-                col.add_child(Shrinkable::new(1., stack.finish()).finish());
-            } else {
-                col.add_child(stack.finish());
-            }
-            col.with_child(ChildView::new(footer).finish()).finish()
-        } else {
-            stack.finish()
-        }
+        stack.finish()
     }
 }
 

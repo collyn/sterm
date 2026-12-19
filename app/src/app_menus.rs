@@ -4,8 +4,6 @@ use std::fs::File;
 use crate::default_terminal::DefaultTerminal;
 use crate::features::{runtime_flags_menu_items, FeatureFlag};
 use crate::report_if_error;
-use crate::root_view::OpenLaunchConfigArg;
-use crate::server::telemetry::LaunchConfigUiLocation;
 use crate::settings::{
     AISettings, BlockVisibilitySettings, DebugSettings, DefaultSessionMode, SelectionSettings,
 };
@@ -43,8 +41,6 @@ pub fn menu_bar(ctx: &mut AppContext) -> MenuBar {
         make_new_view_menu(ctx),
         make_new_tab_menu(ctx),
         make_new_blocks_menu(ctx),
-        make_new_ai_menu(ctx),
-        make_new_drive_menu(ctx),
         make_new_window_menu(),
         make_new_help_menu(),
     ])
@@ -117,13 +113,6 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
         ctx,
     )];
 
-    if !FeatureFlag::AvatarInTabBar.is_enabled() {
-        menu_items.push(updateable_custom_item_without_checkmark(
-            CustomAction::ToggleResourceCenter,
-            ctx,
-        ))
-    }
-
     menu_items.push(MenuItem::Separator);
 
     let preferences_menu_items = vec![
@@ -143,13 +132,6 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
         None,
         preferences_menu_items,
     )));
-
-    if FeatureFlag::Changelog.is_enabled() {
-        menu_items.push(updateable_custom_item_without_checkmark(
-            CustomAction::ViewChangelog,
-            ctx,
-        ));
-    }
 
     #[cfg(target_os = "macos")]
     {
@@ -316,19 +298,16 @@ fn make_new_edit_menu(ctx: &AppContext) -> Menu {
 
 fn make_new_view_menu(ctx: &AppContext) -> Menu {
     let mut items = vec![
-        updateable_custom_item_without_checkmark(CustomAction::ToggleWarpDrive, ctx),
+        updateable_custom_item_without_checkmark(CustomAction::ToggleLeftPanel, ctx),
         MenuItem::Separator,
         updateable_custom_item_without_checkmark(CustomAction::CommandPalette, ctx),
         updateable_custom_item_without_checkmark(CustomAction::NavigationPalette, ctx),
-        updateable_custom_item_without_checkmark(CustomAction::LaunchConfigPalette, ctx),
         updateable_custom_item_without_checkmark(CustomAction::FilesPalette, ctx),
-        updateable_custom_item_without_checkmark(CustomAction::ToggleConversationListView, ctx),
         updateable_custom_item_without_checkmark(CustomAction::ToggleProjectExplorer, ctx),
         updateable_custom_item_without_checkmark(CustomAction::ToggleGlobalSearch, ctx),
         MenuItem::Separator,
         updateable_custom_item_without_checkmark(CustomAction::History, ctx),
         updateable_custom_item_without_checkmark(CustomAction::CommandSearch, ctx),
-        updateable_custom_item_without_checkmark(CustomAction::Workflows, ctx),
         MenuItem::Separator,
         MenuItem::Custom(CustomMenuItem::new(
             &crate::t!("app-menu-toggle-mouse-reporting"),
@@ -453,39 +432,6 @@ fn make_new_tab_menu(ctx: &AppContext) -> Menu {
     Menu::new(&crate::t!("app-menu-tab"), items)
 }
 
-fn make_new_ai_menu(ctx: &AppContext) -> Menu {
-    let mut items = vec![updateable_custom_item_without_checkmark(
-        CustomAction::NewAgentModePane,
-        ctx,
-    )];
-
-    items.push(updateable_custom_item_without_checkmark(
-        CustomAction::AttachSelectionAsAgentModeContext,
-        ctx,
-    ));
-
-    items.extend([
-        MenuItem::Separator,
-        updateable_custom_item_without_checkmark(CustomAction::AISearch, ctx),
-    ]);
-
-    if FeatureFlag::AIRules.is_enabled() {
-        items.extend([
-            MenuItem::Separator,
-            updateable_custom_item_without_checkmark(CustomAction::OpenAIFactCollection, ctx),
-        ]);
-    }
-
-    if FeatureFlag::McpServer.is_enabled() && ContextFlag::ShowMCPServers.is_enabled() {
-        items.push(updateable_custom_item_without_checkmark(
-            CustomAction::OpenMCPServerCollection,
-            ctx,
-        ));
-    }
-
-    Menu::new(&crate::t!("app-menu-ai"), items)
-}
-
 fn make_new_blocks_menu(ctx: &AppContext) -> Menu {
     let mut items = vec![
         updateable_custom_item_without_checkmark(CustomAction::ClearBlocks, ctx),
@@ -520,31 +466,6 @@ fn make_new_blocks_menu(ctx: &AppContext) -> Menu {
     }
 
     Menu::new(&crate::t!("app-menu-blocks"), items)
-}
-
-fn make_new_drive_menu(ctx: &AppContext) -> Menu {
-    let mut items = vec![
-        updateable_custom_item_without_checkmark(CustomAction::NewPersonalWorkflow, ctx),
-        updateable_custom_item_without_checkmark(CustomAction::NewPersonalNotebook, ctx),
-        updateable_custom_item_without_checkmark(CustomAction::NewPersonalAIPrompt, ctx),
-    ];
-    items.push(updateable_custom_item_without_checkmark(
-        CustomAction::NewPersonalEnvVars,
-        ctx,
-    ));
-    items.extend([
-        MenuItem::Separator,
-        updateable_custom_item_without_checkmark(CustomAction::ToggleWarpDrive, ctx),
-        updateable_custom_item_without_checkmark(CustomAction::SearchDrive, ctx),
-        updateable_custom_item_without_checkmark(CustomAction::OpenAIFactCollection, ctx),
-        updateable_custom_item_without_checkmark(CustomAction::OpenMCPServerCollection, ctx),
-    ]);
-
-    // Zap Phase 2a: removed `Share pane contents` menu item (cloud
-    // sharing UI gone) — keeping the entry would render a clickable menu
-    // item that does nothing.
-
-    Menu::new(&crate::t!("app-menu-drive"), items)
 }
 
 /// Returns [`MenuItem`]s that aid debugging to be included in the Block menu.
@@ -856,44 +777,6 @@ fn make_new_help_menu() -> Menu {
     )
 }
 
-fn make_launch_config_menu_items(ctx: &mut AppContext) -> Vec<MenuItem> {
-    let mut launch_config_menu_items = vec![];
-
-    let launch_configs = WarpConfig::handle(ctx).as_ref(ctx).launch_configs();
-    for config in launch_configs {
-        launch_config_menu_items.push(MenuItem::Custom(CustomMenuItem::new(
-            &config.name,
-            enclose!((config) move |ctx| {
-                ctx.dispatch_global_action(
-                    "root_view:open_launch_config",
-                    &OpenLaunchConfigArg {
-                        launch_config: config.clone(),
-                        ui_location: LaunchConfigUiLocation::AppMenu,
-                        open_in_active_window: false,
-                    }
-                );
-                ctx.dispatch_global_action("workspace:save_app", &());
-            }),
-            no_updates,
-            None,
-        )));
-    }
-
-    if !launch_config_menu_items.is_empty() {
-        launch_config_menu_items.push(MenuItem::Separator);
-    }
-
-    // TODO(vorporeal): use non_updateable_custom_item() here instead
-    launch_config_menu_items.push(MenuItem::Custom(CustomMenuItem::new(
-        &crate::t!("app-menu-save-new"),
-        custom_action_dispatcher(CustomAction::SaveCurrentConfig),
-        no_updates,
-        custom_shortcut(CustomAction::SaveCurrentConfig),
-    )));
-
-    launch_config_menu_items
-}
-
 fn make_new_elements_menu_items(ctx: &AppContext) -> Vec<MenuItem> {
     // Dynamically assign the workspace:new_tab keystroke (cmd-t) to whichever item
     // matches the user's "Default mode for new sessions" setting. The non-default item
@@ -930,37 +813,6 @@ fn make_new_elements_menu_items(ctx: &AppContext) -> Vec<MenuItem> {
             },
             Some(Keystroke::parse("cmd-t").expect("Valid keystroke")),
         )),
-        MenuItem::Custom(CustomMenuItem::new(
-            &crate::t!("keybinding-desc-workspace-new-agent-tab"),
-            open_new_agent_tab_or_window,
-            move |_props: &MenuItemProperties, ctx: &mut AppContext| {
-                let mut changes = MenuItemPropertyChanges::default();
-                let (is_any_ai_enabled, is_default_session_mode_agent) = AISettings::handle(ctx)
-                    .read(ctx, |ai_settings, ctx| {
-                        let enabled = ai_settings.is_any_ai_enabled(ctx);
-                        let agent = enabled
-                            && ai_settings.default_session_mode(ctx) == DefaultSessionMode::Agent;
-                        (enabled, agent)
-                    });
-                if !is_any_ai_enabled {
-                    changes.disabled = Some(true);
-                    return changes;
-                }
-                let trigger = if is_default_session_mode_agent {
-                    Trigger::Custom(CustomAction::NewTab.into())
-                } else {
-                    Trigger::Custom(CustomAction::NewAgentTab.into())
-                };
-                let binding = ctx
-                    .get_key_bindings()
-                    .find(|b| b.trigger == &trigger || b.original_trigger == Some(&trigger));
-                if let Some(binding) = binding {
-                    changes.keystroke = Some(bindings::trigger_to_keystroke(binding.trigger));
-                }
-                changes
-            },
-            None,
-        )),
         non_updateable_custom_item(CustomAction::NewFile, ctx),
     ];
 
@@ -981,17 +833,6 @@ fn make_new_elements_menu_items(ctx: &AppContext) -> Vec<MenuItem> {
         Some(Keystroke::parse("cmd-shift-T").expect("Valid keystroke")),
     )));
 
-    new_elements_menu.push(MenuItem::Custom(CustomMenuItem::new_with_submenu(
-        &crate::t!("app-menu-launch-configurations"),
-        |_| (),
-        |_props, ctx| MenuItemPropertyChanges {
-            submenu: Some(Some(make_launch_config_menu_items(ctx))),
-            ..Default::default()
-        },
-        None,
-        vec![],
-    )));
-
     new_elements_menu
 }
 
@@ -1009,16 +850,6 @@ fn custom_action_dispatcher(action: CustomAction) -> impl Fn(&mut AppContext) + 
 fn open_new_default_tab_or_window(ctx: &mut AppContext) {
     if let Some(wid) = WindowManager::handle(ctx).as_ref(ctx).active_window() {
         ctx.dispatch_custom_action(CustomAction::NewTab, wid)
-    } else {
-        open_new_window(ctx)
-    }
-}
-
-/// Dispatch events to open an agent tab in the active window
-/// or make a new window if there is no active window.
-fn open_new_agent_tab_or_window(ctx: &mut AppContext) {
-    if let Some(wid) = WindowManager::handle(ctx).as_ref(ctx).active_window() {
-        ctx.dispatch_custom_action(CustomAction::NewAgentTab, wid)
     } else {
         open_new_window(ctx)
     }

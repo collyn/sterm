@@ -6,7 +6,6 @@ use warp::{
     integration_testing::{
         self,
         command_search::{assert_command_search_is_open, assert_history_filter_is_active},
-        input::assert_workflow_info_box_is_open,
         step::new_step_with_default_assertions,
         terminal::{assert_input_editor_contents, wait_until_bootstrapped_single_pane_for_tab},
         view_getters::single_input_view,
@@ -399,10 +398,6 @@ pub fn test_history_command_is_linked_to_local_workflow() -> Builder {
                 .add_named_assertion(
                     "Input contains selected history command",
                     assert_input_editor_contents(0, r#"[[ -n "foo" ]]"#),
-                )
-                .add_named_assertion(
-                    "Workflows info box is open",
-                    assert_workflow_info_box_is_open(0, 0),
                 ),
         )
 }

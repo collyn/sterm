@@ -4,8 +4,6 @@ use itertools::Itertools;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
 
-use crate::cloud_object::ObjectIdType;
-
 /// Convert ID enums into and from a hashed UUID.
 pub trait HashableId: Sized + Send + Sync {
     fn to_hash(&self) -> String;
@@ -80,13 +78,6 @@ impl SyncId {
         match self {
             Self::ClientId(id) => id.to_string(),
             Self::ServerId(id) => id.uid(),
-        }
-    }
-
-    pub fn sqlite_uid_hash(&self, object_id_type: ObjectIdType) -> String {
-        match self {
-            SyncId::ClientId(id) => id.sqlite_hash(),
-            SyncId::ServerId(id) => id.sqlite_type_and_uid_hash(object_id_type),
         }
     }
 
@@ -202,10 +193,6 @@ impl ServerId {
 
     pub fn uid(&self) -> ObjectUid {
         (*self).into()
-    }
-
-    pub fn sqlite_type_and_uid_hash(&self, object_id_type: ObjectIdType) -> HashedSqliteId {
-        format!("{}-{}", object_id_type.sqlite_prefix(), self)
     }
 }
 

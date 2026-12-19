@@ -1,8 +1,7 @@
-use vim::vim::VimMode;
 use warp_core::features::FeatureFlag;
-use warpui::{keymap::Keystroke, platform::WindowStyle, App};
+use warpui::{platform::WindowStyle, App};
 
-use crate::editor::{DisplayPoint, EditorOptions, EditorView};
+use crate::editor::{DisplayPoint, EditorView};
 
 use super::initialize_app;
 
@@ -98,93 +97,6 @@ fn test_set_marked_text_multiple_nonempty_selections() {
             }
             editor.ime_commit("प्यार", ctx);
             assert_eq!(editor.buffer_text(ctx), "प्यार is प्यार".to_owned());
-
-            editor
-        });
-    });
-}
-
-#[test]
-fn test_set_marked_text_vim_normal_mode() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        let _guard = FeatureFlag::ImeMarkedText.override_enabled(true);
-
-        app.add_window(WindowStyle::NotStealFocus, |ctx| {
-            let editor_options = EditorOptions {
-                supports_vim_mode: true,
-                ..Default::default()
-            };
-            let mut editor = EditorView::new_with_base_text(
-                "This text should remain unchanged",
-                editor_options,
-                ctx,
-            );
-
-            editor
-                .select_ranges(vec![DisplayPoint::new(0, 0)..DisplayPoint::new(0, 0)], ctx)
-                .unwrap();
-
-            // Set vim to normal mode.
-            editor.vim_keystroke(&Keystroke::parse("escape").unwrap(), ctx);
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-
-            // Simulate typing in "Om Shanti Om" into the IME and then selecting "ॐ शांति ॐ" as the candidate.
-            // Since we're in normal mode, we don't expect the text to change at all.
-            editor.set_marked_text("om shanti om", &(10..10), ctx);
-            assert_eq!(editor.selected_text(ctx), "");
-            assert_eq!(
-                editor.buffer_text(ctx),
-                "This text should remain unchanged".to_owned()
-            );
-            editor.ime_commit("ॐ शांति ॐ", ctx);
-            assert_eq!(
-                editor.buffer_text(ctx),
-                "This text should remain unchanged".to_owned()
-            );
-
-            editor
-        });
-    });
-}
-
-#[test]
-fn test_set_marked_text_vim_insert_mode() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        let _guard = FeatureFlag::ImeMarkedText.override_enabled(true);
-
-        app.add_window(WindowStyle::NotStealFocus, |ctx| {
-            let editor_options = EditorOptions {
-                supports_vim_mode: true,
-                ..Default::default()
-            };
-            let mut editor = EditorView::new_with_base_text(
-                " is the best Bollywood movie ever created.",
-                editor_options,
-                ctx,
-            );
-
-            editor
-                .select_ranges(vec![DisplayPoint::new(0, 0)..DisplayPoint::new(0, 0)], ctx)
-                .unwrap();
-
-            // Set vim to normal mode.
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Insert));
-
-            // Simulate typing in "Om Shanti Om" into the IME and then selecting "ॐ शांति ॐ" as the candidate.
-            // Since we're in insert mode, we don't expect the text to be inserted.
-            editor.set_marked_text("om shanti om", &(10..10), ctx);
-            assert_eq!(editor.selected_text(ctx), "om shanti om");
-            assert_eq!(
-                editor.buffer_text(ctx),
-                "om shanti om is the best Bollywood movie ever created.".to_owned()
-            );
-            editor.ime_commit("ॐ शांति ॐ", ctx);
-            assert_eq!(
-                editor.buffer_text(ctx),
-                "ॐ शांति ॐ is the best Bollywood movie ever created.".to_owned()
-            );
 
             editor
         });

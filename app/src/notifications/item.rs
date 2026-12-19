@@ -3,8 +3,6 @@ use instant::Instant;
 use uuid::Uuid;
 use warpui::EntityId;
 
-use crate::ai::agent::conversation::AIConversationId;
-use crate::ai::artifacts::Artifact;
 use crate::terminal::CLIAgent;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,12 +40,10 @@ impl NotificationFilter {
     }
 }
 
-/// 通知发出方。`Oz` 是 Zap 自家本地 BYOP agent;`CLI(...)` 是第三方 CLI agent
-/// (Claude Code / Codex / DeepSeek 等)。
+/// 通知发出方:第三方 CLI agent(Claude Code / Codex / DeepSeek 等)。
 #[derive(Debug, Clone, Copy)]
 #[allow(clippy::upper_case_acronyms)]
 pub enum NotificationSourceAgent {
-    Oz,
     CLI(CLIAgent),
 }
 
@@ -57,7 +53,6 @@ pub enum NotificationSourceAgent {
 /// - 清理(对话/会话关闭时一并清掉相关通知)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NotificationOrigin {
-    Conversation(AIConversationId),
     /// CLI session 按 terminal view id 区分(每个 pane 至多一个 CLI agent session)。
     CLISession(EntityId),
 }
@@ -75,7 +70,6 @@ pub struct NotificationItem {
     pub is_read: bool,
     pub created_at: Instant,
     pub terminal_view_id: EntityId,
-    pub artifacts: Vec<Artifact>,
     /// 通知关联的 git 分支。
     /// 有值时按"rich"布局渲染(头部多一行 branch);无值时回退到"simple"布局。
     pub branch: Option<String>,
@@ -100,7 +94,6 @@ impl NotificationItem {
         origin: NotificationOrigin,
         is_read: bool,
         terminal_view_id: EntityId,
-        artifacts: Vec<Artifact>,
         branch: Option<String>,
     ) -> Self {
         Self {
@@ -113,7 +106,6 @@ impl NotificationItem {
             is_read,
             created_at: Instant::now(),
             terminal_view_id,
-            artifacts,
             branch,
         }
     }

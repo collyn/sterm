@@ -131,6 +131,88 @@ impl WarpTheme {
         Fill::Solid(neutral_1(self))
     }
 
+    /// Background of the activity bar (the narrow icon column at the left edge).
+    pub fn activity_bar(&self) -> Fill {
+        self.surfaces()
+            .activity_bar
+            .map_or_else(|| self.surface_2(), Fill::Solid)
+    }
+
+    /// Background of the side panel (file tree, search).
+    pub fn side_bar(&self) -> Fill {
+        self.surfaces()
+            .side_bar
+            .map_or_else(|| self.surface_1(), Fill::Solid)
+    }
+
+    /// Background of the strip behind the tabs.
+    pub fn tab_bar(&self) -> Fill {
+        self.surfaces()
+            .tab_bar
+            .map_or_else(|| self.surface_2(), Fill::Solid)
+    }
+
+    /// Background of the selected tab.
+    pub fn tab_active(&self) -> Fill {
+        self.surfaces()
+            .tab_active
+            .map_or_else(|| self.background(), Fill::Solid)
+    }
+
+    /// Background of tabs that are not selected.
+    pub fn tab_inactive(&self) -> Fill {
+        self.surfaces()
+            .tab_inactive
+            .map_or_else(|| self.surface_2(), Fill::Solid)
+    }
+
+    /// Background of the main editor area.
+    pub fn editor_background(&self) -> Fill {
+        self.surfaces()
+            .editor
+            .map_or_else(|| self.background(), Fill::Solid)
+    }
+
+    /// Background of the terminal panel, set apart from the editor like in VS Code.
+    pub fn panel_background(&self) -> Fill {
+        self.surfaces()
+            .panel
+            .map_or_else(|| self.background(), Fill::Solid)
+    }
+
+    /// Background of the status bar.
+    pub fn status_bar(&self) -> Fill {
+        self.surfaces()
+            .status_bar
+            .map_or_else(|| self.accent(), Fill::Solid)
+    }
+
+    /// Text color on the status bar.
+    pub fn status_bar_foreground(&self) -> ColorU {
+        self.surfaces().status_bar_foreground.unwrap_or_else(|| {
+            pick_best_foreground_color(
+                self.status_bar().into_solid(),
+                self.foreground().into_solid(),
+                ColorU::white(),
+                MinimumAllowedContrast::Text,
+            )
+        })
+    }
+
+    /// Color of 1px separators between surfaces.
+    pub fn border(&self) -> ColorU {
+        self.surfaces()
+            .border
+            .unwrap_or_else(|| self.outline().into_solid())
+    }
+
+    /// Color of focus rings and the active-tab accent line.
+    pub fn focus_border(&self) -> ColorU {
+        self.surfaces()
+            .focus_border
+            .unwrap_or_else(|| self.accent().into_solid())
+    }
+
     pub fn cursor(&self) -> Fill {
         self.cursor.unwrap_or(self.accent())
     }

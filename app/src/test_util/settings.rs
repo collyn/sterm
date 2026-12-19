@@ -14,23 +14,22 @@ pub fn initialize_settings_for_tests_with_mode(
     is_sandboxed: bool,
 ) {
     use crate::{
-        drive::settings::WarpDriveSettings,
         search::command_search::settings::CommandSearchSettings,
         settings::{
-            app_icon::AppIconSettings, init_and_register_user_preferences,
-            manager::SettingsManager, AISettings, AccessibilitySettings, AliasExpansionSettings,
-            AppEditorSettings, BlockVisibilitySettings, CodeSettings, DebugSettings,
-            EmacsBindingsSettings, FontSettings, GPUSettings, InputModeSettings, InputSettings,
-            NativePreferenceSettings, PaneSettings, PreferencesSettings,
+            app_icon::AppIconSettings, app_installation_detection::UserAppInstallDetectionSettings,
+            init_and_register_user_preferences, language::LanguageSettings,
+            manager::SettingsManager, network::NetworkSettings, AISettings, AccessibilitySettings,
+            AliasExpansionSettings, AppEditorSettings, AutoupdateSettings, BlockVisibilitySettings,
+            CodeSettings, DebugSettings, EmacsBindingsSettings, FontSettings, GPUSettings,
+            InputModeSettings, InputSettings, NativePreferenceSettings, PaneSettings,
             SameLinePromptBlockSettings, ScrollSettings, SelectionSettings, SshSettings,
-            ThemeSettings, VimBannerSettings,
+            ThemeSettings, WarpDrivePrivacySettings,
         },
         terminal::{
             general_settings::GeneralSettings, keys_settings::KeysSettings,
             ligature_settings::LigatureSettings, safe_mode_settings::SafeModeSettings,
             session_settings::SessionSettings, settings::TerminalSettings,
-            shared_session::settings::SharedSessionSettings, warpify::settings::WarpifySettings,
-            BlockListSettings,
+            warpify::settings::WarpifySettings, BlockListSettings,
         },
         undo_close::UndoCloseSettings,
         user_config::WarpConfig,
@@ -51,11 +50,15 @@ pub fn initialize_settings_for_tests_with_mode(
     AppEditorSettings::register(app);
     BlockVisibilitySettings::register(app);
     BlockListSettings::register(app);
-    PreferencesSettings::register(app);
     CommandSearchSettings::register(app);
     DebugSettings::register(app);
     AppIconSettings::register(app);
     EmacsBindingsSettings::register(app);
+    LanguageSettings::register(app);
+    NetworkSettings::register(app);
+    AutoupdateSettings::register(app);
+    UserAppInstallDetectionSettings::register(app);
+    WarpDrivePrivacySettings::register(app);
 
     #[cfg(feature = "local_fs")]
     {
@@ -91,10 +94,7 @@ pub fn initialize_settings_for_tests_with_mode(
     PaneSettings::register(app);
     ThemeSettings::register(app);
     UndoCloseSettings::register(app);
-    VimBannerSettings::register(app);
-    WarpDriveSettings::register(app);
     WindowSettings::register(app);
-    SharedSessionSettings::register(app);
     CodeSettings::register(app);
     SemanticSelection::register(app);
 
@@ -103,6 +103,5 @@ pub fn initialize_settings_for_tests_with_mode(
         warpui_extras::secure_storage::register_noop("test", ctx);
 
         // Add settings models that are backed by secure storage, not user preferences.
-        ctx.add_singleton_model(ai::api_keys::ApiKeyManager::new);
     });
 }

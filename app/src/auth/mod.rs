@@ -338,15 +338,6 @@ impl AuthState {
         Some(false)
     }
 
-    /// Zap 本地用户永不会撞 Free Tier 限额。
-    pub fn is_anonymous_user_past_object_limit(
-        &self,
-        _object_type: crate::cloud_object::ObjectType,
-        _num_objects: usize,
-    ) -> Option<bool> {
-        Some(false)
-    }
-
     pub fn user_photo_url(&self) -> Option<String> {
         self.user
             .read()
@@ -591,7 +582,6 @@ impl warpui::TypedActionView for AuthOverrideWarningModal {
 #[derive(Debug)]
 pub enum AuthOverrideWarningModalEvent {
     Close,
-    BulkExport,
 }
 
 #[derive(Clone, Copy, Debug)]

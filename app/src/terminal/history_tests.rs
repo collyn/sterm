@@ -1,12 +1,8 @@
 use crate::{
-    ai::agent::conversation::AIConversationId,
     terminal::{
         model::{
-            block::{AgentInteractionMetadata, SerializedAIMetadata, SerializedBlock},
-            bootstrap::BootstrapStage,
             session::command_executor::testing::TestCommandExecutor,
             session::{BootstrapSessionType, Session, SessionId, SessionInfo},
-            test_utils::TestBlockBuilder,
         },
         shell::ShellType,
         History,
@@ -70,8 +66,6 @@ impl HistoryEntry {
             session_id: Some(session_id),
             exit_code: Some(ExitCode::from(0)),
             command: command.into(),
-            workflow_id: None,
-            workflow_command: None,
             pwd: None,
             start_ts: None,
             completed_ts: None,
@@ -91,8 +85,6 @@ impl HistoryEntry {
             session_id: None,
             exit_code: Some(exit_code.into()),
             command: command.into(),
-            workflow_id: None,
-            workflow_command: None,
             pwd: Some(pwd.into()),
             start_ts: None,
             completed_ts: None,
@@ -102,76 +94,6 @@ impl HistoryEntry {
             is_for_restored_block: false,
         }
     }
-}
-
-#[test]
-fn history_entry_for_restored_block_preserves_agent_execution() {
-    let mut block = TestBlockBuilder::new()
-        .with_bootstrap_stage(BootstrapStage::RestoreBlocks)
-        .build();
-    block.set_agent_interaction_mode_for_requested_command(
-        String::from("action-id").into(),
-        None,
-        AIConversationId::new(),
-    );
-
-    let entry = HistoryEntry::for_restored_block("ls".to_string(), &block);
-
-    assert!(entry.is_agent_executed);
-}
-
-#[test]
-fn history_entry_for_restored_block_does_not_treat_all_agent_interactions_as_agent_execution() {
-    let mut block = TestBlockBuilder::new()
-        .with_bootstrap_stage(BootstrapStage::RestoreBlocks)
-        .build();
-    block.set_agent_interaction_mode(AgentInteractionMetadata::new(
-        None,
-        AIConversationId::new(),
-        None,
-        None,
-        false,
-        false,
-    ));
-
-    let entry = HistoryEntry::for_restored_block("ls".to_string(), &block);
-
-    assert!(!entry.is_agent_executed);
-}
-
-#[test]
-fn history_entry_for_completed_block_preserves_agent_execution() {
-    let ai_metadata = serde_json::to_string(&SerializedAIMetadata::from(
-        AgentInteractionMetadata::new_hidden(
-            String::from("action-id").into(),
-            AIConversationId::new(),
-        ),
-    ))
-    .unwrap();
-    let block = SerializedBlock {
-        ai_metadata: Some(ai_metadata),
-        ..SerializedBlock::new_for_test("ls".as_bytes().to_vec(), vec![])
-    };
-
-    let entry = HistoryEntry::for_completed_block("ls".to_string(), &block);
-
-    assert!(entry.is_agent_executed);
-}
-
-#[test]
-fn history_entry_for_completed_block_does_not_treat_all_agent_interactions_as_agent_execution() {
-    let ai_metadata = serde_json::to_string(&SerializedAIMetadata::from(
-        AgentInteractionMetadata::new(None, AIConversationId::new(), None, None, false, false),
-    ))
-    .unwrap();
-    let block = SerializedBlock {
-        ai_metadata: Some(ai_metadata),
-        ..SerializedBlock::new_for_test("ls".as_bytes().to_vec(), vec![])
-    };
-
-    let entry = HistoryEntry::for_completed_block("ls".to_string(), &block);
-
-    assert!(!entry.is_agent_executed);
 }
 
 /// Initializes history for testing
@@ -774,8 +696,6 @@ fn append_command_with_rich_history_data() {
                 shell_host: Some(shell_host.clone()),
                 session_id: None,
                 git_branch: None,
-                workflow_id: None,
-                workflow_command: None,
                 is_agent_executed: false,
             },
             PersistedCommand {
@@ -788,8 +708,6 @@ fn append_command_with_rich_history_data() {
                 shell_host: Some(shell_host.clone()),
                 session_id: None,
                 git_branch: Some(String::from("foobar")),
-                workflow_id: None,
-                workflow_command: None,
                 is_agent_executed: false,
             },
         ];
@@ -820,8 +738,6 @@ fn append_command_with_rich_history_data() {
                         pwd: Some(String::from("/Users/andy/")),
                         start_ts: Some(start_ts_3),
                         completed_ts: Some(end_ts_3),
-                        workflow_id: None,
-                        workflow_command: None,
                         exit_code: Some(ExitCode::from(0)),
                         git_head: None,
                         shell_host: None,
@@ -834,8 +750,6 @@ fn append_command_with_rich_history_data() {
                         pwd: Some(String::from("/Users/andy/")),
                         start_ts: Some(start_ts_4),
                         completed_ts: Some(end_ts_4),
-                        workflow_id: None,
-                        workflow_command: None,
                         exit_code: Some(ExitCode::from(0)),
                         git_head: None,
                         shell_host: None,
@@ -857,8 +771,6 @@ fn append_command_with_rich_history_data() {
                         pwd: Some(String::from("/usr/bin")),
                         start_ts: Some(start_ts_2),
                         completed_ts: Some(end_ts_2),
-                        workflow_id: None,
-                        workflow_command: None,
                         exit_code: Some(ExitCode::from(0)),
                         git_head: Some(String::from("foobar")),
                         shell_host: Some(shell_host.clone()),
@@ -871,8 +783,6 @@ fn append_command_with_rich_history_data() {
                         pwd: Some(String::from("/Users/andy/")),
                         start_ts: Some(start_ts_3),
                         completed_ts: Some(end_ts_3),
-                        workflow_id: None,
-                        workflow_command: None,
                         exit_code: Some(ExitCode::from(0)),
                         git_head: None,
                         shell_host: None,
@@ -885,8 +795,6 @@ fn append_command_with_rich_history_data() {
                         pwd: Some(String::from("/Users/andy/")),
                         start_ts: Some(start_ts_4),
                         completed_ts: Some(end_ts_4),
-                        workflow_id: None,
-                        workflow_command: None,
                         exit_code: Some(ExitCode::from(0)),
                         git_head: None,
                         shell_host: None,
@@ -924,8 +832,6 @@ fn append_restored_command_doesnt_overwrite_rich_history() {
             shell_host: Some(shell_host),
             session_id: None,
             git_branch: None,
-            workflow_id: None,
-            workflow_command: None,
             is_agent_executed: false,
         }];
         let mut history_handle = app.add_model(|_| History::new(persisted_commands));
@@ -947,8 +853,6 @@ fn append_restored_command_doesnt_overwrite_rich_history() {
                     pwd: Some("/tmp".to_string()),
                     start_ts: Some(start_ts),
                     completed_ts: Some(end_ts),
-                    workflow_id: None,
-                    workflow_command: None,
                     exit_code: Some(ExitCode::from(0)),
                     git_head: None,
                     shell_host: None,
@@ -969,8 +873,6 @@ fn append_restored_command_doesnt_overwrite_rich_history() {
                         pwd: Some(String::from("/tmp")),
                         start_ts: Some(start_ts),
                         completed_ts: Some(end_ts),
-                        workflow_id: None,
-                        workflow_command: None,
                         exit_code: Some(ExitCode::from(0)),
                         git_head: None,
                         shell_host: None,

@@ -18,9 +18,8 @@ use super::keybindings::KeyBindingModifyingState;
 #[cfg(feature = "local_tty")]
 use super::settings_page::render_sub_sub_header;
 use super::settings_page::{
-    add_setting, build_reset_button, render_body_item_label, render_dropdown_item_label,
-    render_local_only_icon, Category, LocalOnlyIconState, MatchData, PageType, SettingsWidget,
-    TOGGLE_BUTTON_RIGHT_PADDING,
+    add_setting, build_reset_button, render_body_item_label, render_dropdown_item_label, Category,
+    LocalOnlyIconState, MatchData, PageType, SettingsWidget, TOGGLE_BUTTON_RIGHT_PADDING,
 };
 use super::settings_page::{
     render_body_item, render_dropdown_item, AdditionalInfo, SettingsPageMeta,
@@ -48,10 +47,9 @@ use crate::settings::{
     EnableSlashCommandsInTerminal, EnableSshAutoDiscovery, EnableSshWrapper,
     ErrorUnderliningEnabled, ExtraMetaKeys, GPUSettings, GlobalHotkeyMode, InputSettings,
     InputSettingsChangedEvent, LinuxSelectionClipboard, MiddleClickPasteEnabled,
-    MouseScrollMultiplier, PreferLowPowerGPU, PreferencesSettings, PreferredGraphicsBackend,
-    QuakeModeSettings, ScrollSettings, SelectionSettings, ShowAutosuggestionIgnoreButton,
-    ShowTerminalInputMessageBar, SshSettings, SyntaxHighlighting, TabBehavior, VimModeEnabled,
-    VimStatusBar, VimUnnamedSystemClipboard, DEFAULT_QUAKE_MODE_SIZE_PERCENTAGES,
+    MouseScrollMultiplier, PreferLowPowerGPU, PreferredGraphicsBackend, QuakeModeSettings,
+    ScrollSettings, SelectionSettings, ShowAutosuggestionIgnoreButton, ShowTerminalInputMessageBar,
+    SshSettings, SyntaxHighlighting, TabBehavior, DEFAULT_QUAKE_MODE_SIZE_PERCENTAGES,
     QUAKE_WINDOW_AUTOHIDE_SUPPORTED,
 };
 use crate::terminal::alt_screen_reporting::{
@@ -75,7 +73,6 @@ use crate::terminal::settings::{
 };
 use crate::terminal::{BlockListSettings, SnackbarEnabled};
 use crate::undo_close::UndoCloseSettings;
-use crate::user_config::{WarpConfig, WarpConfigUpdateEvent};
 use crate::util::bindings::{
     keybinding_name_to_display_string, reset_keybinding_to_default, set_custom_keybinding,
 };
@@ -471,54 +468,6 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
 
     toggle_binding_pairs.push(
         ToggleSettingActionPair::new(
-            &crate::t!("toggle-suffix-vim-keybindings"),
-            builder(SettingsAction::FeaturesPageToggle(
-                FeaturesPageAction::ToggleVimMode,
-            )),
-            context,
-            flags::VIM_MODE_CONTEXT_FLAG,
-        )
-        .is_supported_on_current_platform(
-            AppEditorSettings::as_ref(app)
-                .vim_mode
-                .is_supported_on_current_platform(),
-        ),
-    );
-
-    toggle_binding_pairs.push(
-        ToggleSettingActionPair::new(
-            &crate::t!("toggle-suffix-vim-clipboard"),
-            builder(SettingsAction::FeaturesPageToggle(
-                FeaturesPageAction::ToggleVimUnnamedSystemClipboard,
-            )),
-            &(context.to_owned() & id!(flags::VIM_MODE_CONTEXT_FLAG)),
-            flags::VIM_UNNAMED_SYSTEM_CLIPBOARD,
-        )
-        .is_supported_on_current_platform(
-            AppEditorSettings::as_ref(app)
-                .vim_unnamed_system_clipboard
-                .is_supported_on_current_platform(),
-        ),
-    );
-
-    toggle_binding_pairs.push(
-        ToggleSettingActionPair::new(
-            &crate::t!("toggle-suffix-vim-status-bar"),
-            builder(SettingsAction::FeaturesPageToggle(
-                FeaturesPageAction::ToggleVimStatusBar,
-            )),
-            &(context.to_owned() & id!(flags::VIM_MODE_CONTEXT_FLAG)),
-            flags::VIM_SHOW_STATUS_BAR,
-        )
-        .is_supported_on_current_platform(
-            AppEditorSettings::as_ref(app)
-                .vim_status_bar
-                .is_supported_on_current_platform(),
-        ),
-    );
-
-    toggle_binding_pairs.push(
-        ToggleSettingActionPair::new(
             &crate::t!("toggle-suffix-focus-reporting"),
             builder(SettingsAction::FeaturesPageToggle(
                 FeaturesPageAction::ToggleFocusReporting,
@@ -657,9 +606,6 @@ pub enum FeaturesPageAction {
     ToggleUseAudibleBell,
     ToggleShowTerminalZeroStateBlock,
     TogglePreferLowPowerGPU,
-    ToggleVimMode,
-    ToggleVimUnnamedSystemClipboard,
-    ToggleVimStatusBar,
     ActivationKeybindEditorClicked,
     ActivationKeybindEditorCancel,
     ActivationKeybindEditorSave,
@@ -701,7 +647,6 @@ pub enum FeaturesPageAction {
     SetPreferredGraphicsBackend(Option<GraphicsBackend>),
     SetNewTabPlacement(NewTabPlacement),
     SetDefaultSessionMode(DefaultSessionMode),
-    SetDefaultTabConfig(String),
     SearchForKeybinding(String),
     ToggleAutosuggestions,
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
@@ -1081,22 +1026,6 @@ impl FeaturesPageAction {
                     value: to_string(*terminal_settings.use_audible_bell),
                 }
             }
-            Self::ToggleVimMode => TelemetryEvent::FeaturesPageAction {
-                action: "ToggleVimMode".to_string(),
-                value: to_string(*AppEditorSettings::as_ref(ctx).vim_mode.value()),
-            },
-            Self::ToggleVimUnnamedSystemClipboard => TelemetryEvent::FeaturesPageAction {
-                action: "ToggleVimUnnamedSystemClipboard".to_string(),
-                value: to_string(
-                    *AppEditorSettings::as_ref(ctx)
-                        .vim_unnamed_system_clipboard
-                        .value(),
-                ),
-            },
-            Self::ToggleVimStatusBar => TelemetryEvent::FeaturesPageAction {
-                action: "ToggleVimStatusBar".to_string(),
-                value: to_string(*AppEditorSettings::as_ref(ctx).vim_status_bar.value()),
-            },
             Self::SetTabBehavior(tab_behavior) => TelemetryEvent::FeaturesPageAction {
                 action: "SetTabBehavior".to_string(),
                 value: format!("{tab_behavior:?}"),
@@ -1112,10 +1041,6 @@ impl FeaturesPageAction {
             Self::SetDefaultSessionMode(mode) => TelemetryEvent::FeaturesPageAction {
                 action: "SetDefaultSessionMode".to_string(),
                 value: format!("{mode:?}"),
-            },
-            Self::SetDefaultTabConfig(path) => TelemetryEvent::FeaturesPageAction {
-                action: "SetDefaultTabConfig".to_string(),
-                value: path.clone(),
             },
             Self::SearchForKeybinding(page_name) => TelemetryEvent::FeaturesPageAction {
                 action: "SearchForKeybinding".to_string(),
@@ -1781,46 +1706,11 @@ impl TypedActionView for FeaturesPageView {
                         .toggle_and_save_value(ctx));
                 })
             }
-            ToggleVimMode => AppEditorSettings::handle(ctx).update(ctx, |editor_settings, ctx| {
-                editor_settings
-                    .vim_mode
-                    .toggle_and_save_value(ctx)
-                    .expect("failed to serialize VimMode");
-                ctx.notify();
-            }),
-            ToggleVimUnnamedSystemClipboard => {
-                AppEditorSettings::handle(ctx).update(ctx, |editor_settings, ctx| {
-                    editor_settings
-                        .vim_unnamed_system_clipboard
-                        .toggle_and_save_value(ctx)
-                        .expect("failed to serialize VimUnnamedSystemClipboard");
-                    ctx.notify();
-                })
-            }
-            ToggleVimStatusBar => {
-                AppEditorSettings::handle(ctx).update(ctx, |editor_settings, ctx| {
-                    editor_settings
-                        .vim_status_bar
-                        .toggle_and_save_value(ctx)
-                        .expect("failed to serialize VimStatusBar");
-                    ctx.notify();
-                })
-            }
             SetTabBehavior(tab_behavior) => self.set_tab_behavior_setting(tab_behavior, ctx),
             SetNewTabPlacement(new_tab_placement) => {
                 self.set_new_tab_placement(new_tab_placement, ctx)
             }
             SetDefaultSessionMode(mode) => self.set_default_session_mode(mode, ctx),
-            SetDefaultTabConfig(path) => {
-                AISettings::handle(ctx).update(ctx, |ai_settings, ctx| {
-                    report_if_error!(ai_settings
-                        .default_session_mode_internal
-                        .set_value(DefaultSessionMode::TabConfig, ctx));
-                    report_if_error!(ai_settings
-                        .default_tab_config_path
-                        .set_value(path.clone(), ctx));
-                });
-            }
             SearchForKeybinding(query) => {
                 ctx.emit(FeaturesSettingsPageEvent::SearchForKeybinding(
                     query.clone(),
@@ -2189,16 +2079,6 @@ impl FeaturesPageView {
         let default_session_mode_dropdown = ctx.add_typed_action_view(FilterableDropdown::new);
         Self::update_default_session_mode_dropdown(default_session_mode_dropdown.clone(), ctx);
 
-        ctx.subscribe_to_model(&WarpConfig::handle(ctx), |me, _, event, ctx| {
-            if matches!(event, WarpConfigUpdateEvent::TabConfigs) {
-                Self::update_default_session_mode_dropdown(
-                    me.default_session_mode_dropdown.clone(),
-                    ctx,
-                );
-                ctx.notify();
-            }
-        });
-
         #[cfg(feature = "local_fs")]
         let external_editor_view = ctx.add_typed_action_view(features::ExternalEditorView::new);
 
@@ -2551,8 +2431,6 @@ impl FeaturesPageView {
             general_widgets.push(Box::new(DefaultTerminalWidget::default()));
         }
 
-        let app_editor_settings = AppEditorSettings::as_ref(ctx);
-
         let notifications_widgets: Vec<Box<dyn SettingsWidget<View = Self>>> =
             vec![Box::new(DesktopNotificationsWidget::default())];
 
@@ -2624,15 +2502,8 @@ impl FeaturesPageView {
             keys_widgets.push(Box::new(GlobalHotkeyWidget::default()));
         }
 
-        let mut text_editing_widgets: Vec<Box<dyn SettingsWidget<View = Self>>> =
+        let text_editing_widgets: Vec<Box<dyn SettingsWidget<View = Self>>> =
             vec![Box::new(AutocompleteSymbolsWidget::default())];
-
-        if app_editor_settings
-            .vim_mode
-            .is_supported_on_current_platform()
-        {
-            text_editing_widgets.push(Box::new(VimModeWidget::default()));
-        }
 
         let mut editor_widgets: Vec<Box<dyn SettingsWidget<View = Self>>> = vec![];
 
@@ -3363,13 +3234,10 @@ impl FeaturesPageView {
 
                 let ai_settings = AISettings::as_ref(ctx);
                 let current_mode = ai_settings.default_session_mode(ctx);
-                let current_tab_config_path = ai_settings.default_tab_config_path().to_string();
 
-                // Build items: built-in modes (skip TabConfig since configs are listed individually,
-                // and skip DockerSandbox when its feature flag is disabled).
+                // Build items: skip DockerSandbox when its feature flag is disabled.
                 let docker_sandbox_enabled = FeatureFlag::LocalDockerSandbox.is_enabled();
-                let mut items: Vec<DropdownItem<FeaturesPageAction>> = DefaultSessionMode::iter()
-                    .filter(|val| *val != DefaultSessionMode::TabConfig)
+                let items: Vec<DropdownItem<FeaturesPageAction>> = DefaultSessionMode::iter()
                     .filter(|val| {
                         *val != DefaultSessionMode::DockerSandbox || docker_sandbox_enabled
                     })
@@ -3383,34 +3251,10 @@ impl FeaturesPageView {
                     })
                     .collect();
 
-                // Append each loaded tab config
-                let tab_configs = WarpConfig::as_ref(ctx).tab_configs().to_vec();
-                for config in &tab_configs {
-                    if let Some(path) = &config.source_path {
-                        items.push(DropdownItem::new(
-                            config.name.clone(),
-                            FeaturesPageAction::SetDefaultTabConfig(
-                                path.to_string_lossy().into_owned(),
-                            ),
-                        ));
-                    }
-                }
-
                 dropdown.set_items(items, ctx);
 
                 // Select the currently active item.
-                let selected_name = match current_mode {
-                    DefaultSessionMode::TabConfig => tab_configs
-                        .iter()
-                        .find(|c| {
-                            c.source_path
-                                .as_ref()
-                                .is_some_and(|p| p.to_string_lossy() == current_tab_config_path)
-                        })
-                        .map(|c| c.name.clone())
-                        .unwrap_or_else(|| DefaultSessionMode::Terminal.display_name().to_string()),
-                    other => other.display_name().to_string(),
-                };
+                let selected_name = current_mode.display_name().to_string();
                 dropdown.set_selected_by_name(&selected_name, ctx);
             },
         );
@@ -5810,117 +5654,6 @@ impl SettingsWidget for MiddleClickPasteWidget {
 }
 
 #[derive(Default)]
-struct VimModeWidget {
-    enabled_switch_state: SwitchStateHandle,
-    clipboard_switch_state: SwitchStateHandle,
-    status_bar_switch_state: SwitchStateHandle,
-}
-
-impl SettingsWidget for VimModeWidget {
-    type View = FeaturesPageView;
-
-    fn search_terms(&self) -> &str {
-        "vim mode keybindings"
-    }
-
-    fn render(
-        &self,
-        view: &Self::View,
-        appearance: &Appearance,
-        app: &AppContext,
-    ) -> Box<dyn Element> {
-        let ui_builder = appearance.ui_builder();
-        let mut column = Flex::column();
-
-        let app_editor_settings = AppEditorSettings::as_ref(app);
-        let vim_mode_enabled = *app_editor_settings.vim_mode.value();
-        column.add_child(render_body_item::<FeaturesPageAction>(
-            crate::t!("settings-features-vim-mode"),
-            None,
-            LocalOnlyIconState::for_setting(
-                VimModeEnabled::storage_key(),
-                VimModeEnabled::sync_to_cloud(),
-                &mut view
-                    .button_mouse_states
-                    .local_only_icon_tooltip_states
-                    .borrow_mut(),
-                app,
-            ),
-            ToggleState::Enabled,
-            appearance,
-            ui_builder
-                .switch(self.enabled_switch_state.clone())
-                .check(vim_mode_enabled)
-                .build()
-                .on_click(move |ctx, _, _| {
-                    ctx.dispatch_typed_action(FeaturesPageAction::ToggleVimMode);
-                })
-                .finish(),
-            None,
-        ));
-
-        if vim_mode_enabled {
-            let unnamed_system_clipboard =
-                *app_editor_settings.vim_unnamed_system_clipboard.value();
-
-            let clipboard_switch = ui_builder
-                .switch(self.clipboard_switch_state.clone())
-                .check(unnamed_system_clipboard)
-                .build()
-                .on_click(move |ctx, _, _| {
-                    ctx.dispatch_typed_action(FeaturesPageAction::ToggleVimUnnamedSystemClipboard);
-                })
-                .finish();
-            let clipboard_setting = view.render_setting_subgroup_item(
-                appearance,
-                LocalOnlyIconState::for_setting(
-                    VimUnnamedSystemClipboard::storage_key(),
-                    VimUnnamedSystemClipboard::sync_to_cloud(),
-                    &mut view
-                        .button_mouse_states
-                        .local_only_icon_tooltip_states
-                        .borrow_mut(),
-                    app,
-                ),
-                clipboard_switch,
-                crate::t!("settings-features-vim-system-clipboard"),
-            );
-
-            let vim_status_bar = *app_editor_settings.vim_status_bar.value();
-            let status_bar_switch = ui_builder
-                .switch(self.status_bar_switch_state.clone())
-                .check(vim_status_bar)
-                .build()
-                .on_click(move |ctx, _, _| {
-                    ctx.dispatch_typed_action(FeaturesPageAction::ToggleVimStatusBar);
-                })
-                .finish();
-            let status_bar_setting = view.render_setting_subgroup_item(
-                appearance,
-                LocalOnlyIconState::for_setting(
-                    VimStatusBar::storage_key(),
-                    VimStatusBar::sync_to_cloud(),
-                    &mut view
-                        .button_mouse_states
-                        .local_only_icon_tooltip_states
-                        .borrow_mut(),
-                    app,
-                ),
-                status_bar_switch,
-                crate::t!("settings-features-vim-status-bar"),
-            );
-
-            column.add_child(render_group(
-                [clipboard_setting, status_bar_setting],
-                appearance,
-            ));
-        }
-
-        column.finish()
-    }
-}
-
-#[derive(Default)]
 struct AtContextMenuInTerminalModeWidget {
     switch_state: SwitchStateHandle,
 }
@@ -6287,7 +6020,7 @@ impl SettingsWidget for TabKeyBehaviorWidget {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        let mut tab_key_span = Flex::row()
+        let tab_key_span = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Start)
             .with_child(
                 appearance
@@ -6300,15 +6033,6 @@ impl SettingsWidget for TabKeyBehaviorWidget {
                     .build()
                     .finish(),
             );
-        if *PreferencesSettings::as_ref(app).settings_sync_enabled {
-            tab_key_span.add_child(render_local_only_icon(
-                appearance,
-                view.button_mouse_states
-                    .tab_behavior_local_only_icon
-                    .clone(),
-                None,
-            ));
-        }
 
         let main_row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)

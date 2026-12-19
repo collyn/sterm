@@ -6,6 +6,7 @@ use warp_util::file::FileSaveError;
 use warpui::elements::DropTargetData;
 use warpui::AppContext;
 
+pub mod breadcrumbs;
 pub mod buffer_location;
 pub mod diff_viewer;
 pub mod editor;
@@ -65,8 +66,8 @@ pub enum SaveOutcome {
 }
 
 pub mod file_tree;
-pub mod footer;
 mod icon;
+pub(crate) mod material_folder_icons;
 mod material_icons;
 
 pub mod active_file;

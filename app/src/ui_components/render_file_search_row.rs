@@ -22,7 +22,6 @@ use warpui::text_layout::ClipConfig;
 use warpui::{AppContext, Element};
 
 use crate::appearance::Appearance;
-use crate::search::ai_context_menu::safe_truncate;
 use crate::search::ItemHighlightState;
 use warpui::SingletonEntity;
 
@@ -290,4 +289,16 @@ fn calculate_highlight_indices(
     }
 
     (item_name_highlights, path_highlights)
+}
+
+/// Truncates a string at the given byte index without splitting a UTF-8 character.
+fn safe_truncate(s: &mut String, new_len: usize) {
+    if new_len >= s.len() {
+        return;
+    }
+    let mut safe_len = new_len;
+    while !s.is_char_boundary(safe_len) {
+        safe_len -= 1;
+    }
+    s.truncate(safe_len);
 }

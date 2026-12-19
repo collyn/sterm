@@ -7,8 +7,6 @@ use std::collections::{HashMap, HashSet};
 
 use warpui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 
-use crate::ai::blocklist::InputConfig;
-
 use self::listener::CLIAgentSessionListener;
 use super::CLIAgent;
 use event::{CLIAgentEvent, CLIAgentEventType};
@@ -21,18 +19,7 @@ pub enum CLIAgentSessionStatus {
     Blocked { message: Option<String> },
 }
 
-impl CLIAgentSessionStatus {
-    pub fn to_conversation_status(&self) -> crate::ai::agent::conversation::ConversationStatus {
-        use crate::ai::agent::conversation::ConversationStatus;
-        match self {
-            CLIAgentSessionStatus::InProgress => ConversationStatus::InProgress,
-            CLIAgentSessionStatus::Success => ConversationStatus::Success,
-            CLIAgentSessionStatus::Blocked { message } => ConversationStatus::Blocked {
-                blocked_action: message.clone().unwrap_or_default(),
-            },
-        }
-    }
-}
+impl CLIAgentSessionStatus {}
 
 /// Rich context accumulated from CLI agent session events.
 #[derive(Debug, Clone, Default)]
@@ -57,8 +44,6 @@ pub enum CLIAgentInputState {
     Open {
         /// How this session was opened (for telemetry).
         entrypoint: CLIAgentInputEntrypoint,
-        /// The input config that was active before opening rich input.
-        previous_input_config: InputConfig,
         /// Whether the previous lock state was established while the input buffer was empty.
         previous_was_lock_set_with_empty_buffer: bool,
     },
@@ -87,8 +72,6 @@ pub enum CLIAgentInputEntrypoint {
     /// Automatically opened when the CLI agent resumed work (left a blocked state)
     /// and the auto-show setting is enabled.
     AutoShow,
-    /// Rich input was opened to mirror a shared-session participant's state.
-    SharedSessionSync,
 }
 
 impl CLIAgentSessionContext {
@@ -427,7 +410,6 @@ impl CLIAgentSessionsModel {
         &mut self,
         terminal_view_id: EntityId,
         entrypoint: CLIAgentInputEntrypoint,
-        previous_input_config: InputConfig,
         previous_was_lock_set_with_empty_buffer: bool,
         should_auto_toggle_input: bool,
         ctx: &mut ModelContext<Self>,
@@ -439,7 +421,6 @@ impl CLIAgentSessionsModel {
         let previous_input_state = session.input_state;
         session.input_state = CLIAgentInputState::Open {
             entrypoint,
-            previous_input_config,
             previous_was_lock_set_with_empty_buffer,
         };
         session.should_auto_toggle_input = should_auto_toggle_input;

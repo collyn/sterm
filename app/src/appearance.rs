@@ -22,8 +22,8 @@ use macos_app_icon::*;
 
 use crate::{
     settings::{
-        active_theme_kind, FontSettings, FontSettingsChangedEvent, MonospaceFontSize, Settings,
-        ThemeSettings, UI_FONT_SIZE_MAX, UI_FONT_SIZE_MIN,
+        active_theme_kind, font_stack, FontSettings, FontSettingsChangedEvent, MonospaceFontSize,
+        Settings, ThemeSettings, UI_FONT_SIZE_MAX, UI_FONT_SIZE_MIN,
     },
     themes::theme::{ThemeKind, WarpTheme},
     ASSETS,
@@ -75,7 +75,7 @@ impl AppearanceManager {
                         (font_name, *match_fonts)
                     };
 
-                    if let Some(new_family) = get_or_load_font_family(&font_name, ctx) {
+                    if let Some(new_family) = load_monospace_font_family(&font_name, ctx) {
                         Appearance::handle(ctx).update(ctx, |appearance, ctx| {
                             appearance.set_monospace_font_family(new_family, ctx);
                             if match_fonts {
@@ -120,7 +120,7 @@ impl AppearanceManager {
                     if match_ai_font_to_terminal_font {
                         let font_name = settings.monospace_font_name.value().clone();
 
-                        if let Some(new_family) = get_or_load_font_family(&font_name, ctx) {
+                        if let Some(new_family) = load_monospace_font_family(&font_name, ctx) {
                             Appearance::handle(ctx).update(ctx, |appearance, ctx| {
                                 appearance.set_ai_font_family(new_family, ctx)
                             });
@@ -130,7 +130,7 @@ impl AppearanceManager {
                 FontSettingsChangedEvent::UiFontName { .. } => {
                     let font_name = FontSettings::as_ref(ctx).ui_font_name.value().clone();
                     let new_family = if font_name.is_empty() {
-                        load_default_ui_font_family(ctx).ok()
+                        load_default_ui_font_or_stack(ctx).ok()
                     } else {
                         get_or_load_font_family(&font_name, ctx)
                     };
@@ -321,6 +321,33 @@ fn load_default_monospace_font_family(ctx: &mut AppContext) -> anyhow::Result<Fa
     })
 }
 
+/// Registers the bundled Cascadia Code so the "Cascadia Code" font name resolves on machines
+/// that do not have it installed. Without it the editor loses ligatures and the cursive italic.
+fn load_bundled_cascadia_code(ctx: &mut AppContext) {
+    let result = warpui::fonts::Cache::handle(ctx).update(ctx, |font_cache, _| {
+        font_cache.load_family_from_bytes(
+            "Cascadia Code",
+            vec![
+                ASSETS
+                    .get("bundled/fonts/cascadia/CascadiaCode-Italic.ttf")?
+                    .to_vec(),
+                ASSETS
+                    .get("bundled/fonts/cascadia/CascadiaCode-Bold.ttf")?
+                    .to_vec(),
+                ASSETS
+                    .get("bundled/fonts/cascadia/CascadiaCode-Regular.ttf")?
+                    .to_vec(),
+                ASSETS
+                    .get("bundled/fonts/cascadia/CascadiaCode-BoldItalic.ttf")?
+                    .to_vec(),
+            ],
+        )
+    });
+    if let Err(err) = result {
+        log::warn!("Failed to load the bundled Cascadia Code: {err:#}");
+    }
+}
+
 fn load_default_ui_font_family(ctx: &mut AppContext) -> anyhow::Result<FamilyId> {
     warpui::fonts::Cache::handle(ctx).update(ctx, |font_cache, _| {
         let roboto = font_cache.load_family_from_bytes(
@@ -408,22 +435,50 @@ fn get_or_load_font_family(font_name: &str, ctx: &mut AppContext) -> Option<Fami
     })
 }
 
+/// Loads the monospace font named `font_name`. While the setting still holds the platform default,
+/// walk VS Code's font stack (e.g. Consolas, Courier New, monospace) and use the first font that
+/// can be loaded; callers fall back to the bundled font when this returns `None`.
+fn load_monospace_font_family(font_name: &str, ctx: &mut AppContext) -> Option<FamilyId> {
+    if font_name != font_stack::default_monospace_font_name() {
+        return get_or_load_font_family(font_name, ctx);
+    }
+    font_stack::pick_first_available(
+        font_stack::monospace_candidates(font_stack::Os::current()),
+        |name| get_or_load_font_family(name, ctx).is_some(),
+    )
+    .and_then(|name| get_or_load_font_family(name, ctx))
+}
+
+/// The UI font to use while no UI font is chosen in Settings: the first font of VS Code's UI
+/// stack that can be loaded, otherwise the bundled Roboto.
+fn load_default_ui_font_or_stack(ctx: &mut AppContext) -> anyhow::Result<FamilyId> {
+    let installed = font_stack::pick_first_available(
+        font_stack::ui_candidates(font_stack::Os::current()),
+        |name| get_or_load_font_family(name, ctx).is_some(),
+    );
+    match installed.and_then(|name| get_or_load_font_family(name, ctx)) {
+        Some(family) => Ok(family),
+        None => load_default_ui_font_family(ctx),
+    }
+}
+
 fn build_appearance(ctx: &mut AppContext) -> Appearance {
     let default_monospace_font_family = load_default_monospace_font_family(ctx)
         .expect("unable to load default monospace font family");
+    load_bundled_cascadia_code(ctx);
     let monospace_font_name = FontSettings::as_ref(ctx)
         .monospace_font_name
         .value()
         .clone();
     let am_font_name = FontSettings::as_ref(ctx).ai_font_name.value().clone();
 
-    let monospace_font_family_from_settings = get_or_load_font_family(&monospace_font_name, ctx);
+    let monospace_font_family_from_settings = load_monospace_font_family(&monospace_font_name, ctx);
 
     let ui_font_name = FontSettings::as_ref(ctx).ui_font_name.value().clone();
     let ui_font_size = *FontSettings::as_ref(ctx).ui_font_size.value();
 
     let ui_font_family = if ui_font_name.is_empty() {
-        load_default_ui_font_family(ctx).expect("unable to load default ui font family")
+        load_default_ui_font_or_stack(ctx).expect("unable to load default ui font family")
     } else {
         get_or_load_font_family(&ui_font_name, ctx).unwrap_or_else(|| {
             load_default_ui_font_family(ctx).expect("unable to load default ui font family")

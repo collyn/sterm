@@ -28,6 +28,19 @@ use warp_core::ui::theme::AnsiColorIdentifier;
 const OVERLAY_ALPHA: u8 = 56;
 const INLINE_OVERLAY_ALPHA: u8 = 71;
 
+/// Màu vạch git ở lề số dòng và minimap, theo VS Code (editorGutter.*Background).
+pub(crate) fn gutter_add_color() -> ColorU {
+    ColorU::new(46, 160, 67, 255)
+}
+
+pub(crate) fn gutter_modified_color() -> ColorU {
+    ColorU::new(0, 120, 212, 255)
+}
+
+pub(crate) fn gutter_remove_color() -> ColorU {
+    ColorU::new(248, 81, 73, 255)
+}
+
 /// Get the theme-appropriate add color
 pub(crate) fn add_color(appearance: &Appearance) -> ColorU {
     AnsiColorIdentifier::Green
@@ -103,6 +116,14 @@ pub enum ChangeType {
     Addition,
 }
 
+/// Kind of a change against the base, used to color the minimap marks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChangeMarkKind {
+    Added,
+    Modified,
+    Removed,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct DiffStatus {
     /// A non-deletion change that maps the current range of content to an old range in base.
@@ -149,16 +170,16 @@ impl DiffStatus {
     ) -> Option<DiffHunkDisplay> {
         let line_num = line_num.as_usize();
         if self.deletion_mapping.contains_key(&line_num) {
-            return Some(DiffHunkDisplay::Remove(remove_color(appearance)));
+            return Some(DiffHunkDisplay::Remove(gutter_remove_color()));
         }
 
         match self.change_mapping.get(&line_num) {
             Some(ChangeType::Replacement { .. }) => Some(DiffHunkDisplay::Replacement {
-                collapsed_color: replace_color(appearance),
+                collapsed_color: gutter_modified_color(),
                 add_color: add_color(appearance),
                 remove_color: remove_color(appearance),
             }),
-            Some(ChangeType::Addition) => Some(DiffHunkDisplay::Add(add_color(appearance))),
+            Some(ChangeType::Addition) => Some(DiffHunkDisplay::Add(gutter_add_color())),
             None => None,
         }
     }
@@ -502,6 +523,23 @@ impl DiffModel {
             .change_mapping
             .iter()
             .map(|(row_range, _)| row_range.clone())
+    }
+
+    /// Line ranges of the current changes with the kind of change, for the minimap marks.
+    pub fn change_marks(&self) -> Vec<(Range<usize>, ChangeMarkKind)> {
+        let changes = self.status.change_mapping.iter().map(|(rows, kind)| {
+            let kind = match kind {
+                ChangeType::Addition => ChangeMarkKind::Added,
+                ChangeType::Replacement { .. } => ChangeMarkKind::Modified,
+            };
+            (rows.clone(), kind)
+        });
+        let deletions = self
+            .status
+            .deletion_mapping
+            .keys()
+            .map(|line| (*line..*line + 1, ChangeMarkKind::Removed));
+        changes.chain(deletions).collect()
     }
 
     pub fn modified_lines(&self) -> impl Iterator<Item = Range<usize>> + '_ {

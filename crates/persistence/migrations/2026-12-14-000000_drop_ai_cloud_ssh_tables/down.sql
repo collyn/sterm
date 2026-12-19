@@ -1,0 +1,2 @@
+-- STerm does not maintain a down migration: the features that owned these
+-- tables were removed permanently, so there is no meaningful rollback target.

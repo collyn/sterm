@@ -12,17 +12,21 @@ use warpui::elements::DEFAULT_UI_LINE_HEIGHT_RATIO;
 
 use super::EnforceMinimumContrast as EnforceMinimumContrastEnum;
 
+/// The bundled monospace font, used when none of the platform default fonts can be loaded.
 pub const DEFAULT_MONOSPACE_FONT_NAME: &str = "Hack";
-pub const DEFAULT_MONOSPACE_FONT_SIZE: f32 = 13.0;
+pub const DEFAULT_MONOSPACE_FONT_SIZE: f32 = 14.0;
 pub const DEFAULT_MONOSPACE_FONT_WEIGHT: Weight = Weight::Normal;
 
 pub const DEFAULT_UI_FONT_NAME: &str = "";
+
+/// VS Code's UI font size. `DEFAULT_UI_FONT_SIZE` stays the base of the scaling formulas.
+pub const VSCODE_UI_FONT_SIZE: f32 = 13.0;
 
 define_settings_group!(FontSettings,
     settings: [
         monospace_font_name: MonospaceFontName {
             type: String,
-            default: DEFAULT_MONOSPACE_FONT_NAME.to_string(),
+            default: super::font_stack::default_monospace_font_name().to_string(),
             supported_platforms: SupportedPlatforms::ALL,
             sync_to_cloud: SyncToCloud::Never,
             private: false,
@@ -127,7 +131,7 @@ define_settings_group!(FontSettings,
         },
         ui_font_size: UiFontSize {
             type: f32,
-            default: DEFAULT_UI_FONT_SIZE,
+            default: VSCODE_UI_FONT_SIZE,
             supported_platforms: SupportedPlatforms::ALL,
             sync_to_cloud: SyncToCloud::Never,
             private: false,

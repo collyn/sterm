@@ -1,7 +1,4 @@
-use crate::{
-    banner::BannerState, persistence::ModelEvent, resource_center::TipsCompleted,
-    settings::SettingsFileError,
-};
+use crate::{banner::BannerState, persistence::ModelEvent, settings::SettingsFileError};
 use std::sync::mpsc::SyncSender;
 use warpui::{Entity, ModelHandle, SingletonEntity};
 
@@ -46,7 +43,6 @@ use warpui::{Entity, ModelHandle, SingletonEntity};
 #[derive(Clone)]
 pub struct GlobalResourceHandles {
     pub model_event_sender: Option<SyncSender<ModelEvent>>,
-    pub tips_completed: ModelHandle<TipsCompleted>,
     pub user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
     pub settings_file_error: Option<SettingsFileError>,
 }
@@ -56,11 +52,9 @@ impl GlobalResourceHandles {
     pub fn mock(app: &mut warpui::App) -> Self {
         let user_default_shell_unsupported_banner_model_handle =
             app.add_model(|_| BannerState::default());
-        let tips_completed = app.add_model(|_| TipsCompleted::default());
 
         GlobalResourceHandles {
             model_event_sender: None,
-            tips_completed,
             user_default_shell_unsupported_banner_model_handle,
             settings_file_error: None,
         }

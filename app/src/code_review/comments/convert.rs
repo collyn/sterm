@@ -1,4 +1,4 @@
-use ai::agent::action::InsertReviewComment;
+use ai::review_comment::InsertReviewComment;
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
 

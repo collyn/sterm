@@ -14,8 +14,8 @@ use warpui::{
 use crate::{
     root_view::QuakeModePinPosition,
     settings::{
-        import::config::HotkeyError, ExtraMetaKeys, DEFAULT_MONOSPACE_FONT_NAME,
-        DEFAULT_MONOSPACE_FONT_SIZE,
+        font_stack::default_monospace_font_name, import::config::HotkeyError, ExtraMetaKeys,
+        DEFAULT_MONOSPACE_FONT_NAME, DEFAULT_MONOSPACE_FONT_SIZE,
     },
     terminal::{
         local_tty::shell::is_valid_path_or_command_for_supported_shell,
@@ -816,6 +816,7 @@ impl ParseableConfig for ITermProfile {
         // Don't import font family if it is the default monospace font family.
         if self.font_name == default_profile.font_name
             || self.font_name == Some(DEFAULT_MONOSPACE_FONT_NAME.to_string())
+            || self.font_name == Some(default_monospace_font_name().to_string())
         {
             self.font_name = None;
         }
