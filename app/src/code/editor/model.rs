@@ -69,7 +69,7 @@ use warpui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use super::super::DiffResult;
 use super::comments::{EditorCommentsModel, PendingComment, PendingCommentEvent};
 use super::diff::{
-    add_color, add_inline_overlay_color, replace_color, remove_color, ChangeMarkKind, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
+    add_inline_overlay_color, gutter_add_color, gutter_modified_color, gutter_remove_color, ChangeMarkKind, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
 };
 use super::line::EditorLineLocation;
 use crate::code_review::comments::{CommentId, CommentOrigin, LineDiffContent};
@@ -2734,7 +2734,6 @@ impl CodeEditorModel {
 
     /// Vạch trên minimap: vùng thay đổi so với git (cột trái) và dòng lỗi cú pháp (cột phải).
     pub fn minimap_marks(&self, ctx: &AppContext) -> Vec<MinimapMark> {
-        let appearance = Appearance::as_ref(ctx);
         let mut marks: Vec<MinimapMark> = self
             .diff
             .as_ref(ctx)
@@ -2743,9 +2742,9 @@ impl CodeEditorModel {
             .map(|(lines, kind)| MinimapMark {
                 lines,
                 color: match kind {
-                    ChangeMarkKind::Added => add_color(appearance),
-                    ChangeMarkKind::Modified => replace_color(appearance),
-                    ChangeMarkKind::Removed => remove_color(appearance),
+                    ChangeMarkKind::Added => gutter_add_color(),
+                    ChangeMarkKind::Modified => gutter_modified_color(),
+                    ChangeMarkKind::Removed => gutter_remove_color(),
                 },
                 column: MarkColumn::Left,
             })

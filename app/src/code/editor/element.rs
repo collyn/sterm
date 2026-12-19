@@ -62,6 +62,8 @@ use warpui::elements::{Hoverable, MouseStateHandle};
 pub const GUTTER_WIDTH: f32 = 94.;
 const VERTICAL_DIFF_HUNK_INDICATOR_WIDTH: f32 = 3.;
 const VERTICAL_DIFF_HUNK_INDICATOR_HOVERED_WIDTH: f32 = 8.;
+/// Khoảng cách từ vạch diff tới mép phải của lề, để vạch nằm sát phần code như VS Code.
+const VERTICAL_DIFF_HUNK_INDICATOR_RIGHT_GAP: f32 = 4.;
 
 fn highlight_element(appearance: &Appearance) -> Box<dyn Element> {
     let border_color = appearance.theme().accent();
@@ -214,7 +216,16 @@ impl GutterElement {
                     // For diff hunks, check if position is in the sliver or the full gutter
                     // Get the sliver size (always use expanded=true for hit testing)
                     let sliver_size = self.diff_hunk_size(true)?;
-                    let sliver_rect = RectF::new(gutter_origin, sliver_size);
+                    let sliver_rect = RectF::new(
+                        gutter_origin
+                            + vec2f(
+                                GUTTER_WIDTH
+                                    - VERTICAL_DIFF_HUNK_INDICATOR_RIGHT_GAP
+                                    - sliver_size.x(),
+                                0.,
+                            ),
+                        sliver_size,
+                    );
                     sliver_rect.contains_point(position)
                 };
 
@@ -1426,7 +1437,13 @@ impl<V: EditorView> Element for EditorWrapper<V> {
                             if let Some(g) = group.take() {
                                 sliver_rects.push((
                                     RectF::new(
-                                        origin + vec2f(0., g.start_y),
+                                        origin
+                                            + vec2f(
+                                                GUTTER_WIDTH
+                                                    - VERTICAL_DIFF_HUNK_INDICATOR_RIGHT_GAP
+                                                    - g.width,
+                                                g.start_y,
+                                            ),
                                         vec2f(g.width, g.end_y - g.start_y),
                                     ),
                                     g.color,
@@ -1464,7 +1481,13 @@ impl<V: EditorView> Element for EditorWrapper<V> {
             if let Some(g) = group.take() {
                 sliver_rects.push((
                     RectF::new(
-                        origin + vec2f(0., g.start_y),
+                        origin
+                            + vec2f(
+                                GUTTER_WIDTH
+                                    - VERTICAL_DIFF_HUNK_INDICATOR_RIGHT_GAP
+                                    - g.width,
+                                g.start_y,
+                            ),
                         vec2f(g.width, g.end_y - g.start_y),
                     ),
                     g.color,
