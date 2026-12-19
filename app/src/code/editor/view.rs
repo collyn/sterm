@@ -47,6 +47,7 @@ use warp_editor::{
             Buffer, BufferEditAction, EditOrigin, InitialBufferState, ToBufferCharOffset as _,
             ToBufferPoint,
         },
+        find::SearchConfig,
         text::IndentUnit,
         version::BufferVersion,
     },
@@ -94,6 +95,8 @@ lazy_static! {
     static ref AUTOCOMPLETE_SYMBOLS: HashMap<char, char> =
         HashMap::from([('(', ')'), ('[', ']'), ('{', '}'), ('\'', '\''), ('"', '"'),]);
     static ref CLOSING_SYMBOLS: HashSet<char> = AUTOCOMPLETE_SYMBOLS.values().cloned().collect();
+    /// Nền chỗ trùng với đoạn đang chọn, nhạt như VS Code.
+    static ref OCCURRENCE_FILL: warp_core::ui::theme::Fill = warp_core::ui::theme::Fill::Solid(ColorU::new(120, 160, 190, 70));
 }
 
 pub enum CodeEditorEvent {
@@ -687,6 +690,70 @@ impl CodeEditorView {
         }
     }
 
+    /// Bôi sáng mọi chỗ trùng với đoạn đang chọn (như bấm đúp một từ trong VS Code).
+    /// Thanh Find đang mở thì để Find tự bôi.
+    fn update_occurrence_highlights(&self, ctx: &mut ViewContext<Self>) {
+        if self.find_bar_open(ctx) || self.find_bar.is_none() {
+            return;
+        }
+        let model = self.model.as_ref(ctx);
+        let selected = if model.selection_is_single_range(ctx) {
+            let range = *model.selections(ctx).first();
+            model
+                .buffer()
+                .as_ref(ctx)
+                .text_in_range(range.head..range.tail)
+                .into_string()
+        } else {
+            String::new()
+        };
+        let selected = selected.trim().to_string();
+        let clear = |me: &Self, ctx: &mut ViewContext<Self>| {
+            me.model.update(ctx, |model, ctx| {
+                model.render_state().update(ctx, |render, ctx| {
+                    render.set_text_decorations(Vec::new(), ctx);
+                });
+            });
+        };
+        if selected.is_empty() || selected.contains('\n') || selected.chars().count() > 100 {
+            clear(self, ctx);
+            return;
+        }
+        // Từ thì khớp nguyên từ, đoạn khác thì khớp theo chuỗi.
+        let is_word = selected.chars().all(|c| c.is_alphanumeric() || c == '_');
+        let pattern = format!("\\b{selected}\\b");
+        let config = if is_word {
+            SearchConfig::regex(&pattern)
+        } else {
+            SearchConfig::new(&selected)
+        };
+        let Ok(future) = self.model.as_ref(ctx).run_search(&config, ctx) else {
+            clear(self, ctx);
+            return;
+        };
+        ctx.spawn(future, move |me, results, ctx| {
+            // Bỏ kết quả cũ nếu vùng chọn đã đổi hoặc Find vừa mở.
+            if me.find_bar_open(ctx) || me.selected_text(ctx).map(|t| t.trim().to_string()) != Some(selected) {
+                return;
+            }
+            // Chỉ một chỗ (chính đoạn đang chọn) thì khỏi bôi.
+            let decorations: Vec<Decoration> = if results.matches.len() > 1 {
+                results
+                    .matches
+                    .iter()
+                    .map(|m| Decoration::new(m.start, m.end).with_background(*OCCURRENCE_FILL))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            me.model.update(ctx, |model, ctx| {
+                model.render_state().update(ctx, |render, ctx| {
+                    render.set_text_decorations(decorations, ctx);
+                });
+            });
+        });
+    }
+
     pub fn set_pending_scroll(&mut self, trigger: ScrollTrigger) {
         self.pending_scroll = Some(trigger);
     }
@@ -1150,6 +1217,7 @@ impl CodeEditorView {
             }
             CodeEditorModelEvent::SelectionChanged => {
                 self.reset_for_editing_change();
+                self.update_occurrence_highlights(ctx);
                 ctx.emit(CodeEditorEvent::SelectionChanged);
             }
             CodeEditorModelEvent::ContentChanged { origin } => {
