@@ -67,6 +67,7 @@ pub enum SaveOutcome {
 
 pub mod file_tree;
 mod icon;
+pub(crate) mod material_folder_icons;
 mod material_icons;
 
 pub mod active_file;
