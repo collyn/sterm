@@ -203,7 +203,7 @@ elif [[ $RELEASE_CHANNEL = "oss" ]]; then
   WARP_BIN="sterm"
   BINARY_NAME="sterm"
   APP_NAME="STerm"
-  # OSS channel 使用本地 crash reporting,不启用 release 默认特性集合。
+  # The OSS channel uses local crash reporting and doesn't enable the default release features.
   FEATURES="release_bundle"
 fi
 
@@ -225,10 +225,10 @@ elif [[ "$ARTIFACT" == "app" ]]; then
 fi
 
 if [[ $RELEASE_CHANNEL = "oss" ]]; then
-  # OSS(Zap) bundle id 与运行时 app id (`dev.sterm.STerm`, 见
-  # `app/src/bin/oss.rs` / Cargo bundle metadata) 对齐, 否则 Linux 桌面
-  # (尤其是 Wayland) 会按 desktop-file ID 而非 StartupWMClass 关联窗口,
-  # 导致 icon 找不到.
+  # Keep the OSS (STerm) bundle id aligned with the runtime app id (`dev.sterm.STerm`, see
+  # `app/src/bin/sterm.rs` / Cargo bundle metadata). Otherwise Linux desktops
+  # (especially Wayland) match windows by desktop-file ID rather than StartupWMClass
+  # and can't find the icon.
   BUNDLE_ID="dev.sterm.STerm"
 else
   BUNDLE_ID="dev.warp.$APP_NAME"
@@ -260,10 +260,10 @@ fi
 
 # Build the binary.
 #
-# `USE_ZIGBUILD=true` 时改用 `cargo zigbuild`:zig 自带完整 C/C++ 交叉工具链,
-# musl 目标下不需要手工准备 `musl-gcc`/`musl-g++`,也不需要给 cc-rs 装
-# `<triple>-{gcc,g++}` 符号链接。CI 的静态 musl CLI build 走这条路。
-# 本地不设置该变量时维持原有 `cargo build` 行为(host glibc 路径不受影响)。
+# With `USE_ZIGBUILD=true`, use `cargo zigbuild` instead: zig ships a full C/C++ cross toolchain,
+# so musl targets need neither `musl-gcc`/`musl-g++` nor `<triple>-{gcc,g++}`
+# symlinks for cc-rs. The static musl CLI build in CI takes this path.
+# When unset locally, the original `cargo build` behavior is kept (the host glibc path is unaffected).
 if [[ "$BUILD" == "true" ]]; then
   echo "Building and bundling Sterm for channel $RELEASE_CHANNEL and bundle id $BUNDLE_ID"
   if [[ "${USE_ZIGBUILD:-false}" == "true" ]]; then

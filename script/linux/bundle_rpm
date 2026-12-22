@@ -70,14 +70,14 @@ cleanup() {
 trap cleanup EXIT
 
 # Construct a directory that contains the build tree.
-# rpmbuild 在 _topdir 下需要 SPEC/RPMS/BUILD/BUILDROOT/SOURCES/SRPMS 六个目录,
-# 部分版本不会自动创建,事先建好避免「No such file or directory」。
+# rpmbuild needs the SPEC/RPMS/BUILD/BUILDROOT/SOURCES/SRPMS directories under _topdir.
+# Some versions don't create them, so create them up front to avoid "No such file or directory".
 rm -rf "$RPMBUILD_DIR"
 mkdir -p "$RPMBUILD_DIR"/{SPEC,RPMS,BUILD,BUILDROOT,SOURCES,SRPMS}
 
 # Move the RPM-specific package metadata into the package directory.
-# 去掉标签的前导 `v`,与 deb 保持一致;RPM 的 Version 字段按惯例不带 `v` 前缀,
-# 同时也避免下游 `RPM_NAME` 拼接时混入 `v` 让文件名不规范。
+# Strip the tag's leading `v`, as deb does; by convention the RPM Version field has no `v` prefix,
+# and this also keeps `v` out of the file name built from `RPM_NAME` later.
 if [ -z "$GIT_RELEASE_TAG" ]; then
   GIT_RELEASE_TAG="v0.1.0"
 fi
@@ -105,7 +105,7 @@ fakeroot rpmbuild -v -bb "$RPMBUILD_DIR/SPEC/warp.spec" --target="$ARCH" --defin
 RPM_NAME="$PACKAGE_NAME-$VERSION-$RELEASE.$ARCH.rpm"
 cp "$RPMBUILD_DIR/RPMS/$ARCH/$RPM_NAME" "$OUT_DIR"
 
-# Zap 不使用上游 Zap 的 RPM 签名 key；GitHub 构建只产出未签名本地包。
+# STerm doesn't use the upstream RPM signing key; GitHub builds only produce unsigned local packages.
 if [ "${GITHUB_ACTIONS}" == "true" ]; then
   echo "Skipping upstream Zap RPM signing for Zap."
 fi

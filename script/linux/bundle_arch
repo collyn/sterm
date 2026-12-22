@@ -73,7 +73,7 @@ source "$WORKSPACE_ROOT_DIR/script/linux/bundle_install" "$PKGDIR/stage"
 tar cvf "$PKGDIR/data.tar" -C "$PKGDIR/stage" .
 
 # Move the Arch-specific package metadata into the package directory.
-# Arch pkgver 不允许 - / : / / / 空白,完整 sanitize 并剩除 v 前缀。
+# Arch pkgver doesn't allow - / : / / / whitespace, so sanitize fully and strip the v prefix.
 if [ -z "$GIT_RELEASE_TAG" ]; then
   GIT_RELEASE_TAG="v0.1.0"
 fi
@@ -106,9 +106,9 @@ if [ "${GITHUB_ACTIONS}" == "true" ]; then
   EXTRA_ARGS="--noconfirm"
 fi
 cd "$PKGDIR"
-# 允许调用方通过 MAKEPKG_EXTRA_ARGS 追加 makepkg 参数(如 CI 容器里
-# 需要 --assume-installed opengl-driver 跳过不在官方仓库的虚拟包)。
-# 用数组展开避免空字符串当作多余参数传入。
+# Let callers append makepkg arguments via MAKEPKG_EXTRA_ARGS (e.g. the CI container
+# needs --assume-installed opengl-driver to skip a virtual package missing from the official repos).
+# Expand as an array so an empty string isn't passed as an extra argument.
 read -r -a _makepkg_extra <<< "${MAKEPKG_EXTRA_ARGS:-}"
 PKGDEST="$OUT_DIR" CARCH="$ARCH" makepkg -cfrs --needed --skipchecksums $EXTRA_ARGS "${_makepkg_extra[@]}"
 

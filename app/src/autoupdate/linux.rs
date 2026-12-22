@@ -74,18 +74,18 @@ mod appimage {
         const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 
         let channel = ChannelState::channel();
-        // openWarp:从 GitHub Release 缓存里取真实下载 URL,绕开空的 releases_base_url。
-        // 官方 channel 仍然走 release_assets_directory_url。
+        // openWarp: take the real download URL from the GitHub Release cache, bypassing the empty releases_base_url.
+        // Official channels still use release_assets_directory_url.
         let url = if matches!(channel, warp_core::channel::Channel::Oss) {
-            // OSS Linux AppImage 默认资产名 "STerm-x86_64.AppImage"。
-            // 已知 release 资产名固定在 GitHub Actions 里。
+            // The default OSS Linux AppImage asset name is "STerm-x86_64.AppImage".
+            // Release asset names are fixed in GitHub Actions.
             let asset = "STerm-x86_64.AppImage";
             if let Some(release) = crate::autoupdate::github::cached_release() {
                 if let Some(found) = release.find_asset(asset) {
                     found.browser_download_url.clone()
                 } else {
                     log::warn!(
-                        "openWarp: cached release tag {} 没有名为 {asset} 的资产,回退到 tag URL",
+                        "openWarp: cached release tag {} has no asset named {asset}, falling back to the tag URL",
                         release.tag_name
                     );
                     format!(
@@ -122,8 +122,8 @@ mod appimage {
             .await?
             .error_for_status()?;
 
-        // 流式读 chunk + 写入,过程中节流上报进度。AppImage 体积大(数十 MB),
-        // 一次 `.bytes()` 会卡住整个 UI 直到下载完;改成 stream 让 UI 看到进度。
+        // Stream chunks to disk and report throttled progress. The AppImage is large (tens of MB), so a
+        // single `.bytes()` would block the UI until the download ends; streaming lets it show progress.
         let total = response
             .headers()
             .get(http::header::CONTENT_LENGTH)
@@ -154,14 +154,14 @@ mod appimage {
         }
         on_progress(DownloadProgress { downloaded, total });
 
-        // openWarp:在覆盖原 AppImage 之前先对临时文件做 SHA-256 校验,
-        // 防御 CDN 中间人 / 网络损坏。其他 channel 跳过(有自家流程)。
+        // openWarp: verify the temp file's SHA-256 before overwriting the original AppImage,
+        // to guard against CDN tampering / network corruption. Other channels skip this (they have their own flow).
         if matches!(channel, warp_core::channel::Channel::Oss) {
             let temp_path = new_appimage.path().to_path_buf();
             if let Err(e) =
                 crate::autoupdate::verify_oss_asset_sha256(&temp_path, "STerm-x86_64.AppImage")
             {
-                // 临时文件会随 NamedTempFile drop 自动清理,这里只需返回错误。
+                // The temp file is cleaned up when NamedTempFile drops, so just return the error.
                 return Err(e);
             }
         }
@@ -203,8 +203,8 @@ mod appimage {
         // Pass a flag to the app to let it know it was restarted as part of the
         // autoupdate process.
         command.arg(warp_cli::finish_update_flag());
-        // 测试本地通道版本 JSON 时，让新启动的二进制继续引用同一个文件，
-        // 以便验证自动更新后的 changelog 展示。
+        // When testing with a local channel versions JSON, keep the newly launched binary pointed at the
+        // same file so the changelog shown after an autoupdate can be verified.
         if let Ok(path) = std::env::var("WARP_CHANNEL_VERSIONS_PATH") {
             command.env("WARP_CHANNEL_VERSIONS_PATH", path);
         }
@@ -238,8 +238,8 @@ mod package_manager {
         // Pass a flag to the app to let it know it was restarted as part of the
         // autoupdate process.
         command.arg(finish_update_flag);
-        // 测试本地通道版本 JSON 时，让新启动的二进制继续引用同一个文件，
-        // 以便验证自动更新后的 changelog 展示。
+        // When testing with a local channel versions JSON, keep the newly launched binary pointed at the
+        // same file so the changelog shown after an autoupdate can be verified.
         if let Ok(path) = std::env::var("WARP_CHANNEL_VERSIONS_PATH") {
             command.env("WARP_CHANNEL_VERSIONS_PATH", path);
         }
@@ -267,8 +267,8 @@ impl UpdateMethod {
             return Self::AppImage(appimage_path);
         }
         if let Ok(package_manager) = PackageManager::detect() {
-            // 记录用户应当跑的升级命令,方便从日志查问题。UI 仍然兜底跳 GitHub
-            // release 页(用户可以下 .deb/.rpm 自行 apt install / dnf install)。
+            // Log the upgrade command the user should run, to help debugging. The UI still falls back to the GitHub
+            // release page (users can download the .deb/.rpm and apt install / dnf install it themselves).
             package_manager.log_upgrade_hint();
             return Self::PackageManager(package_manager);
         }
@@ -277,10 +277,10 @@ impl UpdateMethod {
 }
 
 /// Package managers that we understand and can assist with auto-update
-/// for. `Pacman` 区分两种情形:`PacmanOfficial` 表示包来自 archlinux.org 的
-/// 官方仓库(可以直接 `sudo pacman -Syu`),`PacmanAur` 表示包来自 AUR 或者
-/// 本地手工 `makepkg -si`,这时应该走 AUR helper(`paru -Syu` / `yay -Syu`),
-/// 不应该让用户 `pacman -U` 一个不存在的 release 资产。
+/// for. `Pacman` has two cases: `PacmanOfficial` means the package comes from the official
+/// archlinux.org repos (`sudo pacman -Syu` works directly); `PacmanAur` means it comes from the AUR or
+/// a local manual `makepkg -si`, which should be upgraded with an AUR helper (`paru -Syu` / `yay -Syu`)
+/// rather than telling the user to `pacman -U` a release asset that doesn't exist.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PackageManager {
     Apt {
@@ -295,20 +295,20 @@ pub enum PackageManager {
     Zypper {
         package_name: String,
     },
-    /// 走 archlinux.org 官方仓库的 pacman 包(`pacman -Si <pkg>` 命中)。
+    /// A pacman package from the official archlinux.org repos (`pacman -Si <pkg>` matches).
     PacmanOfficial {
         package_name: String,
     },
-    /// AUR / 本地手工安装(`pacman -Qi <pkg>` 命中但 `pacman -Si <pkg>` 不命中)。
+    /// Installed from the AUR / manually (`pacman -Qi <pkg>` matches but `pacman -Si <pkg>` doesn't).
     PacmanAur {
         package_name: String,
     },
 }
 
 impl PackageManager {
-    /// 当前 channel 下要在系统包管理器里查询的候选包名,按可能性从高到低排序。
-    /// OSS 在 deb/rpm/arch bundle 脚本里包名都是 `zap`(见 script/linux/bundle_*),
-    /// 但 AUR 上常见命名是 `zap-bin` / `zap-git`,所以多试几个。
+    /// Candidate package names to query in the system package manager for this channel, most likely first.
+    /// The OSS deb/rpm/arch bundle scripts name the package `zap` (see script/linux/bundle_*),
+    /// but `zap-bin` / `zap-git` are common AUR names, so try several.
     fn candidate_names(channel: Channel) -> &'static [&'static str] {
         match channel {
             Channel::Stable => &["warp-terminal"],
@@ -316,8 +316,8 @@ impl PackageManager {
             Channel::Dev => &["warp-terminal-dev"],
             Channel::Integration => &["warp-terminal-integration"],
             Channel::Local => &["warp-terminal-local"],
-            // OSS: bundle_deb/rpm/arch 全部用 `sterm` / `zap` 作 package name,但 AUR
-            // 维护者可能选 `sterm-bin` / `sterm-git`,所以也试一下。
+            // OSS: bundle_deb/rpm/arch all use `sterm` / `zap` as the package name, but AUR
+            // maintainers may choose `sterm-bin` / `sterm-git`, so try those too.
             Channel::Oss => &[
                 "sterm",
                 "sterm-bin",
@@ -333,8 +333,8 @@ impl PackageManager {
         let channel = ChannelState::channel();
         let candidates = Self::candidate_names(channel);
 
-        // 依次试每个候选包名;第一个被任意 PM 识别为已安装的就返回。
-        // pacman 命中后再用 `pacman -Si` 区分官方仓库 / AUR。
+        // Try each candidate name in order and return the first one any PM reports as installed.
+        // After a pacman match, use `pacman -Si` to tell the official repos from the AUR.
         for &name in candidates {
             if let Some(pm) = Self::probe_one(name)? {
                 return Ok(pm);
@@ -346,16 +346,16 @@ impl PackageManager {
         );
     }
 
-    /// 对一个具体的包名跑探测脚本;命中则返回对应的 PackageManager,未命中返回 None。
-    /// pacman 命中后额外查 `pacman -Si` 来区分官方仓库和 AUR。
+    /// Runs the detection script for one package name; returns the matching PackageManager, or None.
+    /// After a pacman match, also checks `pacman -Si` to tell the official repos from the AUR.
     fn probe_one(package_name: &str) -> Result<Option<Self>> {
-        // shell 脚本里 `$PACKAGE_NAME` 由 env 传入,内容不会被 shell 转义注入
-        // (传到 command 而非 sh -c 字符串拼接)。
+        // `$PACKAGE_NAME` in the shell script comes from env, so its contents can't inject shell code
+        // (it is passed to the command rather than concatenated into the sh -c string).
         let detect_script = r#"
             command -p pacman -Qi "$PACKAGE_NAME" >/dev/null 2>/dev/null
             if [ $? -eq 0 ]; then
-              # 区分官方仓库 vs AUR/手工。-Si 查 sync database,AUR/手工
-              # 安装的包不会被 sync 出来。
+              # Tell official repos from AUR/manual installs. -Si queries the sync database,
+              # which does not list AUR/manually installed packages.
               if command -p pacman -Si "$PACKAGE_NAME" >/dev/null 2>/dev/null; then
                 echo "pacman-official"
               else
@@ -399,7 +399,7 @@ impl PackageManager {
             Err(err) => return Err(err).context("Failed to run package manager detection script"),
         };
 
-        // exit 1 = 这个候选名没被任何 PM 识别;不是错,继续下一个候选。
+        // exit 1 = no PM recognized this candidate name; not an error, try the next one.
         if !output.status.success() {
             return Ok(None);
         }
@@ -418,37 +418,41 @@ impl PackageManager {
         Ok(Some(pm))
     }
 
-    /// 把"用户应该跑的升级命令"写到日志里。OSS 用户翻 ~/.local/share/dev.sterm.STerm/
-    /// 下面的日志能找到精确指令;UI 仍然走"前往 GitHub 下载"兜底,不区分到包管理器。
+    /// Logs the upgrade command the user should run. OSS users can find the exact command in the logs
+    /// under ~/.local/share/dev.sterm.STerm/; the UI still falls back to "download from GitHub" for every package manager.
     fn log_upgrade_hint(&self) {
         let hint = match self {
             Self::Apt { package_name } => {
                 format!(
-                    "请运行: 从 GitHub Release 下载 .deb 后 `sudo apt install ./{package_name}_*.deb`,\
-                     或者把 release 添加为 apt 源后 `sudo apt update && sudo apt install {package_name}`"
+                    "Please run: download the .deb from the GitHub Release, then `sudo apt install ./{package_name}_*.deb`, \
+                     or add the release as an apt source, then `sudo apt update && sudo apt install {package_name}`"
                 )
             }
             Self::Yum { package_name } => {
-                format!("请运行: 下载 .rpm 后 `sudo yum install ./{package_name}-*.rpm`")
+                format!(
+                    "Please run: download the .rpm, then `sudo yum install ./{package_name}-*.rpm`"
+                )
             }
             Self::Dnf { package_name } => {
-                format!("请运行: 下载 .rpm 后 `sudo dnf install ./{package_name}-*.rpm`")
+                format!(
+                    "Please run: download the .rpm, then `sudo dnf install ./{package_name}-*.rpm`"
+                )
             }
             Self::Zypper { package_name } => {
-                format!("请运行: 下载 .rpm 后 `sudo zypper install ./{package_name}-*.rpm`")
+                format!("Please run: download the .rpm, then `sudo zypper install ./{package_name}-*.rpm`")
             }
             Self::PacmanOfficial { package_name } => {
-                format!("请运行: `sudo pacman -Syu {package_name}`")
+                format!("Please run: `sudo pacman -Syu {package_name}`")
             }
             Self::PacmanAur { package_name } => {
                 format!(
-                    "您似乎从 AUR 安装了 {package_name}。请用 AUR helper 升级,\
-                     例如: `paru -Syu {package_name}` 或 `yay -Syu {package_name}`。\
-                     不要手动 pacman -U,GitHub Release 不附带 .pkg.tar.zst 资产。"
+                    "You seem to have installed {package_name} from the AUR. Please upgrade with an AUR helper, \
+                     e.g. `paru -Syu {package_name}` or `yay -Syu {package_name}`. \
+                     Don't run pacman -U manually: the GitHub Release has no .pkg.tar.zst asset."
                 )
             }
         };
-        log::info!("openWarp 升级提示: {hint}");
+        log::info!("openWarp upgrade hint: {hint}");
     }
 }
 

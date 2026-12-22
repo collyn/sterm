@@ -605,34 +605,34 @@ fn test_should_update() {
                 _ => panic!("Expected UpdateReady::CanDownload for new update"),
             }
 
-            // openWarp(Channel::Oss)下 `ChannelState::app_version()` 保留 `v` 前缀,
-            // 而 `github::GithubRelease::version()` 已经 trim 掉 `v`。两者只差 `v`
-            // 前缀时应识别为 `UpdateReady::No`,否则关于页会永远提示“发现新版本”。
-            // Test 6: openWarp 同版本(本地带 v、远端不带 v)
+            // On openWarp (Channel::Oss), `ChannelState::app_version()` keeps the `v` prefix
+            // while `github::GithubRelease::version()` already trims it. When they differ only by the `v`
+            // prefix it must be recognized as `UpdateReady::No`, or the About page would always say "new version found".
+            // Test 6: openWarp same version (local with v, remote without v)
             ChannelState::set_app_version(Some("v2026.05.10.preview"));
             let version = make_version_info("2026.05.10.preview", false);
             let result = autoupdate.should_update(version, "oss_same_version".to_string());
             assert!(
                 matches!(result, UpdateReady::No),
-                "openWarp 仅 v 前缀差异应识别为已是最新,实际: {result:?}"
+                "openWarp: a `v` prefix-only difference should count as up to date, got: {result:?}"
             );
 
-            // Test 7: 反向(本地不带 v、远端带 v)同样应识别为同版本
+            // Test 7: the reverse (local without v, remote with v) should also count as the same version
             ChannelState::set_app_version(Some("2026.05.10.preview"));
             let version = make_version_info("v2026.05.10.preview", false);
             let result = autoupdate.should_update(version, "oss_same_version_2".to_string());
             assert!(
                 matches!(result, UpdateReady::No),
-                "反向前缀差异应识别为已是最新,实际: {result:?}"
+                "a reversed prefix difference should count as up to date, got: {result:?}"
             );
 
-            // Test 8: 不同版本仍须能识别为可下载(不被归一化误伤)
+            // Test 8: different versions must still be downloadable (not broken by the normalization)
             ChannelState::set_app_version(Some("v2026.05.10.preview"));
             let version = make_version_info("2026.05.11.preview", false);
             let result = autoupdate.should_update(version, "oss_new_version".to_string());
             assert!(
                 matches!(result, UpdateReady::CanDownload { .. }),
-                "不同版本应识别为 CanDownload,实际: {result:?}"
+                "different versions should be CanDownload, got: {result:?}"
             );
         });
     });

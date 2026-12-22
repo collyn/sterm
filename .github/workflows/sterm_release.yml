@@ -1,33 +1,33 @@
-# STerm 发布流水线 — 在 openWarp 分支上 push tag (v*) 即触发
+# STerm release pipeline - triggered by pushing a tag (v*)
 #
-# 与上游 create_release.yml 的差异:
-# - 仅 macOS arm64 + macOS Intel + Windows x64 + Linux x86_64,
-#   Web/CLI/Universal/Win-arm64 全砍
-#   (macOS 双架构分别产单架构 DMG 与 CLI tarball;Linux 产 AppImage/deb/rpm
-#    以及尽力而为的 Arch 包,不发布上游 STerm 仓库源或签名 key)
-# - 单 channel: preview(由 release_configurations.json 提供配置)
-# - 不签名:不传 --read-passwords-from-env(macOS) / 不设 SIGN_TOOL_CMD(Windows)
-# - 不上传 GCS / 第三方 crash 平台 / Slack / changelog,不调 channel-versions repository_dispatch
-# - 复用 ./.github/actions/{prepare_environment,get_channel_config}
+# Differences from upstream create_release.yml:
+# - Only macOS arm64 + macOS Intel + Windows x64 + Linux x86_64;
+#   Web/CLI/Universal/Win-arm64 are all dropped
+#   (macOS builds a single-arch DMG and CLI tarball per arch; Linux builds AppImage/deb/rpm
+#    plus a best-effort Arch package; no upstream STerm repo source or signing key is published)
+# - Single channel: preview (configured by release_configurations.json)
+# - No signing: --read-passwords-from-env is not passed (macOS) / SIGN_TOOL_CMD is not set (Windows)
+# - No uploads to GCS / third-party crash platforms / Slack / changelog, no channel-versions repository_dispatch
+# - Reuses ./.github/actions/{prepare_environment,get_channel_config}
 #
-# 流水线结构(先打包后发布,避免出现空 Release):
-#   prepare_metadata → release_{macos,windows,linux} (上传成 workflow artifact)
-#                    → publish_release (全部 build 成功后下载 artifact 并创建 Release)
-# 任意 build job 失败 → publish_release 因 needs 跳过 → 不会留下没有安装包的 Release。
+# Pipeline structure (package first, publish last, to avoid empty Releases):
+#   prepare_metadata → release_{macos,windows,linux} (uploaded as workflow artifacts)
+#                    → publish_release (downloads artifacts and creates the Release once all builds succeed)
+# Any build job fails → publish_release is skipped via needs → no Release without installers is left behind.
 
 name: STerm Release
 
-# PR 验证由 .github/workflows/pr-check.yml 负责(Linux cargo check)。
-# 本 workflow 只在 push tag / 手动 dispatch 时跑全量三平台打包,避免 PR 跑 ~3h 浪费。
+# PR validation is handled by .github/workflows/pr-check.yml (Linux cargo check).
+# This workflow only runs the full three-platform packaging on tag push / manual dispatch, so PRs don't waste ~3h.
 on:
   push:
     tags:
       - "v*"
   workflow_dispatch:
 
-# 创建 release + 上传 asset 需要写权限。默认 GITHUB_TOKEN 在 fork/受限仓库下是只读,
-# 这里显式声明 contents: write 兜底 403 "Resource not accessible by integration"。
-# actions: write 用于 publish_release 末尾删除本次 run 的 workflow artifact(释放 Actions storage)。
+# Creating a release and uploading assets needs write access. The default GITHUB_TOKEN is read-only in forks/restricted repos,
+# so declare contents: write explicitly to avoid 403 "Resource not accessible by integration".
+# actions: write lets publish_release delete this run's workflow artifacts at the end (frees Actions storage).
 permissions:
   contents: write
   actions: write
@@ -35,10 +35,10 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CONFIG_FILE: ".github/workflows/release_configurations.json"
-  # STerm fork 用 oss channel(对应 app/src/bin/sterm.rs 内联 ChannelConfig,
-  # 不依赖 warp-channel-config 私有二进制),preview 等内部 channel 走
-  # channel_config::load_config!() 宏 → build.rs 调 warp-channel-config 失败 →
-  # *_config.json 不生成 → include_str! 编译失败。
+  # The STerm fork uses the oss channel (inline ChannelConfig in app/src/bin/sterm.rs,
+  # no dependency on the private warp-channel-config binary). Internal channels such as preview go through
+  # the channel_config::load_config!() macro → build.rs fails to call warp-channel-config →
+  # *_config.json is not generated → include_str! fails to compile.
   CHANNEL: oss
 
 jobs:
@@ -50,8 +50,8 @@ jobs:
       release_branch: ${{ steps.compute_tag.outputs.branch }}
       release_name: ${{ steps.get-config.outputs.release_base_name }} ${{ steps.compute_tag.outputs.tag }}
     steps:
-      # fetch-depth: 0 让 git-cliff 能看到完整 tag/commit 历史;
-      # shallow clone 下 `git describe` 找不到上一个 tag,会退化成空 release notes。
+      # fetch-depth: 0 lets git-cliff see the full tag/commit history;
+      # in a shallow clone `git describe` can't find the previous tag and the release notes end up empty.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
@@ -67,8 +67,8 @@ jobs:
         id: compute_tag
         shell: bash
         run: |
-          # tag-触发场景:GITHUB_REF=refs/tags/<tag>
-          # workflow_dispatch:GITHUB_REF=refs/heads/<branch>,无 tag,生成临时 tag
+          # tag trigger: GITHUB_REF=refs/tags/<tag>
+          # workflow_dispatch: GITHUB_REF=refs/heads/<branch>, no tag, so generate a temporary one
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
             BRANCH="$TAG"
@@ -80,10 +80,10 @@ jobs:
           echo "branch=$BRANCH" >> $GITHUB_OUTPUT
           echo "Release tag: $TAG / build ref: $BRANCH"
 
-      # 找上一个 release tag(匹配 v*),用于限定 git-cliff 的 commit 范围。
-      # tag-触发:HEAD == 当前 tag,要从 HEAD^ 起找最近的 v* tag。
-      # dispatch:HEAD 不是 tag,直接从 HEAD 起找。
-      # 找不到(首次发布)时输出空字符串,后面 git-cliff 不限定范围。
+      # Find the previous release tag (matching v*) to limit git-cliff's commit range.
+      # tag trigger: HEAD == current tag, so look for the nearest v* tag starting from HEAD^.
+      # dispatch: HEAD is not a tag, so start from HEAD directly.
+      # If none is found (first release), output an empty string and git-cliff's range stays unrestricted.
       - name: Compute previous release tag
         id: prev_tag
         shell: bash
@@ -96,10 +96,10 @@ jobs:
           echo "prev=$PREV" >> $GITHUB_OUTPUT
           echo "Previous tag: ${PREV:-<none, first release>}"
 
-      # 用官方推荐的 orhun/git-cliff-action 生成「上个 tag 到 HEAD」的变更说明。
-      # --strip header 去掉模板顶部空 header;--tag 把 unreleased 段标记为本次发布版本。
-      # 范围参数 `<prev>..HEAD` 通过三元表达式注入:有 prev 时限定范围,无 prev 时让
-      # git-cliff 输出全部历史(首次发布场景)。
+      # Generate the "previous tag to HEAD" change notes with the officially recommended orhun/git-cliff-action.
+      # --strip header removes the empty header at the top of the template; --tag labels the unreleased section as this version.
+      # The `<prev>..HEAD` range is injected with a ternary expression: limit the range when prev exists,
+      # otherwise let git-cliff output the full history (first release).
       - name: Generate release notes via git-cliff
         uses: orhun/git-cliff-action@f50e11560dce63f7c33227798f90b924471a88b5 # v4.8.0
         with:
@@ -112,8 +112,8 @@ jobs:
           OUTPUT: release-notes.md
           GITHUB_REPO: ${{ github.repository }}
 
-      # 把 release_configurations.json 里的一句固定说明拼到 git-cliff 输出之前,
-      # 形成最终的 release body。后续 publish_release 用 body_path 注入到 GitHub Release。
+      # Prepend the fixed text from release_configurations.json to the git-cliff output
+      # to form the final release body. publish_release later passes it to the GitHub Release via body_path.
       - name: Assemble final release body
         shell: bash
         env:
@@ -147,8 +147,8 @@ jobs:
     name: Build Release (macOS ${{ matrix.dmg_name_suffix }})
     runs-on: ${{ matrix.runner }}
     needs: prepare_metadata
-    # macos-26 / macos-26-intel(Pro standard)无 sccache,full cargo build + bundle + create-dmg
-    # 耗时高;Intel 构建历史上超过 180min,这里放宽到 GitHub-hosted job 6h 执行上限。
+    # macos-26 / macos-26-intel (Pro standard) have no sccache, and full cargo build + bundle + create-dmg
+    # is slow; Intel builds have exceeded 180min before, so allow up to the 6h GitHub-hosted job limit.
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -194,16 +194,16 @@ jobs:
       - name: Install create-dmg
         run: brew install create-dmg
 
-      # 用 --selfsign 走 ad-hoc 签名(无 Apple Developer cert 时 fallback 到 `-`):
-      # 1. 让 .app 拥有 cdhash → UNUserNotificationCenter 才肯把 STerm 注册到
-      #    System Settings → Notifications(否则桌面通知静默失效,见 issue #40)。
+      # --selfsign uses ad-hoc signing (falls back to `-` without an Apple Developer cert):
+      # 1. Gives the .app a cdhash → only then does UNUserNotificationCenter register STerm in
+      #    System Settings → Notifications (otherwise desktop notifications fail silently, see issue #40).
       # 2. ad-hoc + Hardened Runtime + Debug-Entitlements.plist(disable-library-validation
-      #    + get-task-allow)是合法组合,可在 macos-26 runner 上无凭证完成。
-      # 3. notarize 整段被 `script/macos/bundle` 的 CODESIGN=false 分支跳过;DMG 从
-      #    BUNDLE_DIR 直接 create-dmg,不进 codesign / staple 步骤。
-      # 4. 用户首次打开仍会触发 Gatekeeper 的「未识别开发者」对话框(无 Developer ID
-      #    notarize 的固有限制);issue #51 提供的 `xattr -rd com.apple.quarantine`
-      #    自助方案继续有效。
+      #    + get-task-allow) is a valid combination and works on the macos-26 runner without credentials.
+      # 3. Notarization is skipped entirely by the CODESIGN=false branch in `script/macos/bundle`; the DMG is
+      #    created from BUNDLE_DIR with create-dmg directly, without the codesign / staple steps.
+      # 4. Users still get Gatekeeper's "unidentified developer" dialog on first launch (an inherent limit
+      #    without Developer ID notarization); the `xattr -rd com.apple.quarantine`
+      #    workaround from issue #51 still applies.
       - name: Build ${{ matrix.arch }} bundle (ad-hoc signed)
         id: bundle_app
         run: |
@@ -287,9 +287,9 @@ jobs:
     name: Build Release (Linux x86_64)
     runs-on: ubuntu-22.04
     needs: prepare_metadata
-    # 用 22.04 (glibc 2.35) 而不是 ubuntu-latest (24.04, glibc 2.39),
-    # AppImage 用 host glibc 链接,22.04 产物能在更多旧发行版上跑
-    # (Debian 11 / Ubuntu 20.04 + 等)。
+    # Use 22.04 (glibc 2.35) rather than ubuntu-latest (24.04, glibc 2.39):
+    # the AppImage links against the host glibc, so a 22.04 build runs on more older distros
+    # (Debian 11 / Ubuntu 20.04 + etc.).
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -305,7 +305,7 @@ jobs:
       - name: Install extra dependencies for deb/rpm and build
         run: |
           sudo apt-get update
-          # `rpm` 包提供 /usr/bin/rpmbuild,给后面的 RPM 打包步骤用。
+          # The `rpm` package provides /usr/bin/rpmbuild for the RPM packaging step below.
           sudo apt-get install -y libdbus-1-dev fakeroot rpm
         shell: bash
 
@@ -320,8 +320,8 @@ jobs:
           GIT_RELEASE_TAG: ${{ needs.prepare_metadata.outputs.release_tag }}
 
       - name: Install linuxdeploy
-        # script/linux/install_linuxdeploy 不被 install_build_deps 调用,需手动跑;
-        # 它把 linuxdeploy AppImage 放到 ~/.local/bin,加到 PATH 里。
+        # script/linux/install_linuxdeploy is not called by install_build_deps, so run it manually;
+        # it puts the linuxdeploy AppImage in ~/.local/bin, which we add to PATH.
         run: |
           ./script/linux/install_linuxdeploy
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -333,16 +333,16 @@ jobs:
         shell: bash
         env:
           GIT_RELEASE_TAG: ${{ needs.prepare_metadata.outputs.release_tag }}
-          # ubuntu-22.04 默认有 libfuse2 但 24.04 没有;统一开 EXTRACT_AND_RUN
-          # 让 linuxdeploy/appimagetool 不依赖 FUSE 内核模块,跨 runner 版本都稳。
+          # ubuntu-22.04 ships libfuse2 by default but 24.04 doesn't; always enable EXTRACT_AND_RUN
+          # so linuxdeploy/appimagetool don't need the FUSE kernel module on any runner version.
           APPIMAGE_EXTRACT_AND_RUN: 1
 
-      # RPM 包:复用上一步 release-lto 已经 strip 过的 `target/release-lto/sterm`,
-      # 不重新 `cargo build`。`--skip-build` 让 `script/bundle` 跳过编译与 strip,
-      # 直接进入 staging(`bundle_install` → 复制二进制 + resources)+ rpmbuild。
-      # 与 deb 同一台 ubuntu-22.04 runner 上跑,共享 host glibc 链接的产物;
-      # 用 Fedora 26+ / RHEL 8+ 上的 RPM 4.13+ 安装(spec 用了 boolean dep 语法)。
-      # continue-on-error: 即便 rpmbuild 失败也不应阻塞 AppImage/deb 已经成功的发布。
+      # RPM package: reuses the already stripped `target/release-lto/sterm` from the previous release-lto step,
+      # without another `cargo build`. `--skip-build` makes `script/bundle` skip compiling and stripping
+      # and go straight to staging (`bundle_install` → copy binary + resources) + rpmbuild.
+      # Runs on the same ubuntu-22.04 runner as deb and shares the binary linked against the host glibc;
+      # install with RPM 4.13+ on Fedora 26+ / RHEL 8+ (the spec uses boolean dep syntax).
+      # continue-on-error: an rpmbuild failure must not block a release whose AppImage/deb already succeeded.
       - name: Build RPM package (reuse release-lto binary)
         continue-on-error: true
         run: script/bundle --skip-build --channel "$CHANNEL" --arch x86_64 --packages rpm
@@ -350,33 +350,33 @@ jobs:
         env:
           GIT_RELEASE_TAG: ${{ needs.prepare_metadata.outputs.release_tag }}
 
-      # Arch 包:复用上一步 release-lto 已经 strip 过的 `target/release-lto/sterm`,
-      # 不重新 `cargo build` 主二进制 —— `--skip-build` 让 `script/bundle` 跳过编译与 strip,
-      # 直接进入 staging(`bundle_install` → 复制二进制 + resources)+ makepkg。
+      # Arch package: reuses the already stripped `target/release-lto/sterm` from the previous release-lto step,
+      # without rebuilding the main binary - `--skip-build` makes `script/bundle` skip compiling and stripping
+      # and go straight to staging (`bundle_install` → copy binary + resources) + makepkg.
       #
-      # 为什么放容器里:`makepkg` 是 Arch 独有,Ubuntu runner 没有。
-      # 容器里只装 Arch 自带的 `rust` 和 `cargo-about`:
-      #   - SKIP_SETTINGS_SCHEMA=1 后,不再跑 `cargo run --bin generate_settings_schema`,
-      #     所以容器里 rustc 版本跟项目锁定版(1.92.x) 不一致也无所谓。
-      #   - `cargo about generate` 只读 Cargo.lock 元数据生成第三方 license,
-      #     不触发任何 Rust 代码编译。
-      # makepkg 拒绝 root 运行(EUID==0),必须切到非 root 用户。
-      # continue-on-error: Arch 工具链炸了不影响 AppImage/deb 发布。
+      # Why a container: `makepkg` is Arch-only and not available on Ubuntu runners.
+      # The container only installs Arch's own `rust` and `cargo-about`:
+      #   - With SKIP_SETTINGS_SCHEMA=1, `cargo run --bin generate_settings_schema` no longer runs,
+      #     so it doesn't matter if the container's rustc differs from the project's pinned version (1.92.x).
+      #   - `cargo about generate` only reads Cargo.lock metadata to generate third-party licenses
+      #     and doesn't compile any Rust code.
+      # makepkg refuses to run as root (EUID==0), so switch to a non-root user.
+      # continue-on-error: a broken Arch toolchain doesn't affect the AppImage/deb release.
       - name: Build Arch package (reuse release-lto binary)
         continue-on-error: true
         run: |
           set -euo pipefail
-          # 用 host runner 用户的 uid/gid 在容器里建 builder,免去 chown 整棵
-          # /work 与 ~/.cargo 的开销(makepkg 拒绝 root,但 uid != 0 即可,
-          # 用什么名字、什么具体 uid 都行)。
+          # Create builder in the container with the host runner user's uid/gid, avoiding the cost of
+          # chowning all of /work and ~/.cargo (makepkg refuses root, but any uid != 0 works,
+          # whatever the name or the exact uid).
           HOST_UID=$(id -u)
           HOST_GID=$(id -g)
-          # 注意:不要把 GITHUB_ACTIONS=true 透传进容器。
-          # script/bundle 看到该变量后会 `echo ... >> "$GITHUB_OUTPUT"`,
-          # 而容器里没有 GITHUB_OUTPUT,redirect 到空字符串触发 `set -e` 退出,
-          # Arch 包根本就构建不出来(见 run 26153630745)。
-          # 我们也不需要该步骤的 step outputs —— 它 continue-on-error,
-          # packages_dir 由前面 AppImage 步骤的 bundle_app.outputs 提供。
+          # Note: do not pass GITHUB_ACTIONS=true into the container.
+          # script/bundle would then run `echo ... >> "$GITHUB_OUTPUT"`,
+          # but the container has no GITHUB_OUTPUT, so redirecting to an empty string trips `set -e`
+          # and the Arch package never gets built (see run 26153630745).
+          # We don't need this step's outputs either - it is continue-on-error,
+          # and packages_dir comes from bundle_app.outputs of the AppImage step above.
           docker run --rm \
             -v "$PWD:/work" \
             -v "$HOME/.cargo:/cargo-home" \
@@ -386,21 +386,21 @@ jobs:
             -e HOST_UID="$HOST_UID" \
             -e HOST_GID="$HOST_GID" \
             archlinux:latest bash -euxc '
-              # 预装 PKGBUILD `depends` 里的运行时依赖,避免 makepkg -s
-              # 在容器内调 `sudo pacman -S` 装缺包(builder 没有免密 sudo,
-              # 会因为读不到密码退出 8,Arch 包就此漏掉,见 run 26267606877)。
-              # `opengl-driver` 在官方仓库里不存在(NixOS 概念 / AUR 虚拟包),
-              # 单独用 --assume-installed 让依赖检查跳过它。
+              # Preinstall the runtime dependencies from PKGBUILD depends, so makepkg -s
+              # does not call sudo pacman -S for missing packages inside the container (builder has no
+              # passwordless sudo, so it would exit 8 and the Arch package would be lost, see run 26267606877).
+              # opengl-driver does not exist in the official repos (a NixOS concept / AUR virtual package),
+              # so skip its dependency check with --assume-installed.
               pacman -Sy --noconfirm --needed \
                 base-devel git sudo rust cargo-about \
                 curl default-cursors fontconfig libegl libx11 libxcb \
                 libxcursor libxi libxkbcommon-x11 xdg-utils zlib &&
-              # 用 host uid/gid 建用户,挂进来的 /work 与 /cargo-home owner 就是它,
-              # 不用 chown,直接 sudo -u 即可读写。
+              # Create the user with the host uid/gid so it owns the mounted /work and /cargo-home;
+              # no chown needed, sudo -u can read and write directly.
               groupadd -g "$HOST_GID" builder 2>/dev/null || true
               useradd -u "$HOST_UID" -g "$HOST_GID" -m builder
-              # 显式给 HOME=/home/builder,否则 `sudo -E` 会保留外层 HOME=/root,
-              # 导致 `git config --global` 试图写 /root/.gitconfig 报 Permission denied。
+              # Set HOME=/home/builder explicitly, otherwise sudo -E keeps the outer HOME=/root
+              # and git config --global fails with Permission denied writing /root/.gitconfig.
               sudo -u builder -E env \
                 HOME=/home/builder \
                 CARGO_HOME=/cargo-home \
@@ -408,10 +408,10 @@ jobs:
                 bash -c "
                   git config --global --add safe.directory /work
                   cd /work
-                  # 依赖已在外层 pacman 装好;告诉 makepkg `opengl-driver`
-                  # 视为已安装,避免它去 pacman -S 一个仓库里没有的包。
-                  # 另外带 --noconfirm:容器里没透传 GITHUB_ACTIONS,
-                  # bundle_arch 里原生的那个分支不会生效。
+                  # Dependencies are already installed by the outer pacman; tell makepkg that opengl-driver
+                  # is installed so it does not try to pacman -S a package missing from the repos.
+                  # Also pass --noconfirm: GITHUB_ACTIONS is not passed into the container,
+                  # so the built-in branch in bundle_arch does not apply.
                   MAKEPKG_EXTRA_ARGS='\''--noconfirm --assume-installed opengl-driver'\'' \
                     script/bundle --skip-build --channel oss --arch x86_64 --packages arch
                 "
@@ -422,28 +422,28 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sterm-linux-x86_64
-          # packages_dir 是 target/release-lto/bundle/linux,AppImage/deb/Arch 都落在这里
+          # packages_dir is target/release-lto/bundle/linux; AppImage/deb/Arch all end up here
           path: ${{ steps.bundle_app.outputs.packages_dir }}
           if-no-files-found: error
           retention-days: 7
 
-      # CLI/remote-server tarball 用静态 musl 链接,产物不依赖宿主 glibc,
-      # 可在任意 Linux x86_64 主机(含 CentOS 7 / Amazon Linux 2 等旧 glibc
-      # 以及 Alpine 等 musl 发行版)上运行。GUI AppImage/deb 仍走上面的
-      # glibc 链接构建,不受影响。
+      # The CLI/remote-server tarball is statically linked with musl, so it doesn't depend on the host glibc
+      # and runs on any Linux x86_64 host (including old-glibc distros such as CentOS 7 / Amazon Linux 2
+      # and musl distros such as Alpine). The GUI AppImage/deb still use the glibc-linked
+      # build above and are unaffected.
       #
-      # 用 `cargo zigbuild` 做 musl 交叉编译:zig 自带完整的 C/C++ musl
-      # 工具链(`zig cc` / `zig c++`),不依赖宿主的 `musl-gcc` 或手写的
-      # `musl-g++` wrapper —— 历史上为 freetype-sys / harfbuzz-sys 等 *-sys
-      # 依赖准备的「宿主 g++ + musl specs」hack 因此整条移除。
-      # 本地 dev 自动构建路径(`ssh_transport.rs`)也优先用 zigbuild,两边
-      # 工具链统一。
+      # Cross-compile for musl with `cargo zigbuild`: zig ships a complete C/C++ musl
+      # toolchain (`zig cc` / `zig c++`) and doesn't need the host's `musl-gcc` or a hand-written
+      # `musl-g++` wrapper - the old "host g++ + musl specs" hack for *-sys
+      # dependencies such as freetype-sys / harfbuzz-sys is therefore gone.
+      # The local dev auto-build path (`ssh_transport.rs`) also prefers zigbuild, so both
+      # use the same toolchain.
       - name: Install zig + cargo-zigbuild for static musl CLI build
         run: |
           set -euo pipefail
           rustup target add x86_64-unknown-linux-musl
-          # zig:用官方预编译 tarball,固定版本以保证构建可复现。
-          # 0.13.0 与 cargo-zigbuild >= 0.19 兼容。
+          # zig: use the official prebuilt tarball, pinned for reproducible builds.
+          # 0.13.0 is compatible with cargo-zigbuild >= 0.19.
           ZIG_VERSION="0.13.0"
           ZIG_DIR="$HOME/.local/zig-${ZIG_VERSION}"
           if [ ! -x "${ZIG_DIR}/zig" ]; then
@@ -452,7 +452,7 @@ jobs:
               | tar -xJ -C "${ZIG_DIR}" --strip-components=1
           fi
           echo "${ZIG_DIR}" >> "$GITHUB_PATH"
-          # cargo-zigbuild:走 cargo install,首次安装在缓存里之后会复用。
+          # cargo-zigbuild: installed with cargo install, then reused from the cache.
           cargo install --locked cargo-zigbuild --version ^0.19
         shell: bash
 
@@ -465,13 +465,13 @@ jobs:
         env:
           GIT_RELEASE_TAG: ${{ needs.prepare_metadata.outputs.release_tag }}
           APPIMAGE_EXTRACT_AND_RUN: 1
-          # 让 script/linux/bundle 把 `cargo build` 切到 `cargo zigbuild`。
+          # Makes script/linux/bundle switch `cargo build` to `cargo zigbuild`.
           USE_ZIGBUILD: "true"
-          # libc(musl)被 +crt-static 静态链接进二进制 —— 这是让产物摆脱
-          # 宿主 glibc 下限的关键。`libdbus-sys` 现在通过 keyring 的
-          # `vendored` feature 从源码内嵌编译(见 Cargo.toml),不再用 pkg-config
-          # 探测宿主 `dbus-1`;`PKG_CONFIG_ALLOW_CROSS=1` 保留作兜底,
-          # 万一某个新引入的 -sys crate 还在用 pkg-config 也不会卡。
+          # libc (musl) is statically linked into the binary by +crt-static - this is what frees it from
+          # the host's minimum glibc. `libdbus-sys` is now built from embedded source via keyring's
+          # `vendored` feature (see Cargo.toml) instead of probing the host's `dbus-1`
+          # with pkg-config; `PKG_CONFIG_ALLOW_CROSS=1` stays as a fallback
+          # in case a newly added -sys crate still uses pkg-config.
           PKG_CONFIG_ALLOW_CROSS: 1
 
       - name: Package CLI tarball
@@ -493,7 +493,7 @@ jobs:
   publish_release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    # 必须等所有平台都 build 成功才发布;任一失败 → 此 job 跳过 → 不会出现空 Release。
+    # Publish only after every platform builds; any failure → this job is skipped → no empty Release.
     needs:
       - prepare_metadata
       - release_macos
@@ -506,8 +506,8 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # release-body artifact 是给 GitHub Release 描述用的,不是要挂到 Release 资产列表的产物。
-      # 提前从 dist/ 移到独立路径,避免 `files: dist/*` 把它当成 asset 上传。
+      # The release-body artifact is for the GitHub Release description, not for the asset list.
+      # Move it out of dist/ first so `files: dist/*` doesn't upload it as an asset.
       - name: Extract release body from artifacts
         shell: bash
         run: |
@@ -531,10 +531,10 @@ jobs:
           files: dist/*
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      # 发布成功后立刻删本次 run 的 workflow artifact,释放 Actions storage 配额。
-      # 安装包已经挂到 GitHub Release(独立存储,不占 Actions storage),
-      # workflow artifact 只是 build job → publish job 的中间传递管道,留着没用。
-      # 仅在 Release 创建成功后执行(if: success()),失败保留 artifact 方便复盘。
+      # Delete this run's workflow artifacts right after publishing to free Actions storage quota.
+      # The installers are already on the GitHub Release (separate storage, not counted as Actions storage);
+      # workflow artifacts are only the build job → publish job handoff and aren't needed afterwards.
+      # Runs only after the Release was created (if: success()); on failure artifacts are kept for debugging.
       - name: Delete workflow artifacts to free Actions storage
         if: success()
         env:
