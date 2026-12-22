@@ -92,30 +92,30 @@ if ("$CHANNEL" -eq 'local') {
     $WARP_BIN = 'warp'
     $BINARY_NAME = 'warp.exe'
     $APP_NAME = 'WarpLocal'
-    $FEATURES = "$FEATURES,nld_improvements"
+    $FEATURES = "$FEATURES"
 } elseif ("$CHANNEL" -eq 'dev') {
     $WARP_BIN = 'dev'
     $BINARY_NAME = 'dev.exe'
     $APP_NAME = 'WarpDev'
-    $FEATURES = "$FEATURES,agent_mode_debug,nld_improvements"
+    $FEATURES = "$FEATURES,agent_mode_debug"
 } elseif ("$CHANNEL" -eq 'preview') {
     $WARP_BIN = 'preview'
     $BINARY_NAME = 'preview.exe'
     $APP_NAME = 'WarpPreview'
-    $FEATURES = "$FEATURES,preview_channel,nld_improvements"
+    $FEATURES = "$FEATURES,preview_channel"
 } elseif ("$CHANNEL" -eq 'stable') {
     $WARP_BIN = 'stable'
     $BINARY_NAME = 'warp.exe'
     $APP_NAME = 'Zap'
     # TODO(vorporeal): Remove this once we get tests passing with this default enabled.
-    $FEATURES = "$FEATURES,nld_improvements"
+    $FEATURES = "$FEATURES"
 } elseif ("$CHANNEL" -eq 'oss') {
     $WARP_BIN = 'sterm'
     $BINARY_NAME = 'sterm.exe'
     $APP_NAME = 'Zap'
     # OSS channel 使用本地 crash reporting,不启用 release 默认特性集合。
     # autoupdate 走 GitHub Release(zerx-lab/warp),仅下载到 Downloads,不调 Inno Setup。
-    $FEATURES = 'release_bundle,gui,nld_improvements,autoupdate'
+    $FEATURES = 'release_bundle,gui,autoupdate'
 }
 
 $BINARY_PATH = "$CARGO_TARGET_OUTPUT_DIR\$BINARY_NAME"
