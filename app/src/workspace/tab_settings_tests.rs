@@ -56,3 +56,22 @@ fn show_vertical_tab_panel_in_restored_windows_uses_vertical_tabs_path() {
         "show_panel_in_restored_windows"
     );
 }
+
+#[test]
+fn tools_panel_is_always_on_the_left_after_the_tabs_panel() {
+    use crate::workspace::header_toolbar_item::HeaderToolbarItemKind::{
+        CodeReview, NotificationsMailbox, TabsPanel, ToolsPanel,
+    };
+    let saved = HeaderToolbarChipSelection::Custom {
+        left: vec![TabsPanel],
+        right: vec![CodeReview, ToolsPanel, NotificationsMailbox],
+    };
+    assert_eq!(saved.left_items(), vec![TabsPanel, ToolsPanel]);
+    assert_eq!(saved.right_items(), vec![CodeReview, NotificationsMailbox]);
+
+    let without_tabs = HeaderToolbarChipSelection::Custom {
+        left: vec![],
+        right: vec![ToolsPanel],
+    };
+    assert_eq!(without_tabs.left_items(), vec![ToolsPanel]);
+}

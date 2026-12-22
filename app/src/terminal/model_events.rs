@@ -293,9 +293,6 @@ impl ModelEventDispatcher {
                 image_protocol,
             },
             Event::BootstrapPrecmdDone => ModelEvent::BootstrapPrecmdDone,
-            Event::AgentTaggedInChanged { is_tagged_in } => {
-                ModelEvent::AgentTaggedInChanged { is_tagged_in }
-            }
             Event::PluggableNotification { title, body } => {
                 ModelEvent::PluggableNotification { title, body }
             }
@@ -462,9 +459,6 @@ pub enum ModelEvent {
         image_protocol: ImageProtocol,
     },
     BootstrapPrecmdDone,
-    AgentTaggedInChanged {
-        is_tagged_in: bool,
-    },
     /// A pluggable notification triggered via OSC 9 or OSC 777 escape sequences.
     PluggableNotification {
         title: Option<String>,

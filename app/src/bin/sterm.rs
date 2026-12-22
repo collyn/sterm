@@ -17,7 +17,6 @@ fn main() -> Result<()> {
             app_id: AppId::new("dev", "sterm", "STerm"),
             logfile_name: "sterm.log".into(),
             autoupdate_config: None,
-            mcp_static_config: None,
         },
     );
     if cfg!(debug_assertions) {

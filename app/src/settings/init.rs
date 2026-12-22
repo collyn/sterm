@@ -6,9 +6,7 @@ use warpui_extras::user_preferences;
 use crate::{
     appearance,
     banner::BannerState,
-    drive::settings::WarpDriveSettings,
     report_if_error,
-    resource_center::TipsCompleted,
     search::command_search::settings::CommandSearchSettings,
     terminal::{
         alt_screen_reporting::AltScreenReporting,
@@ -18,13 +16,11 @@ use crate::{
         safe_mode_settings::SafeModeSettings,
         session_settings::{SessionSettings, SessionSettingsChangedEvent},
         settings::TerminalSettings,
-        shared_session::settings::SharedSessionSettings,
         warpify::settings::WarpifySettings,
         BlockListSettings,
     },
     undo_close::UndoCloseSettings,
     window_settings::WindowSettings,
-    workflows::aliases::WorkflowAliases,
     workspace::tab_settings::TabSettings,
 };
 
@@ -32,19 +28,17 @@ use warp_core::semantic_selection::SemanticSelection;
 
 use super::{
     app_icon::AppIconSettings, app_installation_detection::UserAppInstallDetectionSettings,
-    cloud_preferences::PreferencesSettings, cloud_sync::CloudSyncSettings,
     initializer::SettingsInitializer, language::LanguageSettings,
     native_preference::NativePreferenceSettings, network::NetworkSettings, AISettings,
     AccessibilitySettings, AliasExpansionSettings, AppEditorSettings, AutoupdateSettings,
     BlockVisibilitySettings, CodeSettings, DebugSettings, EmacsBindingsSettings, FontSettings,
     FontSettingsChangedEvent, GPUSettings, InputBoxType, InputModeSettings, InputSettings,
     PaneSettings, SameLinePromptBlockSettings, ScrollSettings, SelectionSettings, SshSettings,
-    ThemeSettings, VimBannerSettings, WarpDrivePrivacySettings,
+    ThemeSettings, WarpDrivePrivacySettings,
 };
 
 pub struct UserDefaultsOnStartup {
     pub should_restore_session: bool,
-    pub tips_data: TipsCompleted,
     pub user_default_shell_unsupported_banner_state: BannerState,
     pub settings_file_error: Option<super::SettingsFileError>,
 }
@@ -82,7 +76,6 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     NativePreferenceSettings::register(ctx);
     NetworkSettings::register(ctx);
     AutoupdateSettings::register(ctx);
-    PreferencesSettings::register(ctx);
     WarpDrivePrivacySettings::register(ctx);
     UserAppInstallDetectionSettings::register(ctx);
     AppIconSettings::register(ctx);
@@ -93,11 +86,6 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     AltScreenReporting::register(ctx);
     UndoCloseSettings::register(ctx);
     SshSettings::register(ctx);
-    VimBannerSettings::register(ctx);
-    SharedSessionSettings::register(ctx);
-    WarpDriveSettings::register(ctx);
-    CloudSyncSettings::register(ctx);
-    WorkflowAliases::register(ctx);
     EmacsBindingsSettings::register(ctx);
     SameLinePromptBlockSettings::register(ctx);
     SemanticSelection::register(ctx);
@@ -106,7 +94,15 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     super::LinuxAppConfiguration::register(ctx);
 
     #[cfg(feature = "local_fs")]
-    crate::util::file::external_editor::EditorSettings::register(ctx);
+    {
+        use crate::util::file::external_editor::EditorSettings;
+        EditorSettings::register(ctx);
+        // Ligature và dáng chữ thay thế của font đơn cách theo cài đặt `code.editor.font_ligatures`.
+        warpui::fonts::set_font_ligatures(*EditorSettings::as_ref(ctx).font_ligatures.value());
+        ctx.subscribe_to_model(&EditorSettings::handle(ctx), |settings, _, ctx| {
+            warpui::fonts::set_font_ligatures(*settings.as_ref(ctx).font_ligatures.value());
+        });
+    }
 }
 
 /// Key written to the platform-native store after the first successful
@@ -141,8 +137,6 @@ pub fn init(
     let use_thin_strokes = *FontSettings::as_ref(ctx).use_thin_strokes;
 
     let general_settings = GeneralSettings::as_ref(ctx);
-    let tips_features_used = general_settings.welcome_tips_features_used.clone();
-    let tips_skipped_or_completed = *general_settings.welcome_tips_skipped_or_completed;
     let user_default_shell_unsupported_banner_state =
         *general_settings.user_default_shell_unsupported_banner_state;
     let should_restore_session = *general_settings.restore_session;
@@ -163,7 +157,6 @@ pub fn init(
 
     let user_defaults_on_startup = UserDefaultsOnStartup {
         should_restore_session,
-        tips_data: TipsCompleted::new(tips_features_used, tips_skipped_or_completed),
         user_default_shell_unsupported_banner_state,
         settings_file_error,
     };
@@ -240,9 +233,8 @@ pub fn init(
     user_defaults_on_startup
 }
 
-/// 读取当前 `NetworkSettings` + 外部传入的 `password`,同时更新
-/// `http_client::set_global_proxy_config` 与 `websocket::set_global_proxy_config`,
-/// 使两者保持同一代理语义(见 Issue #72)。
+/// 读取当前 `NetworkSettings` + 外部传入的 `password`,更新
+/// `http_client::set_global_proxy_config`(见 Issue #72)。
 ///
 /// 密码参数是以 `&str` 传入而不是从 `ProxyCredentials` 的 singleton 里读,是为了
 /// 避免该 singleton 在 settings::init 阶段还未注册。调用方责任:启动早期传
@@ -258,13 +250,6 @@ pub(crate) fn apply_network_settings_to_global_slots(ctx: &mut AppContext, passw
 
     http_client::set_global_proxy_config(http_client::ProxyConfig {
         mode: mode.to_http_client_mode(),
-        url: url.clone(),
-        username: username.clone(),
-        password: password.to_string(),
-        no_proxy: no_proxy.clone(),
-    });
-    websocket::set_global_proxy_config(websocket::ProxyConfig {
-        mode: mode.to_websocket_mode(),
         url,
         username,
         password: password.to_string(),

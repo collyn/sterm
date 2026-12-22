@@ -1,74 +1,6 @@
 // @generated automatically by Diesel CLI.
 
 diesel::table! {
-    active_mcp_servers (id) {
-        id -> Integer,
-        mcp_server_uuid -> Text,
-    }
-}
-
-diesel::table! {
-    agent_conversations (id) {
-        id -> Integer,
-        conversation_id -> Text,
-        conversation_data -> Text,
-        last_modified_at -> Timestamp,
-    }
-}
-
-diesel::table! {
-    agent_tasks (id) {
-        id -> Integer,
-        conversation_id -> Text,
-        task_id -> Text,
-        task -> Binary,
-        last_modified_at -> Timestamp,
-    }
-}
-
-diesel::table! {
-    ai_document_panes (id) {
-        id -> Integer,
-        kind -> Text,
-        document_id -> Text,
-        version -> Integer,
-        content -> Nullable<Text>,
-        title -> Nullable<Text>,
-    }
-}
-
-diesel::table! {
-    ai_memory_panes (id) {
-        id -> Integer,
-        kind -> Text,
-    }
-}
-
-diesel::table! {
-    ai_queries (id) {
-        id -> Integer,
-        exchange_id -> Text,
-        conversation_id -> Text,
-        start_ts -> Timestamp,
-        input -> Text,
-        working_directory -> Nullable<Text>,
-        output_status -> Text,
-        model_id -> Text,
-        planning_model_id -> Text,
-        coding_model_id -> Text,
-    }
-}
-
-diesel::table! {
-    ambient_agent_panes (id) {
-        id -> Integer,
-        kind -> Text,
-        uuid -> Binary,
-        task_id -> Nullable<Text>,
-    }
-}
-
-diesel::table! {
     app (id) {
         id -> Nullable<Integer>,
         active_window_id -> Nullable<Integer>,
@@ -102,13 +34,6 @@ diesel::table! {
         is_local -> Nullable<Bool>,
         agent_view_visibility -> Nullable<Text>,
         git_branch_name -> Nullable<Text>,
-    }
-}
-
-diesel::table! {
-    cloud_objects_refreshes (id) {
-        id -> Integer,
-        time_of_next_refresh -> Timestamp,
     }
 }
 
@@ -164,14 +89,6 @@ diesel::table! {
 }
 
 diesel::table! {
-    env_var_collection_panes (id) {
-        id -> Integer,
-        kind -> Text,
-        env_var_collection_id -> Nullable<Text>,
-    }
-}
-
-diesel::table! {
     folders (id) {
         id -> Integer,
         name -> Text,
@@ -181,42 +98,10 @@ diesel::table! {
 }
 
 diesel::table! {
-    generic_string_objects (id) {
-        id -> Integer,
-        data -> Text,
-    }
-}
-
-diesel::table! {
     ignored_suggestions (id) {
         id -> Integer,
         suggestion -> Text,
         suggestion_type -> Text,
-    }
-}
-
-diesel::table! {
-    mcp_environment_variables (mcp_server_uuid) {
-        mcp_server_uuid -> Binary,
-        environment_variables -> Text,
-    }
-}
-
-diesel::table! {
-    mcp_server_installations (id) {
-        id -> Text,
-        templatable_mcp_server -> Text,
-        template_version_ts -> Timestamp,
-        variable_values -> Text,
-        restore_running -> Bool,
-        last_modified_at -> Timestamp,
-    }
-}
-
-diesel::table! {
-    mcp_server_panes (id) {
-        id -> Integer,
-        kind -> Text,
     }
 }
 
@@ -235,56 +120,6 @@ diesel::table! {
         title -> Nullable<Text>,
         data -> Nullable<Text>,
         ai_document_id -> Nullable<Text>,
-    }
-}
-
-diesel::table! {
-    object_actions (id) {
-        id -> Integer,
-        hashed_object_id -> Text,
-        timestamp -> Nullable<Timestamp>,
-        action -> Text,
-        data -> Nullable<Text>,
-        count -> Nullable<Integer>,
-        oldest_timestamp -> Nullable<Timestamp>,
-        latest_timestamp -> Nullable<Timestamp>,
-        pending -> Nullable<Bool>,
-        processed_at_timestamp -> Nullable<Timestamp>,
-    }
-}
-
-diesel::table! {
-    object_metadata (id) {
-        id -> Integer,
-        is_pending -> Bool,
-        object_type -> Text,
-        revision_ts -> Nullable<BigInt>,
-        server_id -> Nullable<Text>,
-        client_id -> Nullable<Text>,
-        shareable_object_id -> Integer,
-        author_id -> Nullable<Integer>,
-        retry_count -> Integer,
-        metadata_last_updated_ts -> Nullable<BigInt>,
-        trashed_ts -> Nullable<BigInt>,
-        folder_id -> Nullable<Text>,
-        is_welcome_object -> Bool,
-        creator_uid -> Nullable<Text>,
-        last_editor_uid -> Nullable<Text>,
-        current_editor -> Nullable<Text>,
-    }
-}
-
-diesel::table! {
-    object_permissions (id) {
-        id -> Integer,
-        object_metadata_id -> Integer,
-        subject_type -> Text,
-        subject_id -> Nullable<Text>,
-        subject_uid -> Text,
-        permissions_last_updated_at -> Nullable<BigInt>,
-        object_guests -> Nullable<Binary>,
-        anyone_with_link_access_level -> Nullable<Text>,
-        anyone_with_link_source -> Nullable<Binary>,
     }
 }
 
@@ -325,14 +160,6 @@ diesel::table! {
 }
 
 diesel::table! {
-    project_rules (id) {
-        id -> Integer,
-        path -> Text,
-        project_root -> Text,
-    }
-}
-
-diesel::table! {
     projects (path) {
         path -> Text,
         added_ts -> Timestamp,
@@ -351,33 +178,6 @@ diesel::table! {
         id -> Integer,
         kind -> Text,
         current_page -> Text,
-    }
-}
-
-diesel::table! {
-    ssh_nodes (id) {
-        id -> Text,
-        parent_id -> Nullable<Text>,
-        kind -> Text,
-        name -> Text,
-        sort_order -> Integer,
-        created_at -> Timestamp,
-        updated_at -> Timestamp,
-        is_collapsed -> Bool,
-    }
-}
-
-diesel::table! {
-    ssh_servers (node_id) {
-        node_id -> Text,
-        host -> Text,
-        port -> Integer,
-        username -> Text,
-        auth_type -> Text,
-        key_path -> Nullable<Text>,
-        startup_command -> Nullable<Text>,
-        notes -> Nullable<Text>,
-        last_connected_at -> Nullable<Timestamp>,
     }
 }
 
@@ -478,14 +278,6 @@ diesel::table! {
 }
 
 diesel::table! {
-    workflow_panes (id) {
-        id -> Integer,
-        kind -> Text,
-        workflow_id -> Nullable<Text>,
-    }
-}
-
-diesel::table! {
     workflows (id) {
         id -> Integer,
         data -> Text,
@@ -509,28 +301,17 @@ diesel::table! {
     }
 }
 
-diesel::table! {
-    sync_meta (key) {
-        key -> Text,
-        value -> Text,
-    }
-}
-
-diesel::joinable!(ambient_agent_panes -> pane_nodes (id));
 diesel::joinable!(app -> windows (active_window_id));
 diesel::joinable!(code_pane_tabs -> code_panes (code_pane_id));
-diesel::joinable!(object_permissions -> object_metadata (object_metadata_id));
 diesel::joinable!(pane_branches -> pane_nodes (pane_node_id));
 diesel::joinable!(pane_leaves -> pane_nodes (pane_node_id));
 diesel::joinable!(pane_nodes -> tabs (tab_id));
 diesel::joinable!(panels -> tabs (tab_id));
-diesel::joinable!(ssh_servers -> ssh_nodes (node_id));
 diesel::joinable!(tabs -> windows (window_id));
 diesel::joinable!(team_members -> teams (team_id));
 diesel::joinable!(team_settings -> teams (team_id));
 
 diesel::allow_tables_to_appear_in_same_query!(
-    ambient_agent_panes,
     app,
     pane_branches,
     pane_leaves,
@@ -540,6 +321,4 @@ diesel::allow_tables_to_appear_in_same_query!(
     windows,
 );
 diesel::allow_tables_to_appear_in_same_query!(code_pane_tabs, code_panes,);
-diesel::allow_tables_to_appear_in_same_query!(object_metadata, object_permissions,);
 diesel::allow_tables_to_appear_in_same_query!(team_members, team_settings, teams,);
-diesel::allow_tables_to_appear_in_same_query!(sync_meta,);

@@ -1,3 +1,4 @@
+use crate::code::breadcrumbs::{breadcrumb_segments, render_breadcrumbs};
 use crate::code::editor::scroll::ScrollPosition;
 use crate::code::editor::view::CodeEditorRenderOptions;
 use crate::code::editor_management::CodeEditorStatus;
@@ -18,18 +19,21 @@ use crate::terminal::cli_agent::{
     build_selection_line_range_prompt, build_selection_substring_prompt,
 };
 use crate::terminal::view::CliAgentRouting;
+use crate::util::file::external_editor::EditorSettings;
 use crate::workspace::util::get_context_target_terminal_view;
 use crate::workspace::TabBarDropTargetData;
 use crate::{code::EditorTabBarDropTargetData, pane_group::pane::ActionOrigin};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::vec2f;
+use repo_metadata::repositories::DetectedRepositories;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use warp_core::channel::{Channel, ChannelState};
 use warp_core::features::FeatureFlag;
 use warp_core::ui::appearance::Appearance;
 use warp_core::ui::icons::ICON_DIMENSIONS;
+use warp_editor::content::buffer::EditOrigin;
 use warp_editor::render::element::VerticalExpansionBehavior;
 use warp_util::path::LineAndColumnArg;
 use warpui::elements::Rect;
@@ -49,7 +53,7 @@ use warpui::{
     fonts::{Properties, Weight},
     id,
     keymap::EditableBinding,
-    ui_components::{button::ButtonVariant, components::UiComponent},
+    ui_components::components::UiComponent,
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
@@ -71,9 +75,8 @@ use crate::pane_group::{
 
 use super::{
     buffer_location::BufferLocation,
-    diff_viewer::DiffViewer,
     editor::view::{CodeEditorEvent, CodeEditorView},
-    editor_management::{CodeManager, CodeSource},
+    editor_management::CodeSource,
     local_code_editor::{LocalCodeEditorEvent, LocalCodeEditorView},
 };
 
@@ -145,8 +148,6 @@ enum TabBarDragPosition {
 pub enum CodeViewAction {
     SaveFile,
     SaveFileAs,
-    AcceptPendingDiffsAndSave,
-    RejectPendingDiffs,
     SetCurrentTabIndex {
         index: usize,
     },
@@ -184,17 +185,13 @@ pub enum CodeViewEvent {
         file_path: PathBuf,
         tab_index: usize,
     },
-    RunTabConfigSkill {
-        path: PathBuf,
-    },
+    CursorMoved,
 }
 
 #[derive(Default, Clone)]
 struct TabDataMouseStateHandles {
     tab_handle: MouseStateHandle,
     close_handle: MouseStateHandle,
-    accept_mouse_state: MouseStateHandle,
-    reject_mouse_state: MouseStateHandle,
     tab_draggable_state: DraggableState,
 }
 
@@ -246,6 +243,7 @@ pub struct CodeView {
     window_id: WindowId,
     drag_position: Option<TabBarDragPosition>,
     markdown_mode_segmented_control: Option<ViewHandle<MarkdownToggleView>>,
+    breadcrumb_mouse_state: MouseStateHandle,
     /// 等待远端 SaveBuffer 异步完成的 callback,key 为 `LocalCodeEditorView`
     /// 的 `EntityId`。远端 buffer 的 `save_local` 立刻返回 `Ok(())`,daemon 实际
     /// 落盘要等 `LocalCodeEditorEvent::FileSaved` / `FailedToSave` 异步事件;
@@ -268,6 +266,7 @@ impl CodeView {
             window_id,
             drag_position: None,
             markdown_mode_segmented_control: None,
+            breadcrumb_mouse_state: MouseStateHandle::default(),
             pending_remote_save_callbacks: HashMap::new(),
         }
     }
@@ -414,7 +413,6 @@ impl CodeView {
                     editor.with_selection_as_context(Box::new(get_context_target_terminal_view));
             }
 
-            editor.add_footer(ctx);
             editor
         })
     }
@@ -466,8 +464,6 @@ impl CodeView {
                 code_editor.set_interaction_state(InteractionState::Selectable, ctx);
             });
 
-            // 与本地 shared-buffer 编辑器一致:补上 footer / 保存冲突 UI。
-            editor.add_footer(ctx);
             editor
         })
     }
@@ -535,13 +531,18 @@ impl CodeView {
         let editor = code_editor.as_ref(ctx).editor().clone();
 
         ctx.subscribe_to_view(&editor, |me, _, event, ctx| match event {
+            // Focus alone keeps a preview a preview (opening a tab focuses it); only a real edit
+            // makes it permanent, like VS Code.
             CodeEditorEvent::Focused => {
-                me.promote_if_preview(ctx);
                 ctx.emit(CodeViewEvent::Pane(PaneEvent::FocusSelf));
             }
-            CodeEditorEvent::ContentChanged { .. } => {
+            CodeEditorEvent::ContentChanged { origin } => {
+                if matches!(origin, EditOrigin::UserTyped | EditOrigin::UserInitiated) {
+                    me.promote_if_preview(ctx);
+                }
                 me.set_title_after_content_update(ctx);
             }
+            CodeEditorEvent::SelectionChanged => ctx.emit(CodeViewEvent::CursorMoved),
             _ => {}
         });
 
@@ -554,12 +555,6 @@ impl CodeView {
             });
         }
 
-        // Bundled skills cannot be edited.
-        if self.source.is_bundled_skill() {
-            editor.update(ctx, |editor, ctx| {
-                editor.set_interaction_state(InteractionState::Selectable, ctx);
-            });
-        }
         ctx.subscribe_to_view(&code_editor, |me, emitter, event, ctx| match event {
             LocalCodeEditorEvent::FileLoaded => {
                 // 远端 buffer 初始内容到达后,解除加载期施加的编辑锁。
@@ -579,13 +574,9 @@ impl CodeView {
                 ctx.emit(CodeViewEvent::Pane(PaneEvent::AppStateChanged));
             }
             LocalCodeEditorEvent::FailedToLoad { error: err } => {
-                // When code source is New, AIAction, or ProjectRules, it is possible that the
-                // passed in file path might not exist currently if the intention is to create a
-                // new file or if the project rules file doesn't exist yet.
-                if let CodeSource::AIAction { .. }
-                | CodeSource::New { .. }
-                | CodeSource::ProjectRules { .. } = me.source
-                {
+                // When code source is New, the passed in file path might not exist currently
+                // since the intention is to create a new file.
+                if let CodeSource::New { .. } = me.source {
                     return;
                 }
                 log::warn!("Failed to load file. {err:?}");
@@ -636,19 +627,9 @@ impl CodeView {
                     cb(SaveOutcome::Failed, me, ctx);
                 }
             }
-            LocalCodeEditorEvent::DiffAccepted => {
-                CodeManager::handle(ctx).update(ctx, |code_manager, ctx| {
-                    code_manager.complete_pending_diffs(me.source.clone(), ctx);
-                });
-            }
-            LocalCodeEditorEvent::DiffRejected => {
-                CodeManager::handle(ctx).update(ctx, |code_manager, ctx| {
-                    code_manager.complete_pending_diffs(me.source.clone(), ctx);
-                });
-            }
+            LocalCodeEditorEvent::DiffAccepted | LocalCodeEditorEvent::DiffRejected => (),
             LocalCodeEditorEvent::DiffStatusUpdated => (),
             LocalCodeEditorEvent::UserEdited => (),
-            LocalCodeEditorEvent::VimMinimizeRequested => (),
             LocalCodeEditorEvent::ViewportUpdated => (),
             LocalCodeEditorEvent::LayoutInvalidated => (),
             LocalCodeEditorEvent::DiscardUnsavedChanges { path } => {
@@ -661,9 +642,6 @@ impl CodeView {
             | LocalCodeEditorEvent::RequestOpenComment(_)
             | LocalCodeEditorEvent::DeleteComment { .. } => {
                 // Comment events are handled by CodeReviewView, not CodeView
-            }
-            LocalCodeEditorEvent::RunTabConfigSkill { path } => {
-                ctx.emit(CodeViewEvent::RunTabConfigSkill { path: path.clone() });
             }
             LocalCodeEditorEvent::DelayedRenderingFlushed => (),
         });
@@ -711,6 +689,27 @@ impl CodeView {
         })
     }
 
+    /// Shows the active tab's differences from `base` inline.
+    pub fn compare_active_tab_with_base(&self, base: String, ctx: &mut ViewContext<Self>) {
+        if let Some(tab) = self.tab_at(self.active_tab_index) {
+            tab.editor_view
+                .update(ctx, |editor, ctx| editor.compare_with_base(base, ctx));
+        }
+    }
+
+    /// Line, column (1-based) and CRLF flag of the active tab's cursor.
+    pub fn cursor_status(&self, ctx: &AppContext) -> Option<(usize, usize, bool)> {
+        let tab = self.tab_at(self.active_tab_index)?;
+        let editor = tab.editor_view.as_ref(ctx).editor();
+        Some(editor.as_ref(ctx).cursor_status(ctx))
+    }
+
+    pub fn syntax_error_count(&self, ctx: &AppContext) -> Option<usize> {
+        let tab = self.tab_at(self.active_tab_index)?;
+        let editor = tab.editor_view.as_ref(ctx).editor();
+        Some(editor.as_ref(ctx).syntax_error_count(ctx))
+    }
+
     pub fn pane_configuration(&self) -> ModelHandle<PaneConfiguration> {
         self.pane_configuration.clone()
     }
@@ -719,6 +718,11 @@ impl CodeView {
         if let Some(tab) = self.tab_at(self.active_tab_index) {
             ctx.focus(&tab.editor_view);
         }
+    }
+
+    /// True while one of this view's tabs is an unpromoted preview.
+    pub fn has_preview_tab(&self) -> bool {
+        self.tab_group.iter().any(|tab| tab.preview)
     }
 
     fn preview_tab(&mut self) -> Option<(usize, &mut TabData)> {
@@ -1138,65 +1142,7 @@ impl CodeView {
         ctx.dispatch_typed_action(&WorkspaceAction::InsertInInput {
             content: format!("{file_path}:{start_line}-{end_line} "),
             replace_buffer: false,
-            ensure_agent_mode: true,
         });
-    }
-
-    fn render_request_edit_action_header(
-        &self,
-        tab: &TabData,
-        app: &AppContext,
-    ) -> Box<dyn Element> {
-        let appearance = Appearance::as_ref(app);
-        ConstrainedBox::new(
-            Align::new(
-                Flex::row()
-                    .with_main_axis_size(MainAxisSize::Min)
-                    .with_child(
-                        Container::new(
-                            appearance
-                                .ui_builder()
-                                .button(
-                                    ButtonVariant::Outlined,
-                                    tab.mouse_state_handles.reject_mouse_state.clone(),
-                                )
-                                .with_text_label(crate::t!("common-reject"))
-                                .build()
-                                .on_click(|ctx, _, _| {
-                                    ctx.dispatch_typed_action(CodeViewAction::RejectPendingDiffs)
-                                })
-                                .finish(),
-                        )
-                        .with_padding_right(16.)
-                        .finish(),
-                    )
-                    .with_child(
-                        Container::new(
-                            appearance
-                                .ui_builder()
-                                .button(
-                                    ButtonVariant::Outlined,
-                                    tab.mouse_state_handles.accept_mouse_state.clone(),
-                                )
-                                .with_text_label(crate::t!("code-accept-and-save"))
-                                .build()
-                                .on_click(|ctx, _, _| {
-                                    ctx.dispatch_typed_action(
-                                        CodeViewAction::AcceptPendingDiffsAndSave,
-                                    )
-                                })
-                                .finish(),
-                        )
-                        .with_padding_right(16.)
-                        .finish(),
-                    )
-                    .finish(),
-            )
-            .right()
-            .finish(),
-        )
-        .with_height(40.)
-        .finish()
     }
 
     pub fn close_overlays(&mut self, ctx: &mut ViewContext<Self>) {
@@ -2207,20 +2153,25 @@ impl View for CodeView {
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let tab = self.tab_at(self.active_tab_index);
         let body = if let Some(tab) = tab {
-            match self.source {
-                CodeSource::AIAction { .. } => Flex::column()
-                    .with_child(self.render_request_edit_action_header(tab, app))
-                    .with_child(
-                        Shrinkable::new(1., ChildView::new(&tab.editor_view).finish()).finish(),
-                    )
-                    .finish(),
-                _ => ChildView::new(&tab.editor_view).finish(),
-            }
+            ChildView::new(&tab.editor_view).finish()
         } else {
             Empty::new().finish()
         };
 
-        Container::new(body).with_padding_top(PADDING).finish()
+        let body = Container::new(body).with_padding_top(PADDING).finish();
+        let Some(path) = self.local_path(app) else {
+            return body;
+        };
+        let root = DetectedRepositories::as_ref(app).get_root_for_path(&path);
+        let segments = breadcrumb_segments(&path, root.as_deref());
+        Flex::column()
+            .with_child(render_breadcrumbs(
+                segments,
+                self.breadcrumb_mouse_state.clone(),
+                Appearance::as_ref(app),
+            ))
+            .with_child(Shrinkable::new(1.0, body).finish())
+            .finish()
     }
 }
 
@@ -2234,43 +2185,6 @@ impl TypedActionView for CodeView {
             }
             CodeViewAction::SaveFileAs => {
                 self.save_as(self.active_tab_index, None, ctx);
-            }
-            CodeViewAction::AcceptPendingDiffsAndSave => {
-                if !matches!(self.source, CodeSource::AIAction { .. }) {
-                    log::warn!("Received Accept and save in code without the AIAction source");
-                    return;
-                }
-
-                // Accepts the diff and marks it complete.
-                if let Some(tab) = self.tab_at(self.active_tab_index) {
-                    tab.editor_view.update(ctx, |code_diff, ctx| {
-                        code_diff.accept_diff(ctx);
-                    });
-                }
-
-                self.save_local(
-                    self.active_tab_index,
-                    Some(Box::new(|outcome, me, ctx| {
-                        if outcome != SaveOutcome::Canceled {
-                            me.close(ctx);
-                        }
-                    })),
-                    ctx,
-                );
-            }
-            CodeViewAction::RejectPendingDiffs => {
-                if !matches!(self.source, CodeSource::AIAction { .. }) {
-                    log::warn!("Received Reject in code without the AIAction source");
-                    return;
-                }
-
-                if let Some(tab) = self.tab_at(self.active_tab_index) {
-                    tab.editor_view.update(ctx, |code_diff, ctx| {
-                        code_diff.reject_diff(ctx);
-                    });
-                }
-
-                self.close(ctx);
             }
             CodeViewAction::SetCurrentTabIndex { index } => {
                 self.set_active_tab_index(*index, ctx);
@@ -2430,7 +2344,9 @@ impl BackingView for CodeView {
         ctx: &view::HeaderRenderContext<'_>,
         app: &AppContext,
     ) -> view::HeaderContent {
-        if self.tab_group.len() >= 2 {
+        let prefer_tabbed = FeatureFlag::TabbedEditorView.is_enabled()
+            && *EditorSettings::as_ref(app).prefer_tabbed_editor_view;
+        if show_inner_tab_bar(self.tab_group.len(), prefer_tabbed) {
             // Multi-tab case: render custom tab bar with explicit draggable handling
             view::HeaderContent::Custom {
                 element: self.render_tab_bar_with_draggable(ctx, app),
@@ -2449,6 +2365,12 @@ impl BackingView for CodeView {
     }
 }
 
+/// Whether a code view draws its own file tab strip. The main tab bar already lists every file
+/// unless the user opted into grouping several files per tab.
+pub(crate) fn show_inner_tab_bar(open_files: usize, prefer_tabbed: bool) -> bool {
+    prefer_tabbed && open_files >= 2
+}
+
 fn render_unsaved_changes_icon(color: ColorU) -> Box<dyn Element> {
     ConstrainedBox::new(
         Rect::new()
@@ -2460,3 +2382,7 @@ fn render_unsaved_changes_icon(color: ColorU) -> Box<dyn Element> {
     .with_height(8.)
     .finish()
 }
+
+#[cfg(test)]
+#[path = "view_tests.rs"]
+mod tests;

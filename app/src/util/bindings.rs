@@ -37,7 +37,6 @@ pub enum CustomAction {
     ConfigureKeybindings,
     ShowAppearance,
     ReferAFriend,
-    ViewChangelog,
     FocusInput,
     ClearBlocks,
     AddNextOccurrence,
@@ -51,13 +50,10 @@ pub enum CustomAction {
     Undo,
     Redo,
     CommandPalette,
-    AISearch,
     ClearEditor,
     Find,
     SelectAll,
-    Workflows,
     HistorySearch,
-    SaveCurrentConfig,
     History,
     IncreaseFontSize,
     DecreaseFontSize,
@@ -92,11 +88,9 @@ pub enum CustomAction {
     CloseOtherTabs,
     CloseTabsRight,
     ToggleMaximizePane,
-    LaunchConfigPalette,
     FilesPalette,
     TriggerWelcomeBlock,
     CommandSearch,
-    ToggleResourceCenter,
     ToggleKeybindingsPage,
     ScrollToTopOfSelectedBlocks,
     ScrollToBottomOfSelectedBlocks,
@@ -104,32 +98,19 @@ pub enum CustomAction {
     ToggleSyncTerminalInputsInCurrentTab,
     DisableSyncTerminalInputs,
     ReopenClosedSession,
-    ToggleWarpDrive,
+    ToggleLeftPanel,
     AddWindow,
     CloseCurrentSession,
     CloseWindow,
-    NewPersonalWorkflow,
-    NewPersonalNotebook,
-    NewPersonalEnvVars,
-    SearchDrive,
     #[cfg(windows)]
     WindowsPaste,
     #[cfg(windows)]
     WindowsCopy,
-    /// Also applies to legacy Zap AI (toggles the panel)
-    NewAgentModePane,
-    /// Also applies to legacy Zap AI (attaches the selection to the panel editor)
-    AttachSelectionAsAgentModeContext,
-    OpenAIFactCollection,
-    OpenMCPServerCollection,
     ToggleProjectExplorer,
-    NewPersonalAIPrompt,
     OpenRepository,
     NewTerminalTab,
-    NewAgentTab,
     GoToLine,
     ToggleGlobalSearch,
-    ToggleConversationListView,
 }
 
 lazy_static! {
@@ -277,11 +258,9 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
         CustomAction::AddCursorAbove => Keystroke::parse("ctrl-shift-up").ok(),
         CustomAction::AddCursorBelow => Keystroke::parse("ctrl-shift-down").ok(),
         CustomAction::CommandPalette => Keystroke::parse(cmd_or_ctrl_shift("p")).ok(),
-        CustomAction::AISearch => Keystroke::parse("ctrl-`").ok(),
         CustomAction::Find => Keystroke::parse(cmd_or_ctrl_shift("f")).ok(),
         CustomAction::SelectAll => Keystroke::parse("cmdorctrl-a").ok(),
         CustomAction::CommandSearch => Keystroke::parse("ctrl-r").ok(),
-        CustomAction::Workflows => Keystroke::parse("ctrl-shift-R").ok(),
         CustomAction::History => Keystroke::parse("up").ok(),
         CustomAction::IncreaseFontSize => Keystroke::parse("shift-cmdorctrl-+").ok(),
         CustomAction::DecreaseFontSize => Keystroke::parse("shift-cmdorctrl-_").ok(),
@@ -343,7 +322,6 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
             }
         }
         CustomAction::NavigationPalette => mac_only_keystroke("cmd-shift-P"),
-        CustomAction::LaunchConfigPalette => mac_only_keystroke("ctrl-cmd-l"),
         CustomAction::FilesPalette => Keystroke::parse(cmd_or_ctrl_shift("o")).ok(),
         CustomAction::ClearBlocks => Keystroke::parse(cmd_or_ctrl_shift("k")).ok(),
         CustomAction::SelectBlockAbove => Keystroke::parse("cmdorctrl-up").ok(),
@@ -369,7 +347,6 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
         // Note: The base character '/' is used instead of '?' as mac registers keybindings
         // differently compared to the app which saves the resulting character used with shift
         // TODO: resolve these keybinding differences
-        CustomAction::ToggleResourceCenter => Keystroke::parse("ctrl-shift-/").ok(),
         CustomAction::ToggleKeybindingsPage => Keystroke::parse("cmdorctrl-/").ok(),
         CustomAction::ScrollToTopOfSelectedBlocks => Keystroke::parse("cmdorctrl-shift-up").ok(),
         CustomAction::ScrollToBottomOfSelectedBlocks => {
@@ -392,7 +369,7 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
 
         // This is one of the app's hardcoded keybindings.
         CustomAction::AddWindow => Keystroke::parse(cmd_or_ctrl_shift("n")).ok(),
-        CustomAction::ToggleWarpDrive => {
+        CustomAction::ToggleLeftPanel => {
             if OperatingSystem::get().is_mac() {
                 Keystroke::parse("cmd-\\").ok()
             } else {
@@ -401,11 +378,6 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
         }
         CustomAction::CloseWindow => mac_only_keystroke("cmd-shift-W"),
         CustomAction::CloseCurrentSession => Keystroke::parse(cmd_or_ctrl_shift("w")).ok(),
-        CustomAction::ViewChangelog => Keystroke::parse(cmd_or_ctrl_shift("alt-o")).ok(),
-        CustomAction::NewAgentModePane => Keystroke::parse("ctrl-space").ok(),
-        CustomAction::AttachSelectionAsAgentModeContext => {
-            Keystroke::parse("ctrl-shift-space").ok()
-        }
         CustomAction::ToggleProjectExplorer => {
             if OperatingSystem::get().is_mac() {
                 Keystroke::parse("ctrl-2").ok()
@@ -428,13 +400,6 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
                 Keystroke::parse("alt-3").ok()
             }
         }
-        CustomAction::ToggleConversationListView => {
-            if OperatingSystem::get().is_mac() {
-                Keystroke::parse("ctrl-1").ok()
-            } else {
-                Keystroke::parse("alt-1").ok()
-            }
-        }
         CustomAction::NewTerminalTab
         | CustomAction::NewFile
         | CustomAction::ShowAboutWarp
@@ -448,19 +413,10 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
         | CustomAction::CloseTabsRight
         | CustomAction::ReferAFriend
         | CustomAction::ShowAppearance
-        | CustomAction::SaveCurrentConfig
         | CustomAction::TriggerWelcomeBlock
         | CustomAction::HistorySearch
         | CustomAction::DisableSyncTerminalInputs
-        | CustomAction::ToggleSyncAllTerminalInputsInAllTabs
-        | CustomAction::NewPersonalWorkflow
-        | CustomAction::NewPersonalNotebook
-        | CustomAction::NewPersonalEnvVars
-        | CustomAction::SearchDrive
-        | CustomAction::OpenAIFactCollection
-        | CustomAction::OpenMCPServerCollection
-        | CustomAction::NewPersonalAIPrompt
-        | CustomAction::NewAgentTab => None,
+        | CustomAction::ToggleSyncAllTerminalInputsInAllTabs => None,
     }
 }
 
@@ -797,13 +753,10 @@ pub enum BindingGroup {
     Close,
     Navigation,
     WarpAi,
-    Workflow,
-    Notebooks,
     Folders,
     KeyboardShortcuts,
     AutoUpdate,
     Notifications,
-    EnvVarCollection,
     Terminal,
 }
 
@@ -814,14 +767,11 @@ impl BindingGroup {
             Self::Settings => "settings",
             Self::WarpAi => "warp_ai",
             Self::Navigation => "navigation",
-            Self::Workflow => "workflows",
-            Self::Notebooks => "notebooks",
             Self::Folders => "folders",
             Self::KeyboardShortcuts => "keyboard_shortcuts",
             Self::Close => "close",
             Self::AutoUpdate => "autoupdate",
             Self::Notifications => "notifications",
-            Self::EnvVarCollection => "env_var_collections",
             Self::Terminal => "terminal",
         }
     }

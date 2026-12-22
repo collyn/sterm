@@ -2,8 +2,6 @@
 //! src/integration.rs and src/bin/integration.rs in order to register them
 //! to be run.
 
-mod agent_mode;
-mod ai_assistant;
 mod block_filtering;
 mod bootstrapping;
 mod code_review;
@@ -13,60 +11,47 @@ mod goto_line;
 mod history;
 mod input;
 mod keyboard_protocol;
-mod launch_configs;
 mod notebooks;
 mod pane_restoration;
 #[cfg(target_os = "macos")]
 mod preview_config_migration;
-mod rules;
 mod secrets;
 mod session_restoration;
 mod settings_file_errors;
 mod settings_file_hot_reload;
 mod settings_file_migration;
 mod settings_private;
-mod sftp_browser;
 mod ssh;
-mod ssh_manager_ui;
 mod subshell;
 mod sync_inputs;
 mod typeahead;
 mod video_recording;
-mod workflows;
 mod workspace;
 
-pub use agent_mode::*;
-pub use ai_assistant::*;
 pub use block_filtering::*;
 pub use bootstrapping::*;
 pub use code_review::*;
 pub use ctrl_d::*;
 pub use file_tree::*;
-use float_cmp::assert_approx_eq;
 pub use goto_line::*;
 pub use history::*;
 pub use input::*;
 pub use keyboard_protocol::*;
-pub use launch_configs::*;
 pub use notebooks::*;
 pub use pane_restoration::*;
 #[cfg(target_os = "macos")]
 pub use preview_config_migration::*;
-pub use rules::*;
 pub use secrets::*;
 pub use session_restoration::*;
 pub use settings_file_errors::*;
 pub use settings_file_hot_reload::*;
 pub use settings_file_migration::*;
 pub use settings_private::*;
-pub use sftp_browser::*;
 pub use ssh::*;
-pub use ssh_manager_ui::*;
 pub use subshell::*;
 pub use sync_inputs::*;
 pub use typeahead::*;
 pub use video_recording::*;
-pub use workflows::*;
 pub use workspace::*;
 
 use std::{borrow::Cow, collections::HashMap, path::PathBuf, rc::Rc, time::Duration};
@@ -86,7 +71,7 @@ use warpui::{
     AssetProvider, Event, SingletonEntity, UpdateView, ViewHandle,
 };
 
-use warp::{terminal::find::TerminalFindModel, util::bindings::CustomAction, AgentModeEntrypoint};
+use warp::{terminal::find::TerminalFindModel, util::bindings::CustomAction};
 
 use sysinfo::{Pid, ProcessesToUpdate, System};
 use version_compare::Cmp;
@@ -109,12 +94,11 @@ use warp::terminal::{
     model::{blocks::BlockHeightSummary, terminal_model::BlockIndex},
     view::TerminalViewState,
 };
-use warp::workflows::categories::CategoriesView;
 use warp::{
     appearance::Appearance,
     cmd_or_ctrl_shift,
     integration_testing::{
-        assertions::{assert_binding_display_string, go_offline, go_online},
+        assertions::assert_binding_display_string,
         block::{
             assert_block_visible, assert_bottom_of_block_approx_at, assert_num_blocks_in_model,
             BlockPosition, LinePosition,
@@ -155,7 +139,6 @@ use warp::{
             single_input_suggestions_view_for_tab, single_input_view_for_tab,
             single_terminal_view_for_tab,
         },
-        view_of_type,
         window::{add_window, add_window_and_check_bounds, close_window, save_active_window_id},
     },
     settings::{TabBehavior, INPUT_MODE},
@@ -170,23 +153,33 @@ use warp::{
     },
 };
 
+use warp::integration_testing::terminal::{
+    assert_active_block_output, assert_alt_grid_active, assert_alt_screen_output,
+    assert_long_running_block_executing, assert_terminal_bootstrapped,
+    execute_long_running_command_for_pane,
+};
+use warp::integration_testing::{
+    command_palette::{
+        close_command_palette, open_command_palette, open_command_palette_and_run_action,
+        TestStepsExt,
+    },
+    view_getters::single_terminal_pane_view_for_tab,
+};
 use warp::terminal::view::ALIAS_EXPANSION_BANNER_SEEN_KEY;
 use warp::{
     features::FeatureFlag,
     integration_testing::{
         find::{Find, FindWithinBlockState},
         pane_group::assert_focused_pane_index,
-        settings::set_window_custom_size,
         terminal::assert_terminal_bootstrapping,
-        view_getters::pane_group_view,
         window::add_and_save_window,
     },
 };
 use warp::{
-    integration_testing::warp_drive::{
-        assert_is_left_panel_open, assert_warp_drive_is_closed, assert_warp_drive_is_open,
-    },
-    settings::CompletionsOpenWhileTyping,
+    integration_testing::view_getters::single_terminal_view, terminal::view::TerminalAction,
+};
+use warp::{
+    integration_testing::workspace::assert_is_left_panel_open, settings::CompletionsOpenWhileTyping,
 };
 use warp::{
     integration_testing::{
@@ -199,33 +192,8 @@ use warp::{
     settings::MonospaceFontSize,
 };
 use warp::{
-    integration_testing::{assertions::join_a_workspace, view_getters::single_terminal_view},
-    terminal::view::TerminalAction,
-};
-use warp::{
-    integration_testing::{
-        command_palette::{
-            close_command_palette, open_command_palette, open_command_palette_and_run_action,
-            TestStepsExt,
-        },
-        view_getters::single_terminal_pane_view_for_tab,
-    },
-    pane_group::AGENT_MODE_PANE_DEFAULT_MINIMUM_WIDTH,
-};
-use warp::{
     integration_testing::{terminal::util::ExactLine, workspace::assert_tab_count},
     terminal::available_shells::AvailableShells,
-};
-use warp::{
-    integration_testing::{
-        terminal::{
-            assert_active_block_output, assert_alt_grid_active, assert_alt_screen_output,
-            assert_long_running_block_executing, assert_terminal_bootstrapped,
-            execute_long_running_command_for_pane,
-        },
-        view_getters::workspace_view,
-    },
-    workspace::WorkspaceAction,
 };
 use warp::{settings_view::SettingsAction, terminal::block_list_viewport::ScrollLines};
 use warp::{
@@ -264,63 +232,11 @@ impl AssetProvider for TestOnlyAssets {
 use super::util::{self, write_all_rc_files_for_test, write_rc_files_for_test};
 
 fn new_builder() -> Builder {
-    Builder::new()
-}
-
-/// Adds a workflow file, containing two workflows, to the mocked out warp
-/// config directory and verifies that the workflows appear in the workflow menu.
-pub fn test_add_workflows_to_warp_config() -> Builder {
-    new_builder()
-        .with_setup(move |utils| {
-            utils.set_env("WARP_CONFIG_WATCHER_DELAY_MS", Some((10).to_string()));
-
-            std::fs::create_dir_all(integration_testing::workflow::workflows_dir())
-                .expect("Should be able to create workflows dir");
-        })
-        .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_step(
-            TestStep::new("Should have no local workflows").add_named_assertion(
-                "Should have no local workflows",
-                |app, window_id| {
-                    let workflows: ViewHandle<CategoriesView> = view_of_type(app, window_id, 0);
-
-                    workflows.read(app, |workflows, _| {
-                        // Note that this can be a synchronous assertion because unlike the next test step,
-                        // we don't have concurrency with a WarpConfig watcher thread
-                        assert_eq!(
-                            workflows.local_workflows().count(),
-                            0,
-                            "There should not be any local workflows"
-                        );
-                    });
-                    AssertionOutcome::Success
-                },
-            ),
-        )
-        .with_step(
-            TestStep::new("Write a new file containing two workflows")
-                .with_setup(|_utils| {
-                    integration_testing::create_file_from_assets(
-                        TEST_ONLY_ASSETS,
-                        "test_workflow.yaml",
-                        &integration_testing::workflow::workflows_dir().join("test_workflow.yaml"),
-                    );
-                })
-                .add_named_assertion(
-                    "The two added workflows should be in the view",
-                    |app, window_id| {
-                        let workflows: ViewHandle<CategoriesView> = view_of_type(app, window_id, 0);
-
-                        let num_workflows =
-                            workflows.read(app, |workflows, _| workflows.local_workflows().count());
-                        async_assert!(
-                            num_workflows == 2,
-                            "Expected to find two workflows, instead found {}",
-                            num_workflows
-                        )
-                    },
-                ),
-        )
+    // The tests were written against the former 12px UI font; menu geometry depends on it.
+    Builder::new().with_user_defaults(HashMap::from([(
+        "UiFontSize".to_owned(),
+        "12.0".to_owned(),
+    )]))
 }
 
 pub fn test_launch_warp_with_theme_in_warp_config() -> Builder {
@@ -6575,118 +6491,6 @@ pub fn test_pane_group_state_clear_blocks() -> Builder {
             new_step_with_default_assertions("clear the pane")
                 .with_keystrokes(&[cmd_or_ctrl_shift("k")])
                 .add_assertion(assert_pane_group_has_state(0, TerminalViewState::Normal)),
-        )
-}
-
-/// Create a small window and enough terminal panes inside it so that a new pane would normally have
-/// a narrow width. Check that the Agent Mode pane is wide enough regardless.
-pub fn test_agent_mode_pane_minimum_size() -> Builder {
-    const WINDOW_ID_KEY: &str = "small_window_id";
-
-    new_builder()
-        .with_step(set_window_custom_size(40, 120))
-        .with_step(add_and_save_window(WINDOW_ID_KEY))
-        .with_step(
-            new_step_with_default_assertions("Check the new window size")
-                .add_named_assertion_with_data_from_prior_step(
-                    "Validate window size",
-                    move |app, _, step_data_map| {
-                        let window_id = step_data_map
-                            .get(WINDOW_ID_KEY)
-                            .expect("Window ID for new window should exist");
-
-                        let size = app
-                            .window_bounds(window_id)
-                            .expect("Window should exist")
-                            .size();
-                        // This doesn't correspond clearly to the given rows and columns due to line
-                        // height and padding. There's also some platform-specific variance and room
-                        // for floating-point error.
-                        assert_approx_eq!(f32, size.x(), 992., epsilon = 2.);
-                        assert_approx_eq!(f32, size.y(), 644., epsilon = 2.);
-                        AssertionOutcome::Success
-                    },
-                ),
-        )
-        .with_step(
-            new_step_with_default_assertions("Create a new empty pane")
-                .with_keystrokes(&[cmd_or_ctrl_shift("d")]),
-        )
-        .with_step(
-            new_step_with_default_assertions("Create an Agent Mode pane and check its width")
-                .with_action(move |app, _, step_data_map| {
-                    let window_id = step_data_map
-                        .get(WINDOW_ID_KEY)
-                        .expect("Window ID for new window should exist");
-
-                    let workspace_view_id = workspace_view(app, *window_id).id();
-
-                    app.dispatch_typed_action(
-                        *window_id,
-                        &[workspace_view_id],
-                        &WorkspaceAction::NewPaneInAgentMode {
-                            entrypoint: AgentModeEntrypoint::TabBar,
-                            zero_state_prompt_suggestion_type: None,
-                        },
-                    );
-                })
-                .add_named_assertion_with_data_from_prior_step(
-                    "Check Agent Mode pane width",
-                    |app, _, step_data_map| {
-                        let window_id = step_data_map
-                            .get(WINDOW_ID_KEY)
-                            .expect("Window ID for new window should exist");
-
-                        let pane_group = pane_group_view(app, *window_id, 0);
-                        pane_group.read(app, |view, app| {
-                            let Some(agent_mode_pane) = view.terminal_view_at_pane_index(2, app)
-                            else {
-                                return AssertionOutcome::failure(
-                                    "no terminal pane at pane_index 2".to_owned(),
-                                );
-                            };
-
-                            let pane_width =
-                                agent_mode_pane.as_ref(app).size_info().pane_size_px().x();
-
-                            // Approx equality to handle pane borders, etc.
-                            assert_approx_eq!(
-                                f32,
-                                pane_width - AGENT_MODE_PANE_DEFAULT_MINIMUM_WIDTH,
-                                0.,
-                                epsilon = 4.
-                            );
-
-                            AssertionOutcome::Success
-                        })
-                    },
-                ),
-        )
-}
-
-// cheating a little bit in this test; it's hard to tell if the create folder dialog is open from
-// the workspace view, but we DO force zap drive open to show the dialog, so we can look for that
-pub fn test_create_folder_from_command_palette() -> Builder {
-    new_builder()
-        .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_step(join_a_workspace())
-        .with_step(go_offline())
-        .with_steps(
-            open_command_palette_and_run_action("Create a New Team Folder")
-                .add_assertion(assert_warp_drive_is_closed()),
-        )
-        .with_steps(
-            open_command_palette_and_run_action("Create a New Personal Folder")
-                .add_assertion(assert_warp_drive_is_closed()),
-        )
-        .with_step(go_online())
-        .with_steps(
-            open_command_palette_and_run_action("Create a New Team Folder")
-                .add_assertion(assert_warp_drive_is_open()),
-        )
-        .with_steps(
-            open_command_palette_and_run_action("Create a New Personal Folder")
-                .add_assertion(assert_warp_drive_is_open()),
         )
 }
 

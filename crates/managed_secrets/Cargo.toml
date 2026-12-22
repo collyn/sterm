@@ -18,7 +18,6 @@ thiserror.workspace = true
 tink-core = "0.3"
 tink-proto = "0.3"
 tink-hybrid = "0.3"
-zeroize = "1.8"
 warpui.workspace = true
 vec1.workspace = true
 

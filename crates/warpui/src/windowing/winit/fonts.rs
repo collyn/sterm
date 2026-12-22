@@ -221,8 +221,26 @@ pub struct FontDB {
     swash_cache: RwLock<cosmic_text::SwashCache>,
 }
 
+const MONOSPACE_FONT_FEATURES: &[&str] = &[
+    "calt", "liga", "zero", "onum", "ss01", "ss02", "ss03", "ss04", "ss05", "ss06", "ss07", "ss08",
+    "ss09", "ss19", "ss20", "cv01", "cv02", "cv10", "cv11", "cv29", "cv30", "cv31", "cv32", "cv60",
+    "cv61", "cv62",
+];
+
+/// Bật hoặc tắt các tính năng OpenType của font đơn cách, như `editor.fontLigatures` của VS Code:
+/// dáng chữ thay thế (ss01…), ligature, số 0 gạch chéo, v.v. Tắt thì cũng tắt `calt` và `liga`
+/// (font bật sẵn). Chữ xếp sau lời gọi này dùng cấu hình mới.
+pub fn set_font_ligatures(enabled: bool) {
+    if enabled {
+        cosmic_text::set_monospace_features(MONOSPACE_FONT_FEATURES, &[]);
+    } else {
+        cosmic_text::set_monospace_features(&[], &["calt", "liga"]);
+    }
+}
+
 impl FontDB {
     pub fn new() -> Self {
+        set_font_ligatures(true);
         let db = Self {
             text_layout_system: TextLayoutSystem::new(),
             #[cfg(feature = "fontkit-rasterizer")]

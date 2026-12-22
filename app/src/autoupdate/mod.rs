@@ -1,4 +1,3 @@
-mod changelog;
 mod channel_versions;
 pub(crate) mod github;
 #[cfg(target_os = "linux")]
@@ -36,7 +35,6 @@ use warpui::{
 };
 use warpui::{Entity, ModelContext, SingletonEntity, ViewContext};
 
-pub use self::changelog::get_current_changelog;
 use self::channel_versions::fetch_channel_versions;
 
 /// OSS 下载完成后给三平台共用的 SHA-256 校验:

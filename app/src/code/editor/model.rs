@@ -2,6 +2,9 @@
 // Adding this file level gate as some of the code around editability is not used in WASM yet.
 
 use crate::code::editor::line_iterator::LineIterator;
+use crate::code::editor::line_ops::{self, LineEdit, Sel};
+use crate::code::editor::minimap::{build_minimap_data, MarkColumn, MinimapData, MinimapMark};
+use warpui::clipboard::ClipboardContent;
 use crate::code_review::CodeReviewTelemetryEvent;
 use num_traits::SaturatingSub;
 use rangemap::{RangeMap, RangeSet};
@@ -10,7 +13,6 @@ use std::ops::Range;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::{cmp, mem};
 use warp_core::platform::SessionPlatform;
 use warp_core::send_telemetry_from_ctx;
 use warp_core::ui::theme::Fill;
@@ -22,33 +24,23 @@ use warp_editor::content::version::BufferVersion;
 use warp_editor::multiline::{AnyMultilineString, MultilineString, LF};
 use warp_editor::render::model::{AutoScrollMode, LineCount, StyleUpdateAction};
 use warp_editor::selection::TextDirection;
-use warpui::units::{IntoPixels, Pixels};
+use warpui::units::Pixels;
 
 use crate::util::link_detection::get_word_range_at_offset;
 use crate::{
     appearance::Appearance, editor::InteractionState, notebooks::editor::model::word_unit,
-    themes::theme::AnsiColorIdentifier,
 };
 
 use ai::diff_validation::DiffDelta;
+use settings::Setting as _;
 use itertools::Itertools;
 use languages::{language_by_filename, language_by_name, Language};
 use line_ending::LineEnding;
 use string_offset::CharOffset;
-use syntax_tree::{ColorMap, DecorationStateEvent, SyntaxTreeState};
+use syntax_tree::{ColorMap, DecorationStateEvent, NameColors, SyntaxTreeState};
 use vec1::{vec1, Vec1};
-use vim::vim::{
-    BracketChar, CharacterMotion, Direction, FindCharMotion, FirstNonWhitespaceMotion,
-    InsertPosition, LineMotion, MotionType, TextObjectInclusion, TextObjectType, VimOperator,
-    VimTextObject, WordBound, WordMotion, WordType,
-};
-use vim::{
-    find_next_paragraph_end, find_previous_paragraph_start, vim_a_block, vim_a_paragraph,
-    vim_a_quote, vim_a_word, vim_find_char_on_line, vim_find_matching_bracket, vim_inner_block,
-    vim_inner_paragraph, vim_inner_quote, vim_inner_word, vim_word_iterator_from_offset,
-};
 use warp_core::semantic_selection::SemanticSelection;
-use warp_editor::content::buffer::{ShouldAutoscroll, VimInsertPoint};
+use warp_editor::content::buffer::ShouldAutoscroll;
 use warp_editor::{
     content::{
         buffer::{
@@ -71,13 +63,13 @@ use warpui::elements::{
     AnchorPair, OffsetPositioning, OffsetType, PositionedElementOffsetBounds, PositioningAxis,
     XAxisAnchor, YAxisAnchor,
 };
-use warpui::text::{point::Point, TextBuffer};
+use warpui::text::point::Point;
 use warpui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 
 use super::super::DiffResult;
 use super::comments::{EditorCommentsModel, PendingComment, PendingCommentEvent};
 use super::diff::{
-    add_inline_overlay_color, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
+    add_inline_overlay_color, gutter_add_color, gutter_modified_color, gutter_remove_color, ChangeMarkKind, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
 };
 use super::line::EditorLineLocation;
 use crate::code_review::comments::{CommentId, CommentOrigin, LineDiffContent};
@@ -108,12 +100,6 @@ enum StableEditorLineInner {
     },
 }
 
-/// Enum used for vim movements to the start and end of lines
-pub enum LineBound {
-    Start,
-    End,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum DiffNavigationState {
     /// Diff hunks are collapsed and not visible
@@ -137,34 +123,6 @@ struct IndentResult {
     /// Optionally, text to insert after the cursor (e.g. in the case
     /// where we hit enter between brackets)
     insert_after_cursor: Option<String>,
-}
-
-/// Case transformation kinds used by vim toggle case.
-pub enum CaseTransform {
-    Toggle,
-    Uppercase,
-    Lowercase,
-}
-
-impl CaseTransform {
-    fn apply_to(&self, input: String) -> String {
-        match self {
-            CaseTransform::Toggle => input
-                .chars()
-                .map(|c| {
-                    if c.is_lowercase() {
-                        c.to_uppercase().next().unwrap_or(c)
-                    } else if c.is_uppercase() {
-                        c.to_lowercase().next().unwrap_or(c)
-                    } else {
-                        c
-                    }
-                })
-                .collect(),
-            CaseTransform::Uppercase => input.to_uppercase(),
-            CaseTransform::Lowercase => input.to_lowercase(),
-        }
-    }
 }
 
 /// A hoverable link with an optional on-click handler.
@@ -304,9 +262,6 @@ pub struct CodeEditorModel {
     show_current_line_highlights: bool,
     /// Delay rendering of content updates until a certain trigger.
     delay_rendering: Option<DelayRendering>,
-    /// Stores the selection "tails" when entering Vim visual mode so we can derive
-    /// visual selections that may differ from the cursor positions.
-    vim_visual_tails: Vec<CharOffset>,
     hovered_symbol_range: Option<HoverableLink>,
     /// Automatically hide lines outside of the active diff with X context lines.
     hide_lines_outside_of_active_diff: Option<usize>,
@@ -316,6 +271,11 @@ pub struct CodeEditorModel {
     lazy_layout_initialized: bool,
     /// Whether syntax parsing should be bootstrapped from the latest full buffer content.
     pending_syntax_tree_bootstrap: bool,
+    /// Tăng mỗi lần tô màu cú pháp xong, để minimap biết cần dựng lại.
+    highlight_revision: u64,
+    /// Dòng (đếm từ 0) có lỗi cú pháp trong cây mới nhất, tô đỏ trong editor.
+    error_lines: Vec<usize>,
+    minimap_cache: std::cell::RefCell<Option<(BufferVersion, u64, Arc<MinimapData>)>>,
 }
 
 impl CodeEditorModel {
@@ -352,6 +312,15 @@ impl CodeEditorModel {
         ctx.subscribe_to_model(&syntax_tree, |me, event, ctx| {
             me.handle_syntax_tree_model_event(event, ctx);
         });
+        // Bật/tắt màu theo tên: tô lại và tính lại phần chữ nghiêng.
+        ctx.subscribe_to_model(
+            &crate::util::file::external_editor::EditorSettings::handle(ctx),
+            |me, _, ctx| {
+                me.set_color_map(ctx);
+                me.update_comment_italics(ctx);
+                ctx.notify();
+            },
+        );
 
         let diff = ctx.add_model(|_ctx| DiffModel::new());
         ctx.subscribe_to_model(&diff, |me, event, ctx| {
@@ -396,12 +365,14 @@ impl CodeEditorModel {
             interaction_state: InteractionState::Editable,
             show_current_line_highlights: true,
             delay_rendering: None,
-            vim_visual_tails: vec![],
             hovered_symbol_range: None,
             hide_lines_outside_of_active_diff: None,
             lazy_layout_enabled: lazy_layout,
             lazy_layout_initialized: false,
             pending_syntax_tree_bootstrap: false,
+            highlight_revision: 0,
+            error_lines: Vec::new(),
+            minimap_cache: Default::default(),
         }
     }
 
@@ -589,8 +560,8 @@ impl CodeEditorModel {
         }
     }
 
-    /// Helper fn to set selections easily for vim features
-    pub fn vim_set_selections(
+    /// Helper fn to set selections easily.
+    pub fn set_selections(
         &mut self,
         selections: Vec1<SelectionOffsets>,
         autoscroll: AutoScrollBehavior,
@@ -602,25 +573,6 @@ impl CodeEditorModel {
                 autoscroll,
                 ctx,
             );
-        });
-    }
-
-    /// Set selections but save goal columns.
-    /// update_selection typically overwrites goal columns; this fn will save and restore them.
-    pub fn vim_set_selections_preserving_goal_xs(
-        &mut self,
-        selections: Vec1<SelectionOffsets>,
-        autoscroll: AutoScrollBehavior,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.selection.update(ctx, |selection, ctx| {
-            let saved_goal_xs = selection.goal_xs.clone();
-            selection.update_selection(
-                BufferSelectAction::SetSelectionOffsets { selections },
-                autoscroll,
-                ctx,
-            );
-            selection.goal_xs = saved_goal_xs;
         });
     }
 
@@ -1229,35 +1181,66 @@ impl CodeEditorModel {
     }
 
     fn syntax_highlighting_color_map(ctx: &mut ModelContext<Self>) -> ColorMap {
-        let appearance = Appearance::as_ref(ctx);
-        let terminal_color = appearance.theme().terminal_colors().normal;
+        let background = Appearance::as_ref(ctx).theme().background().into_solid();
+        let luminance = 0.299 * f32::from(background.r)
+            + 0.587 * f32::from(background.g)
+            + 0.114 * f32::from(background.b);
+        let is_dark = luminance < 128.;
+        let name_colors = (*crate::util::file::external_editor::EditorSettings::as_ref(ctx)
+            .color_identifiers_by_name
+            .value())
+            .then_some(if is_dark {
+                NameColors {
+                    saturation: 65.,
+                    lightness: 65.,
+                }
+            } else {
+                NameColors {
+                    saturation: 100.,
+                    lightness: 35.,
+                }
+            });
+        let rgb = |hex: u32| warpui::color::ColorU::from_u32((hex << 8) | 0xff);
 
-        // TODO: This mapping is not finalized. We still need to double check with design.
-        ColorMap {
-            keyword_color: AnsiColorIdentifier::Magenta
-                .to_ansi_color(&terminal_color)
-                .into(),
-            function_color: AnsiColorIdentifier::Blue
-                .to_ansi_color(&terminal_color)
-                .into(),
-            string_color: AnsiColorIdentifier::Green
-                .to_ansi_color(&terminal_color)
-                .into(),
-            type_color: AnsiColorIdentifier::Red
-                .to_ansi_color(&terminal_color)
-                .into(),
-            number_color: AnsiColorIdentifier::Green
-                .to_ansi_color(&terminal_color)
-                .into(),
-            comment_color: AnsiColorIdentifier::Yellow
-                .to_ansi_color(&terminal_color)
-                .into(),
-            property_color: AnsiColorIdentifier::Cyan
-                .to_ansi_color(&terminal_color)
-                .into(),
-            tag_color: AnsiColorIdentifier::Red
-                .to_ansi_color(&terminal_color)
-                .into(),
+        // VS Code Dark Modern and Light Modern token colors.
+        if is_dark {
+            ColorMap {
+                keyword_color: rgb(0x569CD6),
+                function_color: rgb(0xDCDCAA),
+                string_color: rgb(0xCE9178),
+                type_color: rgb(0x4EC9B0),
+                number_color: rgb(0xB5CEA8),
+                comment_color: rgb(0x7E848D),
+                property_color: rgb(0x9CDCFE),
+                tag_color: rgb(0x569CD6),
+                variable_color: rgb(0x9CDCFE),
+                parameter_color: rgb(0x9CDCFE),
+                constant_color: rgb(0x4FC1FF),
+                operator_color: rgb(0xD4D4D4),
+                module_color: rgb(0x4EC9B0),
+                attribute_color: rgb(0x4EC9B0),
+                escape_color: rgb(0xD7BA7D),
+                name_colors,
+            }
+        } else {
+            ColorMap {
+                keyword_color: rgb(0x0000FF),
+                function_color: rgb(0x795E26),
+                string_color: rgb(0xA31515),
+                type_color: rgb(0x267F99),
+                number_color: rgb(0x098658),
+                comment_color: rgb(0x008000),
+                property_color: rgb(0x001080),
+                tag_color: rgb(0x800000),
+                variable_color: rgb(0x001080),
+                parameter_color: rgb(0x001080),
+                constant_color: rgb(0x0070C1),
+                operator_color: rgb(0x000000),
+                module_color: rgb(0x267F99),
+                attribute_color: rgb(0x267F99),
+                escape_color: rgb(0xEE0000),
+                name_colors,
+            }
         }
     }
 
@@ -1388,6 +1371,7 @@ impl CodeEditorModel {
     ) {
         match event {
             DecorationStateEvent::DecorationUpdated { version } => {
+                self.highlight_revision += 1;
                 // Once highlighting completes for a content version matching or after the delay rendering block,
                 // we flush the delay rendering state to diff and rendering model.
                 if self
@@ -1401,9 +1385,76 @@ impl CodeEditorModel {
                     let delay_rendering = self.delay_rendering.take().expect("Checked above");
                     delay_rendering.flush_render(self, ctx);
                 }
+                self.update_comment_italics(ctx);
+                if let Some(error_lines) = self.syntax_tree.as_ref(ctx).error_lines() {
+                    if error_lines != self.error_lines {
+                        self.error_lines = error_lines;
+                        self.update_cursor_line_highlights(ctx);
+                    }
+                }
                 ctx.emit(CodeEditorModelEvent::SyntaxHighlightingUpdated);
             }
         }
+    }
+
+    pub fn error_lines(&self) -> &[usize] {
+        &self.error_lines
+    }
+
+    /// Lays comments out in an italic font. The italic ranges come from the syntax tree, so the
+    /// lines whose comments changed since the last parse are laid out again.
+    fn update_comment_italics(&mut self, ctx: &mut ModelContext<Self>) {
+        // Màu theo tên tắt thì chỉ comment nghiêng, như bản VS Code mặc định.
+        let comments_only = !*crate::util::file::external_editor::EditorSettings::as_ref(ctx)
+            .color_identifiers_by_name
+            .value();
+        let Some(new_ranges) = self
+            .syntax_tree
+            .as_ref(ctx)
+            .italic_ranges(comments_only, ctx)
+        else {
+            return;
+        };
+        let old_ranges = self.render_state.as_ref(ctx).italic_ranges();
+        if *old_ranges == new_ranges {
+            return;
+        }
+
+        // Comments present in only one of the two sets need their lines laid out again.
+        let contains = |sorted: &[Range<CharOffset>], range: &Range<CharOffset>| {
+            sorted
+                .binary_search_by(|other| {
+                    other
+                        .start
+                        .cmp(&range.start)
+                        .then(other.end.cmp(&range.end))
+                })
+                .is_ok()
+        };
+        let changed: Vec<Range<CharOffset>> = old_ranges
+            .iter()
+            .filter(|range| !contains(&new_ranges, range))
+            .chain(
+                new_ranges
+                    .iter()
+                    .filter(|range| !contains(&old_ranges, range)),
+            )
+            .cloned()
+            .collect();
+        self.render_state
+            .update(ctx, |render_state, _| render_state.set_italic_ranges(new_ranges));
+
+        let content = self.content.as_ref(ctx);
+        let buffer_version = content.buffer_version();
+        let deltas: Vec<_> = changed
+            .into_iter()
+            .map(|range| content.invalidate_layout_for_range(range))
+            .collect();
+        self.render_state.update(ctx, move |render_state, _| {
+            for delta in deltas {
+                render_state.add_pending_edit(delta, buffer_version);
+            }
+        });
     }
 
     fn handle_content_model_event(&mut self, event: &BufferEvent, ctx: &mut ModelContext<Self>) {
@@ -1611,6 +1662,15 @@ impl CodeEditorModel {
             Some(vec![])
         };
 
+        let highlight_line = highlight_line.map(|mut lines: Vec<LineDecoration>| {
+            // Dòng lỗi cú pháp tô đỏ nhạt, nằm sau để đè lên màu dòng hiện tại.
+            let error_overlay = Fill::Solid(pathfinder_color::ColorU::new(244, 71, 71, 46));
+            lines.extend(self.error_lines.iter().map(|&line| {
+                LineDecoration::new(LineCount::from(line), LineCount::from(line + 1), error_overlay)
+            }));
+            lines
+        });
+
         if let Some(highlight_line) = highlight_line {
             self.render_state.update(ctx, move |render_state, _| {
                 render_state.set_decorations_after_layout(UpdateDecorationAfterLayout::Line(
@@ -1685,19 +1745,6 @@ impl CodeEditorModel {
         self.backward_word_with_unit(select, word_unit(ctx), ctx)
     }
 
-    /// Returns the word under or immediately after the primary cursor on the current line,
-    /// if one exists. The search does not cross line boundaries.
-    /// This is used to populate the find bar for vim's `search_word_at_cursor` (`*` and `#`)
-    pub fn word_under_cursor_for_search(&self, app: &AppContext) -> Option<String> {
-        let buffer = self.content().as_ref(app);
-        let selections = self.selections(app);
-        let selection = *selections.first();
-        let cursor_offset = selection.head;
-
-        get_word_range_at_offset(buffer, cursor_offset, None)
-            .map(|range| buffer.text_in_range(range).into_string())
-    }
-
     pub fn word_range_at_offset(
         &self,
         offset: CharOffset,
@@ -1739,6 +1786,10 @@ impl CodeEditorModel {
     /// clipboard. For example, [`CodeEditorView`] exposes a method that allows the owner of the
     /// view to access selected text and copy it to the clipboard.
     pub fn copy(&self, ctx: &mut ModelContext<Self>) {
+        if let Some((line, _, _)) = self.empty_selection_line(ctx) {
+            ctx.clipboard().write(ClipboardContent::plain_text(line));
+            return;
+        }
         let clipboard = self.read_selected_text_as_clipboard_content(ctx);
         ctx.clipboard().write(clipboard);
     }
@@ -1767,6 +1818,11 @@ impl CodeEditorModel {
     }
 
     pub fn cut(&mut self, ctx: &mut ModelContext<Self>) {
+        if self.empty_selection_line(ctx).is_some() {
+            self.copy(ctx);
+            self.delete_lines(ctx);
+            return;
+        }
         self.copy(ctx);
         self.backspace(ctx);
     }
@@ -1884,100 +1940,6 @@ impl CodeEditorModel {
             ctx,
         );
         self.validate(ctx);
-    }
-
-    /// Set Vim visual tails to the current selection heads (cursor positions).
-    pub fn vim_set_visual_tail_to_selection_heads(&mut self, ctx: &mut ModelContext<Self>) {
-        let selection_model = self.selection_model.as_ref(ctx);
-        let selections = selection_model.selection_offsets();
-        self.vim_visual_tails = selections.iter().map(|s| s.head).collect();
-    }
-
-    pub fn vim_visual_tails(&self) -> &Vec<CharOffset> {
-        &self.vim_visual_tails
-    }
-
-    /// Expand the current selection(s) for a visual-mode operation using stored visual tails.
-    /// Charwise visual mode includes the character under the block cursor; linewise visual mode
-    /// expands to the full line bounds.
-    ///
-    /// This is used by operators to get the actual selection range for visual operations.
-    pub fn vim_visual_selection_range(
-        &mut self,
-        motion_type: MotionType,
-        include_newline: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let selection_model = self.selection_model.as_ref(ctx);
-        let buffer = self.content().as_ref(ctx);
-        let vim_visual_tails = mem::take(&mut self.vim_visual_tails);
-
-        let new_selections = selection_model
-            .selection_offsets()
-            .iter()
-            .zip(vim_visual_tails.iter())
-            .map(|(selection, visual_tail)| {
-                let mut start = *visual_tail;
-                let mut end = selection.head;
-                if start > end {
-                    mem::swap(&mut start, &mut end);
-                }
-
-                let max_offset = buffer.max_charoffset();
-                // Include the char under the block cursor for charwise/visual.
-                // For linewise, only include +1 if it won't move onto the next line (i.e., the
-                // current char at `end` is not a newline).
-                if end < max_offset
-                    && (motion_type != MotionType::Linewise
-                        || buffer.char_at(end).map(|c| c != '\n').unwrap_or(false))
-                {
-                    end += 1;
-                }
-
-                if motion_type == MotionType::Linewise {
-                    let point = start.to_buffer_point(buffer);
-
-                    let start_point = Point::new(point.row, 0);
-                    let end_point = end.to_buffer_point(buffer);
-                    let new_end = if end_point.column == 0 {
-                        end_point
-                    } else {
-                        Point::new(end_point.row, buffer.line_len(end_point.row))
-                    };
-
-                    start = start_point.to_buffer_char_offset(buffer);
-                    end = new_end.to_buffer_char_offset(buffer);
-
-                    if include_newline {
-                        let start_newline = start.as_usize() > 0
-                            && buffer
-                                .char_at(start.saturating_sub(&1.into()))
-                                .map(|c| c == '\n')
-                                .unwrap_or(false);
-                        let end_newline = buffer.char_at(end).map(|c| c == '\n').unwrap_or(false);
-
-                        if end_newline && end < max_offset {
-                            end += 1;
-                        } else if start_newline {
-                            start = start.saturating_sub(&1.into());
-                        }
-                    }
-                }
-
-                SelectionOffsets {
-                    head: start,
-                    tail: end,
-                }
-            })
-            .collect_vec();
-
-        if let Ok(new_selections) = Vec1::try_from_vec(new_selections) {
-            self.vim_set_selections_preserving_goal_xs(
-                new_selections,
-                AutoScrollBehavior::Selection,
-                ctx,
-            );
-        }
     }
 
     pub fn toggle_comments(&mut self, ctx: &mut ModelContext<Self>) {
@@ -2146,61 +2108,6 @@ impl CodeEditorModel {
             .all(|s| buffer.char_at(s.head).is_some_and(|c| c == character))
     }
 
-    /// Replace char_count characters starting at the cursor, used by vim
-    pub fn replace_char(&mut self, c: char, char_count: u32, ctx: &mut ModelContext<Self>) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let selections = selection_model.selection_offsets();
-        let mut edits = Vec::new();
-        let mut new_selections_vec = Vec::with_capacity(selections.len());
-
-        for selection in selections.iter() {
-            let start = selection.head;
-            let line_end = buffer.containing_line_end(start);
-
-            // Don't make edits if we don't have space for the entire replacement on the line.
-            // We subtract 1 from the line end to exclude the newline.
-            let remaining = (line_end - 1) - start;
-            if remaining.as_usize() < char_count as usize {
-                // No replacement; keep cursor as-is
-                new_selections_vec.push(SelectionOffsets {
-                    head: selection.head,
-                    tail: selection.tail,
-                });
-                continue;
-            }
-
-            let replacement = c.to_string().repeat(char_count as usize);
-            let end = start + CharOffset::from(char_count as usize);
-            edits.push((replacement, start..end));
-            // After replacement, place cursor on the last replaced character (end - 1)
-            let new_pos = end.saturating_sub(&CharOffset::from(1));
-            new_selections_vec.push(SelectionOffsets {
-                head: new_pos,
-                tail: new_pos,
-            });
-        }
-
-        if let Ok(edits) = Vec1::try_from_vec(edits) {
-            let selection_model = self.selection_model.clone();
-            self.update_content(
-                |mut content, ctx| {
-                    content.apply_edit(
-                        BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
-                        EditOrigin::UserInitiated,
-                        selection_model,
-                        ctx,
-                    );
-                },
-                ctx,
-            );
-            // Update selections to the computed positions
-            if let Ok(new_selections) = vec1::Vec1::try_from_vec(new_selections_vec) {
-                self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-            }
-        }
-    }
-
     fn set_color_map(&self, ctx: &mut ModelContext<Self>) {
         let color_map = Self::syntax_highlighting_color_map(ctx);
 
@@ -2224,918 +2131,6 @@ impl CodeEditorModel {
                 ctx,
             );
         })
-    }
-
-    /// Clear any selections, leaving the cursor at the start of the selection.
-    /// This is used for vim-style deselection where the cursor should end up at
-    /// the beginning of what was selected (e.g., after yank operations).
-    pub fn vim_clear_selections(&mut self, ctx: &mut ModelContext<Self>) {
-        self.selection.update(ctx, |selection, ctx| {
-            let first_selection = *selection.selections(ctx).first();
-            selection.update_selection(
-                BufferSelectAction::SetSelectionOffsets {
-                    selections: vec1![SelectionOffsets {
-                        head: first_selection.head,
-                        tail: first_selection.head,
-                    }],
-                },
-                AutoScrollBehavior::None,
-                ctx,
-            );
-        })
-    }
-
-    /// Returns true iff any selection is past the last character in the line.
-    /// In Vim mode, this scenario needs to be corrected (see [`Self::vim_enforce_cursor_line_cap`]).
-    pub fn vim_needs_line_capping(&self, ctx: &AppContext) -> bool {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-
-        // Only consider capping when we're using block cursors (i.e., all selections are cursors).
-        // Otherwise, if a user clicks-and-drags to select a range of text with vim mode enabled, they
-        // might not be able to select the last char in a line.
-        if !selection_model.all_single_cursors() {
-            return false;
-        }
-
-        let selections = selection_model.selection_offsets();
-
-        selections.iter().any(|selection| {
-            let head_point = selection.head.to_buffer_point(buffer);
-            let line_len = buffer.line_len(head_point.row);
-            line_len > 0 && head_point.column >= line_len
-        })
-    }
-
-    /// If the cursor is after the last character in the line, move it back
-    /// so that it's covering the last character in the line instead.
-    pub fn vim_enforce_cursor_line_cap(&mut self, ctx: &mut ModelContext<Self>) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        let new_selections = current_selections.mapped(|selection| {
-            let head_point = selection.head.to_buffer_point(buffer);
-            let tail_point = selection.tail.to_buffer_point(buffer);
-
-            // Compute line lengths for the head and tail rows independently so we don't
-            // incorrectly clamp one end of a multi-line selection using the other's row length.
-            let head_line_len = buffer.line_len(head_point.row);
-            let tail_line_len = buffer.line_len(tail_point.row);
-
-            let mut new_head = selection.head;
-            let mut new_tail = selection.tail;
-
-            if head_line_len > 0 && head_point.column >= head_line_len {
-                new_head = selection.head.saturating_sub(&CharOffset::from(1));
-            }
-            if tail_line_len > 0 && tail_point.column >= tail_line_len {
-                new_tail = selection.tail.saturating_sub(&CharOffset::from(1));
-            }
-
-            SelectionOffsets {
-                head: new_head,
-                tail: new_tail,
-            }
-        });
-
-        self.vim_set_selections_preserving_goal_xs(new_selections, AutoScrollBehavior::None, ctx);
-    }
-
-    /// Horizontal cursor movement for vim in the code editor.
-    /// Separate from the model's `move_left` and `move_right` functions to allow for stopping at
-    /// line boundaries and vim-specific selection logic.
-    pub fn vim_move_horizontal_by_offset(
-        &mut self,
-        char_count: u32,
-        direction: &Direction,
-        keep_selection: bool,
-        stop_at_line_boundary: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        let new_selections = current_selections.mapped(|selection| {
-            let mut head = selection.head;
-
-            if stop_at_line_boundary {
-                // For repeat motions that should not cross line boundaries, bound the movement within the line.
-                let head_point = head.to_buffer_point(buffer);
-                let offset_change = match direction {
-                    Direction::Backward => u32::min(head_point.column, char_count),
-                    Direction::Forward => {
-                        let line_len = buffer.line_len(head_point.row);
-                        u32::min(line_len.saturating_sub(head_point.column), char_count)
-                    }
-                };
-
-                head = match direction {
-                    Direction::Backward => {
-                        head.saturating_sub(&CharOffset::from(offset_change as usize))
-                    }
-                    Direction::Forward => {
-                        let max_offset = buffer.max_charoffset();
-                        cmp::min(max_offset, head + offset_change as usize)
-                    }
-                };
-            } else {
-                // Wrapping behavior: step using CharOffsets only and skip over newline characters
-                let max_offset = buffer.max_charoffset();
-                for _ in 0..char_count {
-                    match direction {
-                        Direction::Forward => {
-                            if head >= max_offset {
-                                break;
-                            }
-                            let next = cmp::min(max_offset, head + 1);
-
-                            if let Some('\n') = buffer.char_at(next) {
-                                if keep_selection {
-                                    // When selecting (operator-pending), treat the newline as a counted step.
-                                    head = next;
-                                } else {
-                                    let after_next = cmp::min(max_offset, next + 1);
-                                    if let Some('\n') = buffer.char_at(after_next) {
-                                        // If two chars away is a newline, we have an empty line below
-                                        // us that we want to land on
-                                        head = next;
-                                    } else {
-                                        // If two chars away is not a newline, skip the end-of-line newline
-                                        head = after_next;
-                                    }
-                                }
-                            } else {
-                                head = next;
-                            }
-                        }
-                        Direction::Backward => {
-                            if head <= CharOffset::from(1) {
-                                break;
-                            }
-                            let prev = head.saturating_sub(&CharOffset::from(1));
-
-                            if let Some('\n') = buffer.char_at(prev) {
-                                if keep_selection {
-                                    // When selecting (operator-pending), treat the newline as a counted step.
-                                    head = prev;
-                                } else {
-                                    let prev2 = prev.saturating_sub(&CharOffset::from(1));
-                                    if let Some('\n') = buffer.char_at(prev2) {
-                                        // If two chars before is a newline, we have an empty line above
-                                        // us that we want to land on
-                                        head = prev;
-                                    } else {
-                                        // If two chars before is not a newline, skip the end-of-line newline
-                                        head = prev2;
-                                    }
-                                }
-                            } else {
-                                // Normal move
-                                head = prev;
-                            }
-                        }
-                    }
-                }
-            }
-
-            SelectionOffsets {
-                head,
-                tail: if keep_selection { selection.tail } else { head },
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-    }
-
-    /// Vertical cursor movement for vim in the code editor.
-    /// Treats movement as logical lines (ignores soft-wrap rows).
-    pub fn vim_move_vertical_by_offset(
-        &mut self,
-        count: u32,
-        direction: TextDirection,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        // Determine desired column for each selection. If goal_xs exist, interpret them as columns;
-        // otherwise initialize from current buffer columns.
-        let goal_cols: Vec<u32> =
-            if let Some(existing) = self.selection().as_ref(ctx).goal_xs.as_ref() {
-                existing
-                    .iter()
-                    .map(|px| px.as_f32().round() as u32)
-                    .collect()
-            } else {
-                current_selections
-                    .iter()
-                    .map(|sel| sel.head.to_buffer_point(buffer).column)
-                    .collect()
-            };
-
-        let max_row = buffer.max_point().row;
-
-        let new_selections_vec: Vec<_> = current_selections
-            .iter()
-            .enumerate()
-            .map(|(i, current_selection)| {
-                let cursor = current_selection.head;
-                let point = cursor.to_buffer_point(buffer);
-
-                let target_row = match direction {
-                    TextDirection::Backwards => point.row.saturating_sub(count),
-                    TextDirection::Forwards => cmp::min(max_row, point.row.saturating_add(count)),
-                };
-
-                let line_len = buffer.line_len(target_row);
-                let new_col = cmp::min(goal_cols[i], line_len);
-                let new_offset = Point::new(target_row, new_col).to_buffer_char_offset(buffer);
-
-                SelectionOffsets {
-                    head: new_offset,
-                    tail: if keep_selection {
-                        current_selection.tail
-                    } else {
-                        new_offset
-                    },
-                }
-            })
-            .collect();
-
-        if let Ok(new_selections) = Vec1::try_from_vec(new_selections_vec) {
-            self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-
-            // Update goal_xs to the desired columns (stored as pixels for consistency with SelectionModel)
-            let goal_pixels: Vec<_> = goal_cols
-                .into_iter()
-                .map(|c| (c as usize).into_pixels())
-                .collect();
-            self.selection().update(ctx, |selection, _| {
-                selection.goal_xs = Vec1::try_from_vec(goal_pixels).ok();
-            });
-        }
-    }
-
-    /// Move cursor to the absolute beginning or end of the line.
-    /// Unlike move_to_line_start/end, this always goes to column 0 or the line end regardless of whitespace.
-    pub fn vim_move_to_line_bound(
-        &mut self,
-        bound: LineBound,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let current_selections = self.selections(ctx);
-        let content = self.content().as_ref(ctx);
-
-        let new_selections = current_selections.mapped(|selection_offset| {
-            let cursor_offset = selection_offset.head;
-            let point = cursor_offset.to_buffer_point(content);
-
-            let new_column = match bound {
-                LineBound::Start => 0,
-                LineBound::End => content.line_len(point.row),
-            };
-
-            let new_offset = Point::new(point.row, new_column).to_buffer_char_offset(content);
-
-            SelectionOffsets {
-                head: new_offset,
-                tail: if keep_selection {
-                    selection_offset.tail
-                } else {
-                    new_offset
-                },
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-    }
-
-    /// Move by paragraph boundaries for vim motions.
-    pub fn vim_move_by_paragraph(
-        &mut self,
-        count: u32,
-        direction: &Direction,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-        let max = buffer.max_charoffset();
-        let new_selections = current_selections.mapped(|selection| {
-            let mut offset = selection.head;
-            match direction {
-                Direction::Forward => {
-                    for _ in 0..count {
-                        offset = find_next_paragraph_end(buffer, offset).unwrap_or(max);
-                    }
-                }
-                Direction::Backward => {
-                    for _ in 0..count {
-                        offset = find_previous_paragraph_start(buffer, offset)
-                            .unwrap_or(CharOffset::from(1));
-                    }
-                }
-            }
-            SelectionOffsets {
-                head: offset,
-                tail: if keep_selection {
-                    selection.tail
-                } else {
-                    offset
-                },
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-    }
-
-    /// Navigate by words using vim-specific word boundaries.
-    pub fn vim_navigate_word(
-        &mut self,
-        direction: Direction,
-        bound: WordBound,
-        word_type: WordType,
-        word_count: u32,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        let new_selections = current_selections.mapped(|selection| {
-            let start_offset = selection.head;
-
-            let end_offset = if let Ok(boundaries) =
-                vim_word_iterator_from_offset(start_offset, buffer, direction, bound, word_type)
-            {
-                boundaries
-                    .take(word_count as usize)
-                    .last()
-                    .unwrap_or(start_offset)
-            } else {
-                start_offset
-            };
-
-            SelectionOffsets {
-                head: end_offset,
-                tail: end_offset,
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-    }
-
-    pub fn vim_select_for_char_motion(
-        &mut self,
-        char_motion: &CharacterMotion,
-        motion_type: &MotionType,
-        operator: &VimOperator,
-        operand_count: u32,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        match char_motion {
-            CharacterMotion::Right => {
-                self.vim_move_horizontal_by_offset(
-                    operand_count,
-                    &Direction::Forward,
-                    true, // keep_selection
-                    true, // stop_at_line_boundary
-                    ctx,
-                );
-            }
-            CharacterMotion::Left => {
-                self.vim_move_horizontal_by_offset(
-                    operand_count,
-                    &Direction::Backward,
-                    true, // keep_selection
-                    true, // stop_at_line_boundary
-                    ctx,
-                );
-            }
-            CharacterMotion::Down => {
-                self.vim_move_vertical_by_offset(operand_count, TextDirection::Forwards, true, ctx);
-            }
-            CharacterMotion::Up => {
-                self.vim_move_vertical_by_offset(
-                    operand_count,
-                    TextDirection::Backwards,
-                    true,
-                    ctx,
-                );
-            }
-            CharacterMotion::WrappingLeft => {
-                self.vim_move_horizontal_by_offset(
-                    operand_count,
-                    &Direction::Backward,
-                    true,  // keep_selection
-                    false, // don't stop_at_line_boundary (allows wrapping)
-                    ctx,
-                );
-            }
-            CharacterMotion::WrappingRight => {
-                self.vim_move_horizontal_by_offset(
-                    operand_count,
-                    &Direction::Forward,
-                    true,  // keep_selection
-                    false, // don't stop_at_line_boundary (allows wrapping)
-                    ctx,
-                );
-            }
-        }
-
-        let include_newline = *operator != VimOperator::Change;
-        if *motion_type == MotionType::Linewise {
-            self.vim_extend_selection_linewise(include_newline, ctx);
-        }
-    }
-
-    pub fn vim_select_for_word_motion(
-        &mut self,
-        word_motion: &WordMotion,
-        word_count: u32,
-        motion_type: &MotionType,
-        operator: &VimOperator,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let WordMotion {
-            direction,
-            bound,
-            word_type,
-        } = word_motion;
-
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-        let new_selections = current_selections.mapped(|selection| {
-            let start_offset = selection.head;
-            let (cursor_position, selection_start) = if let Ok(boundaries) =
-                vim_word_iterator_from_offset(start_offset, buffer, *direction, *bound, *word_type)
-            {
-                let mut target_pos = boundaries
-                    .take(word_count as usize)
-                    .last()
-                    .unwrap_or(start_offset);
-
-                // Apply vim word boundary quirks and calculate selection boundaries
-                match direction {
-                    Direction::Forward => {
-                        // `de`, unlike other word motions, will include character it lands on
-                        // in the operation.
-                        if *bound == WordBound::End {
-                            target_pos += 1;
-                        } else if *bound == WordBound::Start && word_count == 1 {
-                            // `dw`, cannot traverse a newline unless the count > 1. We have
-                            // to check this range for newlines and cut the range short in that
-                            // case.
-                            let text = buffer.text_in_range(start_offset..target_pos);
-                            if let Some(newline_pos) = text.as_str().find('\n') {
-                                target_pos = start_offset + newline_pos;
-                            }
-                        }
-                        (target_pos, start_offset)
-                    }
-                    Direction::Backward => {
-                        // `db` will traverse *but not delete* a newline if the count is 1 and
-                        // the cursor starts on column zero and the line above is not empty.
-                        let mut actual_start = start_offset;
-                        if *bound == WordBound::Start && word_count == 1 {
-                            if let Ok(mut char_iter) = buffer.chars_rev_at(start_offset) {
-                                if char_iter.next().is_some_and(|c| c == '\n')
-                                    && char_iter.next().is_some_and(|c| c != '\n')
-                                {
-                                    actual_start -= 1;
-                                }
-                            }
-                        }
-                        (target_pos, actual_start)
-                    }
-                }
-            } else {
-                (start_offset, start_offset)
-            };
-
-            SelectionOffsets {
-                head: cursor_position,
-                tail: selection_start,
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-
-        let include_newline = *operator != VimOperator::Change;
-        if *motion_type == MotionType::Linewise {
-            self.vim_extend_selection_linewise(include_newline, ctx);
-        }
-    }
-
-    pub fn vim_select_for_line_motion(
-        &mut self,
-        line_motion: &LineMotion,
-        operand_count: u32,
-        motion_type: &MotionType,
-        operator: &VimOperator,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        match line_motion {
-            LineMotion::Start => {
-                self.vim_move_to_line_bound(LineBound::Start, true, ctx);
-            }
-            LineMotion::End => {
-                // For $ with count, move down lines first
-                if operand_count > 1 {
-                    self.vim_move_vertical_by_offset(
-                        operand_count - 1,
-                        TextDirection::Forwards,
-                        true,
-                        ctx,
-                    );
-                }
-                self.vim_move_to_line_bound(LineBound::End, true, ctx);
-            }
-            LineMotion::FirstNonWhitespace => {
-                self.vim_move_to_first_nonwhitespace(true, ctx);
-            }
-        }
-
-        let include_newline = *operator != VimOperator::Change;
-        if *motion_type == MotionType::Linewise {
-            self.vim_extend_selection_linewise(include_newline, ctx);
-        }
-    }
-
-    pub fn vim_select_for_first_nonwhitespace_motion(
-        &mut self,
-        nonws_motion: &FirstNonWhitespaceMotion,
-        motion_type: &MotionType,
-        operator: &VimOperator,
-        operand_count: u32,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        match nonws_motion {
-            FirstNonWhitespaceMotion::Up => {
-                self.vim_move_vertical_by_offset(
-                    operand_count,
-                    TextDirection::Backwards,
-                    true,
-                    ctx,
-                );
-            }
-            FirstNonWhitespaceMotion::Down => {
-                self.vim_move_vertical_by_offset(operand_count, TextDirection::Forwards, true, ctx);
-            }
-            FirstNonWhitespaceMotion::DownMinusOne => {
-                if operand_count > 0 {
-                    self.vim_move_vertical_by_offset(
-                        operand_count - 1,
-                        TextDirection::Forwards,
-                        true,
-                        ctx,
-                    );
-                }
-            }
-        };
-
-        self.vim_move_to_first_nonwhitespace(true, ctx);
-
-        let include_newline = *operator != VimOperator::Change;
-        if *motion_type == MotionType::Linewise {
-            self.vim_extend_selection_linewise(include_newline, ctx);
-        }
-    }
-
-    pub fn vim_select_to_buffer_bound(
-        &mut self,
-        direction: TextDirection,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        let new_selections = current_selections.mapped(|selection| {
-            let cursor_pos = selection.head;
-
-            let target_pos = match direction {
-                TextDirection::Backwards => Point::new(0, 0).to_buffer_char_offset(buffer),
-                TextDirection::Forwards => buffer.max_charoffset(),
-            };
-
-            SelectionOffsets {
-                head: target_pos,
-                tail: cursor_pos,
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-    }
-
-    /// Select from cursor to buffer start (for dgg command).
-    pub fn vim_select_to_buffer_start(&mut self, ctx: &mut ModelContext<Self>) {
-        self.vim_select_to_buffer_bound(TextDirection::Backwards, ctx);
-    }
-
-    /// Select from cursor to buffer end (for dG command).
-    pub fn vim_select_to_buffer_end(&mut self, ctx: &mut ModelContext<Self>) {
-        self.vim_select_to_buffer_bound(TextDirection::Forwards, ctx);
-    }
-
-    pub fn vim_extend_selection_linewise(
-        &mut self,
-        include_newline: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        let new_selections = current_selections.mapped(|selection| {
-            let start_pos = selection.tail.min(selection.head);
-            let end_pos = selection.tail.max(selection.head);
-
-            let start_point = start_pos.to_buffer_point(buffer);
-            let end_point = end_pos.to_buffer_point(buffer);
-
-            let line_start = Point::new(start_point.row, 0).to_buffer_char_offset(buffer);
-            let start_of_end_line = Point::new(end_point.row, 0).to_buffer_char_offset(buffer);
-            let line_end = if include_newline {
-                buffer.containing_line_end(start_of_end_line)
-            } else {
-                // Don't include newline (for change operations)
-                buffer.containing_line_end(start_of_end_line) - 1
-            };
-
-            SelectionOffsets {
-                head: line_end,
-                tail: line_start,
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-    }
-
-    fn calculate_text_object_range(
-        &self,
-        text_object: &VimTextObject,
-        cursor_pos: CharOffset,
-        operator: Option<&VimOperator>,
-        ctx: &ModelContext<Self>,
-    ) -> Option<Range<CharOffset>> {
-        let buffer = self.content().as_ref(ctx);
-
-        match text_object.object_type {
-            TextObjectType::Word(word_type) => match text_object.inclusion {
-                TextObjectInclusion::Inner => vim_inner_word(buffer, cursor_pos, word_type),
-                TextObjectInclusion::Around => vim_a_word(buffer, cursor_pos, word_type),
-            },
-            TextObjectType::Paragraph => {
-                let paragraph_range = match text_object.inclusion {
-                    TextObjectInclusion::Inner => vim_inner_paragraph(buffer, cursor_pos),
-                    TextObjectInclusion::Around => vim_a_paragraph(buffer, cursor_pos),
-                };
-                if operator.is_none() {
-                    // `vim_a_paragraph` and `vim_inner_paragraph` do _not_ include the trailing
-                    // newline. For other operators, we rely on [`Self::vim_extend_selection_linewise`]
-                    // to grow the range to include the newline, but we don't call that for visual
-                    // mode expansion of text objects.
-                    paragraph_range.map(|range| range.start..range.end + 1)
-                } else {
-                    paragraph_range
-                }
-            }
-            TextObjectType::Quote(quote_type) => match text_object.inclusion {
-                TextObjectInclusion::Inner => vim_inner_quote(buffer, cursor_pos, quote_type),
-                TextObjectInclusion::Around => vim_a_quote(buffer, cursor_pos, quote_type),
-            },
-            TextObjectType::Block(bracket_type) => match text_object.inclusion {
-                TextObjectInclusion::Inner => {
-                    // For inner blocks, preserve leading padding for change operations
-                    // Change operations (c) preserve leading padding, delete operations (d) don't
-                    // Visual mode (operator is None) doesn't preserve padding
-                    let preserve_leading_padding = operator
-                        .map(|op| *op == VimOperator::Change)
-                        .unwrap_or(false);
-                    vim_inner_block(buffer, cursor_pos, bracket_type, preserve_leading_padding)
-                }
-                TextObjectInclusion::Around => vim_a_block(buffer, cursor_pos, bracket_type),
-            },
-        }
-    }
-
-    /// Select a vim text object, preserving leading padding for change ops.
-    /// If operator is None, does selection for visual mode.
-    pub fn vim_select_text_object(
-        &mut self,
-        text_object: &VimTextObject,
-        operator: Option<&VimOperator>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        // Visual mode (operator is None): compute and store visual tails
-        match operator {
-            None => {
-                let mut visual_tails: Vec<CharOffset> = Vec::new();
-
-                let new_selections = current_selections.mapped(|selection| {
-                    let cursor_pos = selection.head;
-
-                    if let Some(mut range) =
-                        self.calculate_text_object_range(text_object, cursor_pos, operator, ctx)
-                    {
-                        visual_tails.push(range.start);
-                        if range.end > range.start {
-                            range.end -= 1;
-                        }
-
-                        let buffer = self.content().as_ref(ctx);
-                        // For visual text objects, start the selection at the beginning of the line
-                        // (column = 0) of the computed range end.
-                        let end_point = range.end.to_buffer_point(buffer);
-                        let new_head = Point::new(end_point.row, 0).to_buffer_char_offset(buffer);
-                        SelectionOffsets {
-                            head: new_head,
-                            tail: new_head,
-                        }
-                    } else {
-                        visual_tails.push(cursor_pos);
-                        SelectionOffsets {
-                            head: cursor_pos,
-                            tail: cursor_pos,
-                        }
-                    }
-                });
-
-                self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-                self.vim_visual_tails = visual_tails;
-            }
-            Some(op) => {
-                let new_selections = current_selections.mapped(|selection| {
-                    let cursor_pos = selection.head;
-
-                    if let Some(range) =
-                        self.calculate_text_object_range(text_object, cursor_pos, operator, ctx)
-                    {
-                        SelectionOffsets {
-                            head: range.end,
-                            tail: range.start,
-                        }
-                    } else {
-                        SelectionOffsets {
-                            head: cursor_pos,
-                            tail: cursor_pos,
-                        }
-                    }
-                });
-
-                self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-                if let TextObjectType::Paragraph = text_object.object_type {
-                    let include_newline = *op != VimOperator::Change;
-                    self.vim_extend_selection_linewise(include_newline, ctx);
-                }
-            }
-        }
-    }
-
-    /// This method does Vim's "%" command. This command checks if there is a bracket under the
-    /// cursor, or to the right of the cursor on the same line. If so, jump to the bracket that
-    /// matches it.
-    pub fn vim_jump_to_matching_bracket(
-        &mut self,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        let new_selections = current_selections.mapped(|selection| {
-            let cursor = selection.head;
-
-            // Create char iterator from current position to the end of the line
-            let line_end = buffer.containing_line_end(selection.head);
-            let line_text = buffer.text_in_range(cursor..line_end).into_string();
-            let mut iter = line_text.chars();
-
-            let Some(c) = iter.next() else {
-                return selection;
-            };
-
-            let (bracket, start_offset) = match BracketChar::try_from(c) {
-                Ok(bracket) => (bracket, cursor),
-
-                Err(_) => match iter
-                    .enumerate()
-                    .find_map(|(i, c)| Some((i, BracketChar::try_from(c).ok()?)))
-                {
-                    None => return selection,
-                    Some((i, bracket)) => (bracket, cursor + i + 1),
-                },
-            };
-
-            if let Some(bracket_position) =
-                vim_find_matching_bracket(buffer, &bracket, start_offset)
-            {
-                SelectionOffsets {
-                    head: bracket_position,
-                    tail: if keep_selection {
-                        cursor
-                    } else {
-                        bracket_position
-                    },
-                }
-            } else {
-                selection
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-    }
-
-    /// This method does Vim's `[` command. It moves to the enclosing bracket around the cursor. It
-    /// is similar to the `%` command, but it does not require the cursor to start on a bracket.
-    pub fn vim_jump_to_unmatched_bracket(
-        &mut self,
-        bracket: &BracketChar,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        let new_selections = current_selections.mapped(|selection| {
-            let cursor = selection.head;
-
-            if let Some(bracket_position) = vim_find_matching_bracket(buffer, bracket, cursor) {
-                SelectionOffsets {
-                    head: bracket_position,
-                    tail: if keep_selection {
-                        cursor
-                    } else {
-                        bracket_position
-                    },
-                }
-            } else {
-                selection
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
-    }
-
-    /// Vim find character functionality (f, F, t, T commands)
-    /// Searches for a character on the current line and moves the cursor to it or before it
-    pub fn vim_find_char(
-        &mut self,
-        keep_selection: bool,
-        occurrence_count: u32,
-        motion: &FindCharMotion,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let current_selections = selection_model.selection_offsets();
-
-        let new_selections = current_selections.mapped(|selection| {
-            let head_point = selection.head.to_buffer_point(buffer);
-            let current_column = head_point.column as usize;
-
-            let line_start = buffer.containing_line_start(selection.head);
-            let line_end = buffer.containing_line_end(selection.head);
-            let line_text = buffer.text_in_range(line_start..line_end).into_string();
-
-            if let Some(new_column) = vim_find_char_on_line(
-                &line_text,
-                current_column,
-                motion,
-                occurrence_count,
-                keep_selection,
-            ) {
-                let target_point = Point::new(head_point.row, new_column as u32);
-                let new_head = target_point.to_buffer_char_offset(buffer);
-
-                SelectionOffsets {
-                    head: new_head,
-                    tail: if keep_selection {
-                        selection.tail
-                    } else {
-                        new_head
-                    },
-                }
-            } else {
-                // Character not found
-                selection
-            }
-        });
-
-        self.vim_set_selections(new_selections, AutoScrollBehavior::Selection, ctx);
     }
 
     fn compute_smart_indent_results(
@@ -3223,266 +2218,6 @@ impl CodeEditorModel {
                 insert_after_cursor,
             }
         })
-    }
-
-    /// Insert a newline above or below the current line with smart indentation
-    pub fn vim_newline(&mut self, is_above: bool, ctx: &mut ModelContext<Self>) {
-        let indent_mode = if is_above {
-            IndentMode::NewlineAbove
-        } else {
-            IndentMode::NewlineBelow
-        };
-
-        let res = self.compute_smart_indent_results(indent_mode, ctx);
-        let indents: Vec<String> = res.iter().map(|r| r.insert_before_cursor.clone()).collect();
-
-        if let Ok(indents_vec1) = vec1::Vec1::try_from_vec(indents) {
-            let to_insert = format!("{}\n", indents_vec1.first());
-
-            let insert_point = match is_above {
-                true => VimInsertPoint::LineStart,
-                false => VimInsertPoint::NextLine,
-            };
-
-            let offset = to_insert.len();
-
-            let selection_model = self.selection_model.clone();
-            self.update_content(
-                |mut content, ctx| {
-                    content.apply_edit(
-                        BufferEditAction::VimEvent {
-                            text: to_insert,
-                            insert_point,
-                            cursor_offset_len: offset - 1,
-                        },
-                        EditOrigin::UserInitiated,
-                        selection_model,
-                        ctx,
-                    );
-                },
-                ctx,
-            )
-        }
-    }
-
-    /// Insert text for Vim insert-repeat ("3I", "4o", etc.) respecting smart indents for `o` and
-    /// `O` commands
-    pub fn vim_insert_text(
-        &mut self,
-        text: &str,
-        position: &InsertPosition,
-        count: u32,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        use InsertPosition as I;
-
-        let text_to_repeat = match position {
-            I::LineAbove | I::LineBelow => {
-                let is_above = matches!(position, I::LineAbove);
-
-                let indent_mode = if is_above {
-                    IndentMode::NewlineAbove
-                } else {
-                    IndentMode::NewlineBelow
-                };
-                let res = self.compute_smart_indent_results(indent_mode, ctx);
-
-                let indents: Vec<String> =
-                    res.iter().map(|r| r.insert_before_cursor.clone()).collect();
-                let indent = vec1::Vec1::try_from_vec(indents)
-                    .map(|v| v.first().clone())
-                    .unwrap_or_default();
-
-                let mut indented_text = String::with_capacity(indent.len() + text.len() + 1);
-                if is_above {
-                    // Insert above: indent + text + newline
-                    indented_text.push_str(&indent);
-                    indented_text.push_str(text);
-                    indented_text.push('\n');
-                } else {
-                    // Insert below: newline + indent + text
-                    indented_text.push('\n');
-                    indented_text.push_str(&indent);
-                    indented_text.push_str(text);
-                }
-                indented_text
-            }
-            _ => text.to_owned(),
-        };
-
-        let repeated = text_to_repeat.repeat(count as usize);
-
-        let insert_point = match position {
-            I::AtCursor => VimInsertPoint::BeforeCursor,
-            I::AfterCursor => VimInsertPoint::AtCursor,
-            I::LineFirstNonWhitespace => VimInsertPoint::LineFirstNonWhitespace,
-            I::LineEnd => VimInsertPoint::LineEnd,
-            I::LineAbove => VimInsertPoint::LineStart,
-            I::LineBelow => VimInsertPoint::LineEnd,
-        };
-
-        let cursor_offset_len = match position {
-            I::LineAbove => {
-                // Insert text only handles (count - 1) lines of the repetitions.
-                // For the `O` command, we need to move the cursor back down to
-                // the end of the new count-line insertion.
-                (text_to_repeat.len() * (count + 1) as usize).saturating_sub(1)
-            }
-            _ => repeated.len().saturating_sub(1),
-        };
-
-        let selection_model = self.selection_model.clone();
-        self.update_content(
-            |mut content, ctx| {
-                content.apply_edit(
-                    BufferEditAction::VimEvent {
-                        text: repeated,
-                        insert_point,
-                        cursor_offset_len,
-                    },
-                    EditOrigin::UserInitiated,
-                    selection_model,
-                    ctx,
-                );
-            },
-            ctx,
-        );
-    }
-
-    /// Change a line (`cc`) with smart indentation
-    pub fn vim_change_line_with_smart_indent(&mut self, ctx: &mut ModelContext<Self>) {
-        let res = self.compute_smart_indent_results(IndentMode::LinewiseChange, ctx);
-        let texts: Vec<(String, usize)> = res
-            .iter()
-            .map(|r| {
-                let indent = r.insert_before_cursor.clone();
-                (indent, r.insert_before_cursor.chars().count())
-            })
-            .collect();
-        if let Ok(texts_vec1) = vec1::Vec1::try_from_vec(texts) {
-            let selection_model = self.selection_model.clone();
-            self.update_content(
-                |mut content, ctx| {
-                    content.apply_edit(
-                        BufferEditAction::InsertForEachSelection { texts: &texts_vec1 },
-                        EditOrigin::UserTyped,
-                        selection_model,
-                        ctx,
-                    );
-                },
-                ctx,
-            );
-        }
-    }
-
-    /// Apply a case transformation after adjusting selections with the provided closure.
-    pub fn apply_case_transformation_with_selection_change(
-        &mut self,
-        selection_change: impl FnOnce(&mut CodeEditorModel, &mut ModelContext<CodeEditorModel>),
-        transform: CaseTransform,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        selection_change(self, ctx);
-
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let ranges = selection_model.selections_to_offset_ranges();
-
-        let edits_vec: Vec<(String, Range<CharOffset>)> = ranges
-            .iter()
-            .map(|range| {
-                let original = buffer.text_in_range(range.clone()).into_string();
-                let transformed = transform.apply_to(original);
-                (transformed, range.clone())
-            })
-            .collect();
-
-        if let Ok(edits) = vec1::Vec1::try_from_vec(edits_vec) {
-            let selection_model = self.selection_model.clone();
-            self.update_content(
-                |mut content, ctx| {
-                    content.apply_edit(
-                        BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
-                        EditOrigin::UserInitiated,
-                        selection_model,
-                        ctx,
-                    );
-                },
-                ctx,
-            );
-        }
-
-        // Clear selection after transformation
-        self.vim_clear_selections(ctx);
-    }
-
-    /// Transform the current selections without changing them first (useful for Visual mode).
-    pub fn transform_current_selections_case(
-        &mut self,
-        transform: CaseTransform,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.content().as_ref(ctx);
-        let selection_model = self.selection_model.as_ref(ctx);
-        let ranges = selection_model.selections_to_offset_ranges();
-
-        let edits_vec: Vec<(String, Range<CharOffset>)> = ranges
-            .iter()
-            .map(|range| {
-                let original = buffer.text_in_range(range.clone()).into_string();
-                let transformed = transform.apply_to(original);
-                (transformed, range.clone())
-            })
-            .collect();
-
-        if let Ok(edits) = vec1::Vec1::try_from_vec(edits_vec) {
-            let selection_model = self.selection_model.clone();
-            self.update_content(
-                |mut content, ctx| {
-                    content.apply_edit(
-                        BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
-                        EditOrigin::UserInitiated,
-                        selection_model,
-                        ctx,
-                    );
-                },
-                ctx,
-            );
-        }
-
-        self.vim_clear_selections(ctx);
-    }
-
-    /// Toggle the case of the next `count` characters on the current line and move the cursor forward.
-    pub fn vim_toggle_case_chars(&mut self, count: u32, ctx: &mut ModelContext<Self>) {
-        // Determine how many characters to toggle on this line
-        let buffer = self.content().as_ref(ctx);
-        let current_offset = self.selections(ctx).first().head;
-        let point = current_offset.to_buffer_point(buffer);
-        let line_len = buffer.line_len(point.row);
-        let max_count = line_len.saturating_sub(point.column);
-        let chars_to_toggle = u32::min(count, max_count);
-
-        // Select from current cursor position forward by chars_to_toggle
-        let new_selections = self.selections(ctx).mapped(|selection| SelectionOffsets {
-            head: selection.head,
-            tail: selection.head + chars_to_toggle as usize,
-        });
-        self.vim_set_selections(new_selections, AutoScrollBehavior::None, ctx);
-
-        // Apply toggle-case to the current selections
-        self.transform_current_selections_case(CaseTransform::Toggle, ctx);
-
-        // Move the cursor to the right by the number of toggled characters
-        if chars_to_toggle > 0 {
-            self.vim_move_horizontal_by_offset(
-                chars_to_toggle,
-                &Direction::Forward,
-                false,
-                true,
-                ctx,
-            );
-        }
     }
 
     /// Given a line number, return the text for that line.
@@ -3877,6 +2612,197 @@ impl PlainTextEditorModel for CodeEditorModel {
                 ctx,
             );
         }
+    }
+}
+
+/// Lệnh theo dòng kiểu VS Code (xem `line_ops`).
+impl CodeEditorModel {
+    fn line_op_state(&self, ctx: &AppContext) -> (String, Vec<Sel>) {
+        let buffer = self.content().as_ref(ctx);
+        let text = buffer
+            .text_in_range(CharOffset::from(1)..buffer.max_charoffset())
+            .into_string();
+        let max = text.chars().count();
+        let to_index = |offset: CharOffset| offset.as_usize().saturating_sub(1).min(max);
+        let sels = self
+            .buffer_selection_model()
+            .as_ref(ctx)
+            .selection_offsets()
+            .iter()
+            .map(|s| Sel {
+                head: to_index(s.head),
+                tail: to_index(s.tail),
+            })
+            .collect();
+        (text, sels)
+    }
+
+    fn set_line_op_selections(&mut self, sels: Vec<Sel>, ctx: &mut ModelContext<Self>) {
+        let to_offset = |index: usize| CharOffset::from(index + 1);
+        let offsets = sels
+            .into_iter()
+            .map(|s| SelectionOffsets {
+                head: to_offset(s.head),
+                tail: to_offset(s.tail),
+            })
+            .collect_vec();
+        if let Ok(selections) = Vec1::try_from_vec(offsets) {
+            self.set_selections(selections, AutoScrollBehavior::Selection, ctx);
+        }
+    }
+
+    fn apply_line_edit(&mut self, edit: LineEdit, ctx: &mut ModelContext<Self>) {
+        let edits = vec1![(
+            edit.text.clone(),
+            CharOffset::from(edit.range.start + 1)..CharOffset::from(edit.range.end + 1)
+        )];
+        let selection_model = self.selection_model.clone();
+        self.update_content(
+            |mut content, ctx| {
+                content.apply_edit(
+                    BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
+                    EditOrigin::UserInitiated,
+                    selection_model,
+                    ctx,
+                );
+            },
+            ctx,
+        );
+        self.set_line_op_selections(edit.selections, ctx);
+        self.validate(ctx);
+    }
+
+    pub fn move_lines(&mut self, down: bool, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        if let Some(edit) = line_ops::move_lines(&text, &sels, down) {
+            self.apply_line_edit(edit, ctx);
+        }
+    }
+
+    pub fn copy_lines(&mut self, down: bool, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let edit = line_ops::copy_lines(&text, &sels, down);
+        self.apply_line_edit(edit, ctx);
+    }
+
+    pub fn delete_lines(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let edit = line_ops::delete_lines(&text, &sels);
+        self.apply_line_edit(edit, ctx);
+    }
+
+    pub fn insert_line(&mut self, below: bool, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let edit = line_ops::insert_line(&text, &sels, below);
+        self.apply_line_edit(edit, ctx);
+    }
+
+    pub fn select_current_line(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let sels = line_ops::select_line(&text, &sels);
+        self.set_line_op_selections(sels, ctx);
+    }
+
+    pub fn add_next_occurrence(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        if let Some(sels) = line_ops::add_next_occurrence(&text, &sels) {
+            self.set_line_op_selections(sels, ctx);
+        }
+    }
+
+    pub fn select_all_occurrences(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        if let Some(sels) = line_ops::select_all_occurrences(&text, &sels) {
+            self.set_line_op_selections(sels, ctx);
+        }
+    }
+
+    pub fn join_lines(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        if let Some(edit) = line_ops::join_lines(&text, &sels) {
+            self.apply_line_edit(edit, ctx);
+        }
+    }
+
+    pub fn jump_to_matching_bracket(&mut self, ctx: &mut ModelContext<Self>) {
+        let (text, sels) = self.line_op_state(ctx);
+        let Some(first) = sels.first() else { return };
+        if let Some(at) = line_ops::matching_bracket(&text, first.head) {
+            self.set_line_op_selections(vec![Sel::cursor(at)], ctx);
+        }
+    }
+
+    /// Vạch trên minimap: vùng thay đổi so với git (cột trái) và dòng lỗi cú pháp (cột phải).
+    pub fn minimap_marks(&self, ctx: &AppContext) -> Vec<MinimapMark> {
+        let mut marks: Vec<MinimapMark> = self
+            .diff
+            .as_ref(ctx)
+            .change_marks()
+            .into_iter()
+            .map(|(lines, kind)| MinimapMark {
+                lines,
+                color: match kind {
+                    ChangeMarkKind::Added => gutter_add_color(),
+                    ChangeMarkKind::Modified => gutter_modified_color(),
+                    ChangeMarkKind::Removed => gutter_remove_color(),
+                },
+                column: MarkColumn::Left,
+            })
+            .collect();
+        marks.extend(self.error_lines.iter().map(|line| MinimapMark {
+            lines: *line..*line + 1,
+            color: pathfinder_color::ColorU::new(244, 71, 71, 255),
+            column: MarkColumn::Right,
+        }));
+        marks
+    }
+
+    /// Dữ liệu minimap, dựng lại khi nội dung hoặc màu cú pháp đổi.
+    pub fn minimap_data(&self, ctx: &AppContext) -> Arc<MinimapData> {
+        let version = self.content().as_ref(ctx).buffer_version();
+        if let Some((cached_version, revision, data)) = self.minimap_cache.borrow().as_ref() {
+            if *cached_version == version && *revision == self.highlight_revision {
+                return data.clone();
+            }
+        }
+        let buffer = self.content().as_ref(ctx);
+        let end = buffer.max_charoffset();
+        // File rỗng: không có gì để vẽ, và RangeSet panic với khoảng rỗng.
+        if end <= CharOffset::from(1) {
+            return Arc::new(build_minimap_data("", &[]));
+        }
+        let text = buffer.text_in_range(CharOffset::from(1)..end).into_string();
+        let mut ranges = RangeSet::new();
+        ranges.insert(CharOffset::from(1)..end);
+        let colors: Vec<(Range<usize>, pathfinder_color::ColorU)> = self
+            .syntax_tree
+            .as_ref(ctx)
+            .highlights_in_ranges(ranges, None, ctx)
+            .map(|map| {
+                map.iter()
+                    .map(|(range, color)| {
+                        (
+                            range.start.as_usize().saturating_sub(1)
+                                ..range.end.as_usize().saturating_sub(1),
+                            *color,
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let data = Arc::new(build_minimap_data(&text, &colors));
+        *self.minimap_cache.borrow_mut() = Some((version, self.highlight_revision, data.clone()));
+        data
+    }
+
+    /// Không chọn gì thì Ctrl+C / Ctrl+X làm việc với cả dòng, như VS Code.
+    fn empty_selection_line(&self, ctx: &AppContext) -> Option<(String, Vec<Sel>, Range<usize>)> {
+        let (text, sels) = self.line_op_state(ctx);
+        if sels.len() != 1 || sels[0].head != sels[0].tail {
+            return None;
+        }
+        let (line, range) = line_ops::current_line_text(&text, &sels);
+        Some((line, sels, range))
     }
 }
 

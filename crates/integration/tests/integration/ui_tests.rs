@@ -60,10 +60,6 @@ integration_tests! {
     test_restore_snapshot_with_deleted_cwd,
     test_session_restoration_with_multiple_shells,
     test_restore_snapshot_with_background_output,
-    test_restore_snapshot_with_notebooks,
-    test_restore_snapshot_with_workflows,
-    test_restore_snapshot_with_test_json_object,
-    test_restore_snapshot_with_common_shareable_metadata_ids,
     test_restore_snapshot_with_markdown_file,
     test_restore_snapshot_with_settings_page,
     // TODO(kevin): figure out why the file name doesn't match.
@@ -74,7 +70,6 @@ integration_tests! {
     test_input_focused_after_executing_command,
     // TODO(alokedesai): Determine why this test doesn't reliably pass on CI.
     #[cfg_attr(target_os="linux", ignore)]
-    test_with_launch_config,
     test_command_xray_hover,
     test_command_xray_for_partial_command,
     test_ctrl_r_multi_cursor,
@@ -101,12 +96,9 @@ integration_tests! {
     #[cfg(target_os="macos")]
     test_preview_config_dir_migration,
     #[ignore = "Flakes in CI"]
-    test_add_launch_config_to_warp_config,
     #[ignore = "Flakes in CI"]
-    test_add_workflows_to_warp_config,
     #[ignore = "Flakes in CI"]
     test_add_theme_to_warp_config,
-    test_loading_project_workflows,
     test_completions_as_you_type,
     test_completions_as_you_type_one_matching_entry_tab,
     test_completions_as_you_type_execute_on_enter,
@@ -117,13 +109,6 @@ integration_tests! {
     test_new_window_inherits_previous_session_directory,
     test_preferred_shell,
     test_open_new_tab_with_specific_shell_from_new_session_menu,
-    test_open_launch_config_from_add_tab_menu_legacy,
-    test_open_launch_config_with_custom_size,
-    test_launch_config_single_child_branch,
-    test_open_launch_config_in_active_window,
-    test_with_launch_config_with_active_tab_index,
-    test_with_launch_config_with_active_pane,
-    test_with_launch_config_with_no_active_pane,
     test_find_query_not_evaluated_on_terminal_mode_change,
     test_custom_open_completions_menu_binding,
     test_ssh_with_shell_override,
@@ -184,9 +169,6 @@ integration_tests! {
     // For some reason, disabling the `AgentMode` flag does not actually disable Agent Mode in the test
     // run. Ignore for now.
     #[ignore]
-    test_ask_warp_ai_keybinding_for_selected_block,
-
-    test_create_folder_from_command_palette,
 
     test_tab_behavior_setting,
 
@@ -224,15 +206,8 @@ integration_tests! {
     test_closed_panes_cleared_on_rearrangement,
     test_tab_closes_when_last_visible_pane_closed,
 
-    test_notebook_pane_tracking,
-    test_close_notebook_tab,
     test_open_in_warp_banner,
-    test_close_notebook_window,
-    test_backspace_inside_rendered_mermaid_block_is_atomic,
 
-    test_open_workflow_in_pane,
-    test_create_personal_workflow_pane_from_command_palette,
-    test_create_team_workflow_pane_from_command_palette,
 
     // TODO(alokedesai): Fix this on the latest version of Bash.
     #[ignore]
@@ -248,7 +223,6 @@ integration_tests! {
     test_block_filtering_active_block,
     test_block_filtering_clear_blocklist,
     test_autosuggestions_are_hidden_when_opening_tab_completions,
-    test_latest_buffer_operations,
 
     test_pass_control_sequences_to_long_running_block,
     test_settings_file_migration_from_native_store,
@@ -260,55 +234,28 @@ integration_tests! {
     test_settings_error_banner_on_reload_with_invalid_value,
 
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_last_through_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_copy_on_select_first_to_last_through_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_last_through_ai_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_last_through_ai_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_first_through_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_first_through_ai_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_first_through_ai_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_ai_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_first_to_ai_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_first_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_first_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_first_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_last_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_last_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_ai_to_last_lines,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_copy_on_select_within_ai_simple,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_ai_semantic,
     #[ignore = "Affected by agent_view feature flag UI changes"]
-    test_selection_last_to_ai_lines,
-    test_restored_ai_block_renders_mermaid_and_local_images,
-
     // Middle-click-paste is only implemented for Linux right now.
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     test_middle_click_paste,
-    test_agent_mode_pane_minimum_size,
-
-    test_rule_creation,
-    test_rule_update,
-    test_rule_pane_opening,
     test_undo_close_stack_timeout_cleanup,
 
     test_file_tree_opens_files_in_warp,
@@ -339,25 +286,5 @@ integration_tests! {
     #[ignore = "Manual test: requires real display for frame capture"]
     test_video_recording,
 
-    // SFTP browser popup tests
-    test_sftp_pane_opens_in_workspace,
-    test_sftp_pane_focus_and_keyboard,
-    test_sftp_pane_close,
-    test_sftp_pane_tab_switch,
-    test_sftp_pane_disconnected_render,
 
-    // SFTP browser UI integration tests (mock backend)
-    test_sftp_mock_backend_connected,
-    test_sftp_toolbar_refresh,
-    test_sftp_toolbar_new_folder,
-    test_sftp_toolbar_upload,
-    test_sftp_toolbar_up,
-    test_sftp_click_file_row_selects,
-    test_sftp_right_click_opens_menu,
-    test_sftp_ctx_menu_delete,
-    test_sftp_ctx_menu_rename,
-    test_sftp_breadcrumb_root_click,
-    test_sftp_keyboard_backspace_up,
-    test_sftp_keyboard_delete,
-    test_sftp_keyboard_escape_close_dialog,
 }

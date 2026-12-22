@@ -6,10 +6,7 @@ use url::{Origin, Url};
 #[cfg(not(feature = "test-util"))]
 use crate::channel::config::DISABLED_HTTP_SENTINEL;
 use crate::AppId;
-use crate::{
-    channel::config::{ChannelConfig, McpOAuthProviderConfig},
-    features::FeatureFlag,
-};
+use crate::{channel::config::ChannelConfig, features::FeatureFlag};
 
 use super::Channel;
 
@@ -45,7 +42,6 @@ impl ChannelState {
                 app_id,
                 logfile_name: "".into(),
                 autoupdate_config: None,
-                mcp_static_config: None,
             },
         }
     }
@@ -128,12 +124,11 @@ impl ChannelState {
     pub fn debug_str() -> String {
         let state = CHANNEL_STATE.lock();
         format!(
-            "ChannelState {{ channel: {:?}, additional_features: {:?}, app_id: {:?}, autoupdate_configured: {}, mcp_static_configured: {} }}",
+            "ChannelState {{ channel: {:?}, additional_features: {:?}, app_id: {:?}, autoupdate_configured: {} }}",
             state.channel,
             state.additional_features,
             state.config.app_id,
-            state.config.autoupdate_config.is_some(),
-            state.config.mcp_static_config.is_some()
+            state.config.autoupdate_config.is_some()
         )
     }
 
@@ -213,28 +208,6 @@ impl ChannelState {
             .as_ref()
             .map(|ac| ac.show_autoupdate_menu_items)
             .unwrap_or_default()
-    }
-
-    /// Returns the MCP OAuth provider config matching the given client ID, if any.
-    pub fn mcp_oauth_provider_by_client_id(client_id: &str) -> Option<McpOAuthProviderConfig> {
-        CHANNEL_STATE
-            .lock()
-            .config
-            .mcp_static_config
-            .as_ref()
-            .and_then(|c| c.providers.iter().find(|p| p.client_id == client_id))
-            .cloned()
-    }
-
-    /// Returns the MCP OAuth provider config matching the given issuer URL, if any.
-    pub fn mcp_oauth_provider_by_issuer(issuer: &str) -> Option<McpOAuthProviderConfig> {
-        CHANNEL_STATE
-            .lock()
-            .config
-            .mcp_static_config
-            .as_ref()
-            .and_then(|c| c.providers.iter().find(|p| p.issuer == issuer))
-            .cloned()
     }
 
     pub fn url_scheme() -> &'static str {

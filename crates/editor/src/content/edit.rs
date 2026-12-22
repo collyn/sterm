@@ -507,6 +507,7 @@ impl EditDelta {
                 } else {
                     let task = LayoutTask::from_styled_block(
                         block,
+                        current_offset,
                         layout,
                         layout_options,
                         app,
@@ -667,6 +668,7 @@ impl LayoutTask {
     /// Convert a block of styled content to the possibly-parallelizable layout work it requires.
     fn from_styled_block(
         content: StyledBufferBlock,
+        start_offset: CharOffset,
         layout: &TextLayout,
         layout_options: RenderLayoutOptions,
         app: &AppContext,
@@ -745,7 +747,11 @@ impl LayoutTask {
                         config,
                     }
                 } else {
-                    Self::Text(text_block)
+                    Self::Text(italicize_ranges(
+                        text_block,
+                        start_offset,
+                        layout.italic_ranges(),
+                    ))
                 }
             }
         }
@@ -813,6 +819,66 @@ impl LayoutTask {
             )),
         }
     }
+}
+
+/// Splits the runs of `block` at the edges of `italic_ranges` and marks the pieces inside a range
+/// italic. `start_offset` is the buffer offset of the first character of the block.
+fn italicize_ranges(
+    mut block: StyledTextBlock,
+    start_offset: CharOffset,
+    italic_ranges: &[Range<CharOffset>],
+) -> StyledTextBlock {
+    let block_end = start_offset + block.content_length;
+    // First range that ends after the block starts.
+    let first = italic_ranges.partition_point(|range| range.end <= start_offset);
+    if italic_ranges.get(first).is_none_or(|range| range.start >= block_end) {
+        return block;
+    }
+
+    let mut ranges = italic_ranges[first..].iter().peekable();
+    let mut offset = start_offset;
+    let mut runs = Vec::with_capacity(block.block.len());
+    for run in block.block {
+        let chars: Vec<char> = run.run.chars().collect();
+        let run_start = offset;
+        offset += CharOffset::from(chars.len());
+        while ranges.next_if(|range| range.end <= run_start).is_some() {}
+
+        let mut pieces: Vec<(Range<usize>, bool)> = Vec::new();
+        let mut cursor = 0;
+        for range in ranges.clone() {
+            if range.start >= offset {
+                break;
+            }
+            let start = range.start.saturating_sub(&run_start).as_usize().min(chars.len());
+            let end = range.end.saturating_sub(&run_start).as_usize().min(chars.len());
+            if start > cursor {
+                pieces.push((cursor..start, false));
+            }
+            if end > start.max(cursor) {
+                pieces.push((start.max(cursor)..end, true));
+                cursor = end;
+            }
+        }
+        if cursor < chars.len() {
+            pieces.push((cursor..chars.len(), false));
+        }
+
+        if pieces.iter().all(|(_, italic)| !italic) {
+            runs.push(run);
+            continue;
+        }
+        for (range, italic) in pieces {
+            let mut piece = run.clone();
+            piece.run = chars[range].iter().collect();
+            if italic {
+                piece.text_styles = piece.text_styles.italic();
+            }
+            runs.push(piece);
+        }
+    }
+    block.block = runs;
+    block
 }
 
 /// Estimate the number of paragraphs (logical lines) in a text block.

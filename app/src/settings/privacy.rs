@@ -4,15 +4,12 @@ use std::sync::Arc;
 use anyhow::Result;
 use regex::Regex;
 use warp_core::features::FeatureFlag;
-use warp_core::report_if_error;
 use warp_core::user_preferences::GetUserPreferences as _;
 use warpui::{AppContext, Entity, ModelContext, SingletonEntity, UpdateModel};
 
-use crate::ai::blocklist::telemetry_banner::should_collect_ai_ugc_telemetry;
 use crate::auth::AuthState;
 use crate::auth::AuthStateProvider;
 use crate::auth::SyncedUserSettings;
-use crate::cloud_object::model::persistence::ObjectStoreModel;
 use crate::report_error;
 // Zap Wave 3-1:`AuthClient` trait + `MockAuthClient` 随 server_api/auth.rs
 // 整件物理删,`SyncedUserSettings` 迁到 `crate::auth`。
@@ -170,7 +167,6 @@ pub struct PrivacySettingsSnapshot {
     is_telemetry_enabled: bool,
     is_crash_reporting_enabled: bool,
     is_telemetry_force_enabled: bool,
-    should_collect_ai_ugc_telemetry: bool,
 }
 
 impl PrivacySettingsSnapshot {
@@ -193,17 +189,12 @@ impl PrivacySettingsSnapshot {
             && !FeatureFlag::AgentModeAnalytics.is_enabled()
     }
 
-    pub fn should_collect_ai_ugc_telemetry(&self) -> bool {
-        self.should_collect_ai_ugc_telemetry
-    }
-
     #[cfg(test)]
     pub fn mock() -> Self {
         Self {
             is_telemetry_enabled: true,
             is_crash_reporting_enabled: true,
             is_telemetry_force_enabled: true,
-            should_collect_ai_ugc_telemetry: true,
         }
     }
 }
@@ -396,7 +387,7 @@ impl PrivacySettings {
             }
         }
 
-        self.maybe_sync_with_warp_drive_prefs(ctx);
+        self.initialize_default_regexes_once(ctx);
     }
 
     fn overwrite_local_settings_if_cloud_disabled(
@@ -444,15 +435,11 @@ impl PrivacySettings {
     ///
     /// The returned snapshot is not stateful, thus its values should be used shortly after the
     /// snapshot is returned.
-    pub fn get_snapshot(&self, app: &AppContext) -> PrivacySettingsSnapshot {
+    pub fn get_snapshot(&self, _app: &AppContext) -> PrivacySettingsSnapshot {
         PrivacySettingsSnapshot {
             is_telemetry_enabled: self.is_telemetry_enabled,
             is_crash_reporting_enabled: self.is_crash_reporting_enabled,
             is_telemetry_force_enabled: self.is_telemetry_force_enabled,
-            should_collect_ai_ugc_telemetry: should_collect_ai_ugc_telemetry(
-                app,
-                self.is_telemetry_enabled,
-            ),
         }
     }
 
@@ -604,77 +591,6 @@ impl PrivacySettings {
     /// openWarp 闭源遥测剥离 P3:隐私设置不再同步到上游云端 settings。
     /// 剥离后纯本地落盘(调用方仍会写 settings.toml + warp_drive 本地缓存),无外发。
     fn update_server_with_local_settings(&self, _ctx: &mut ModelContext<Self>) {}
-
-    /// We wait until zap drive prefs have loaded and then either
-    /// 1) use them as the data store for is_telemetry_enabled and is_crash_reporting_enabled, if those
-    ///    values are set in zap drive, or
-    /// 2) update the zap drive prefs to match the values from the legacy user_settings endpoint so
-    ///    that we can use zap drive prefs going forward.
-    pub fn maybe_sync_with_warp_drive_prefs(&mut self, ctx: &mut ModelContext<Self>) {
-        // Wait for cloud objects to load, and, if telemetry & crash reporting are synced to zap drive
-        // initialize from the zap drive values.
-        ctx.spawn(
-            ObjectStoreModel::as_ref(ctx).initial_load_complete(),
-            Self::handle_warp_drive_objects_loaded,
-        );
-    }
-
-    fn handle_warp_drive_objects_loaded(&mut self, _: (), ctx: &mut ModelContext<Self>) {
-        self.initialize_default_regexes_once(ctx);
-        // Check if the zap drive preferences are set. If they are, and telemetry and crash reporting
-        // are set as zap drive prefs, then use those.  Otherwise, update the zap drive prefs to match
-        // the values from the legacy user_settings endpoint so that we can use zap drive prefs going forward.
-        let object_store_model = ObjectStoreModel::as_ref(ctx);
-        let cloud_prefs = object_store_model.get_all_preferences_by_storage_key();
-        let cloud_telemetry_value =
-            cloud_prefs
-                .get(IsTelemetryEnabled::storage_key())
-                .map(|pref| {
-                    pref.model()
-                        .string_model
-                        .value
-                        .as_bool()
-                        .unwrap_or_default()
-                });
-        let cloud_crash_reporting_value = cloud_prefs
-            .get(IsCrashReportingEnabled::storage_key())
-            .map(|pref| {
-                pref.model()
-                    .string_model
-                    .value
-                    .as_bool()
-                    .unwrap_or_default()
-            });
-
-        match (cloud_telemetry_value, cloud_crash_reporting_value) {
-            (Some(is_telemetry_enabled), Some(is_crash_reporting_enabled)) => {
-                log::info!(
-                    "Zap Drive privacy preferences are set, using those for telemetry={is_telemetry_enabled}, \
-                    crash_reporting={is_crash_reporting_enabled}"
-                );
-                self.set_is_telemetry_enabled(is_telemetry_enabled, ctx);
-                self.set_is_crash_reporting_enabled(is_crash_reporting_enabled, ctx);
-            }
-            _ => {
-                log::info!(
-                    "Zap Drive privacy preferences are not set, syncing local PrivacySettings values to \
-                    WarpDrivePrivacySettings and cloud. telemetry={}, crash_reporting={}",
-                    self.is_telemetry_enabled,
-                    self.is_crash_reporting_enabled
-                );
-                WarpDrivePrivacySettings::handle(ctx).update(ctx, |settings, ctx| {
-                    report_if_error!(settings
-                        .is_telemetry_enabled
-                        .set_value(self.is_telemetry_enabled, ctx));
-                    report_if_error!(settings
-                        .is_crash_reporting_enabled
-                        .set_value(self.is_crash_reporting_enabled, ctx));
-                });
-                // Zap(本地化,Phase 5):原 `PreferencesSyncer::maybe_sync_local_prefs_to_cloud`
-                // 同步本地隐私设置到云端,随同步器物理删除。本地设置仅写入 sqlite。
-            }
-        }
-    }
 }
 
 /// Events emitted when PrivacySettings is updated.

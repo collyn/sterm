@@ -1,15 +1,7 @@
-use crate::ai::execution_profiles::{
-    ActionPermission, ComputerUsePermission, WriteToPtyPermission,
-};
-use crate::ai::llms::LLMModelHost;
-use crate::{
-    auth::UserUid, pricing::StripeSubscriptionPlan, server::ids::ServerId,
-    settings::AgentModeCommandExecutionPredicate,
-};
+use crate::{auth::UserUid, pricing::StripeSubscriptionPlan, server::ids::ServerId};
 use chrono::Utc;
-use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::{cmp::Ordering, path::PathBuf};
+use std::cmp::Ordering;
 
 use super::team::{MembershipRole, Team};
 
@@ -231,42 +223,8 @@ pub struct WarpAiPolicy {
     pub is_voice_enabled: bool,
 }
 #[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct WorkspaceSizePolicy {
-    pub is_unlimited: bool,
-    pub limit: i64,
-}
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct SharedNotebooksPolicy {
-    pub is_unlimited: bool,
-    pub limit: i64,
-}
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct SharedWorkflowsPolicy {
-    pub is_unlimited: bool,
-    pub limit: i64,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct SessionSharingPolicy {
-    pub is_enabled: bool,
-    pub max_session_size: u64,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
 pub struct AIAutonomyPolicy {
     pub is_enabled: bool,
-    pub toggleable: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct TelemetryDataCollectionPolicy {
-    pub default: bool,
-    pub toggleable: bool,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct UgcDataCollectionPolicy {
-    pub default_setting: UgcCollectionEnablementSetting,
     pub toggleable: bool,
 }
 
@@ -281,35 +239,8 @@ pub struct ByoApiKeyPolicy {
 }
 
 #[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct PurchaseAddOnCreditsPolicy {
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct EnterprisePayAsYouGoPolicy {
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct EnterpriseCreditsAutoReloadPolicy {
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
 pub struct MultiAdminPolicy {
     pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct AmbientAgentsPolicy {
-    pub max_concurrent_agents: i32,
-    pub instance_shape: Option<InstanceShape>,
-}
-
-#[derive(Clone, Debug, Copy, Serialize, Deserialize)]
-pub struct InstanceShape {
-    pub vcpus: i32,
-    pub memory_gb: i32,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -326,20 +257,10 @@ pub struct Tier {
     pub name: String,
     pub description: String,
     pub warp_ai_policy: Option<WarpAiPolicy>,
-    pub workspace_size_policy: Option<WorkspaceSizePolicy>,
-    pub shared_notebooks_policy: Option<SharedNotebooksPolicy>,
-    pub shared_workflows_policy: Option<SharedWorkflowsPolicy>,
-    pub session_sharing_policy: Option<SessionSharingPolicy>,
     pub ai_autonomy_policy: Option<AIAutonomyPolicy>,
-    pub telemetry_data_collection_policy: Option<TelemetryDataCollectionPolicy>,
-    pub ugc_data_collection_policy: Option<UgcDataCollectionPolicy>,
     pub usage_based_pricing_policy: Option<UsageBasedPricingPolicy>,
     pub byo_api_key_policy: Option<ByoApiKeyPolicy>,
-    pub purchase_add_on_credits_policy: Option<PurchaseAddOnCreditsPolicy>,
-    pub enterprise_pay_as_you_go_policy: Option<EnterprisePayAsYouGoPolicy>,
-    pub enterprise_credits_auto_reload_policy: Option<EnterpriseCreditsAutoReloadPolicy>,
     pub multi_admin_policy: Option<MultiAdminPolicy>,
-    pub ambient_agents_policy: Option<AmbientAgentsPolicy>,
 }
 
 /// Local representation of persisted billing/entitlement metadata used by BYOP and local workspace policy checks.
@@ -589,8 +510,6 @@ pub struct LlmHostSettings {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LlmSettings {
     pub enabled: bool,
-    #[serde(default)]
-    pub host_configs: std::collections::HashMap<LLMModelHost, LlmHostSettings>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -619,69 +538,6 @@ pub enum AdminEnablementSetting {
     RespectUserSetting,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct AiPermissionsSettings {
-    pub allow_ai_in_remote_sessions: bool,
-    #[serde(with = "serde_regex")]
-    pub remote_session_regex_list: Vec<Regex>,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct AiAutonomySettings {
-    pub apply_code_diffs_setting: Option<ActionPermission>,
-    pub read_files_setting: Option<ActionPermission>,
-    pub read_files_allowlist: Option<Vec<PathBuf>>,
-    pub execute_commands_setting: Option<ActionPermission>,
-    pub execute_commands_allowlist: Option<Vec<AgentModeCommandExecutionPredicate>>,
-    pub execute_commands_denylist: Option<Vec<AgentModeCommandExecutionPredicate>>,
-    pub write_to_pty_setting: Option<WriteToPtyPermission>,
-    pub computer_use_setting: Option<ComputerUsePermission>,
-}
-
-impl AiAutonomySettings {
-    pub fn has_any_overrides(&self) -> bool {
-        self.apply_code_diffs_setting.is_some()
-            || self.read_files_setting.is_some()
-            || self.read_files_allowlist.is_some()
-            || self.execute_commands_setting.is_some()
-            || self.execute_commands_allowlist.is_some()
-            || self.execute_commands_denylist.is_some()
-            || self.write_to_pty_setting.is_some()
-            || self.computer_use_setting.is_some()
-    }
-
-    pub fn has_override_for_code_diffs(&self) -> bool {
-        self.apply_code_diffs_setting.is_some()
-    }
-
-    pub fn has_override_for_read_files(&self) -> bool {
-        self.read_files_setting.is_some()
-    }
-
-    pub fn has_override_for_read_files_allowlist(&self) -> bool {
-        self.read_files_allowlist.is_some()
-    }
-
-    pub fn has_override_for_execute_commands(&self) -> bool {
-        self.execute_commands_setting.is_some()
-    }
-
-    pub fn has_override_for_execute_commands_allowlist(&self) -> bool {
-        self.execute_commands_allowlist.is_some()
-    }
-
-    pub fn has_override_for_execute_commands_denylist(&self) -> bool {
-        self.execute_commands_denylist.is_some()
-    }
-
-    pub fn has_override_for_write_to_pty(&self) -> bool {
-        self.write_to_pty_setting.is_some()
-    }
-
-    pub fn has_override_for_computer_use(&self) -> bool {
-        self.computer_use_setting.is_some()
-    }
-}
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LinkSharingSettings {
     pub anyone_with_link_sharing_enabled: bool,
@@ -715,24 +571,16 @@ pub struct AddonCreditsSettings {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct SandboxedAgentSettings {
-    pub execute_commands_denylist: Option<Vec<AgentModeCommandExecutionPredicate>>,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct WorkspaceSettings {
     pub llm_settings: LlmSettings,
     pub telemetry_settings: TelemetrySettings,
     pub ugc_collection_settings: UgcCollectionSettings,
     pub link_sharing_settings: LinkSharingSettings,
     pub secret_redaction_settings: SecretRedactionSettings,
-    pub ai_permissions_settings: AiPermissionsSettings,
-    pub ai_autonomy_settings: AiAutonomySettings,
     pub is_invite_link_enabled: bool,
     pub is_discoverable: bool,
     pub usage_based_pricing_settings: UsageBasedPricingSettings,
     pub addon_credits_settings: AddonCreditsSettings,
-    pub sandboxed_agent_settings: Option<SandboxedAgentSettings>,
     /// The team-level agent attribution setting. When `Enable` or `Disable`, the
     /// user toggle is locked. When `RespectUserSetting` (or absent), the user can choose.
     #[serde(default)]

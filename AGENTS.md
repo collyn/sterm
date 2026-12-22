@@ -2,7 +2,11 @@
 
 > 本文件是给在本仓库中工作的 AI/自动化 agent 的导航文档。它汇总了仓库的整体架构、Cargo 工作区中每个 crate 的职责、`app/` 主二进制下各子模块的边界,以及在做改动前必须遵守的工程约定。
 >
-> 与 `WARP.md` 是配套关系:`WARP.md` 是工程师手册(命令、风格、流程),本文件是**代码地图**。先读 `WARP.md`,再用本文件定位到正确的 crate / 模块。
+> **Đang làm nhẹ STerm (nhánh `chore/lighten-sterm`):** nhiều tính năng đã bị cắt, nên bản đồ code ở mục 1–4 và 6 có thể cũ. Kiểm lại bằng CodeGraph trước khi tin. Phạm vi giữ/cắt: `docs/superpowers/specs/`.
+>
+> Đã cắt (không còn trong cây): AI chat/agent tích hợp, input classifier, Warp Drive, Workflows, Env var collections, cloud notebooks, Voltron, Vim mode, shared session, tab/launch configs, MCP (kể cả `rmcp`), onboarding (crate `onboarding`), welcome tips, changelog, voice, `genai`, `computer_use`, CLI SDK (`agent run`, `model`, `whoami`, `provider`), `warp_multi_agent_api`. Bảng DB của tính năng đã cắt bị drop bởi migration `2026-12-14-000000_drop_ai_cloud_ssh_tables`. Resource center chỉ còn panel phím tắt (`ToggleKeybindingsPage`, cmd-/).
+>
+> **Giao diện kiểu VS Code (Dark Modern mặc định):** màu theo bề mặt trong `SurfaceColors` (`crates/warp_core/src/ui/theme/mod.rs`, accessor ở `theme/color.rs`); theme `dark_modern`/`light_modern` ở `app/src/themes/default_themes.rs`; font mặc định theo nền tảng ở `app/src/settings/font_stack.rs`; tab ngang mặc định, mỗi file là một tab (`open_code`, `preview_tab_index`, `tab_titles` trong `app/src/tab.rs`); activity bar `app/src/workspace/view/activity_bar.rs`, status bar `.../status_bar.rs`, breadcrumb `app/src/code/breadcrumbs.rs`. Spec/plan: `docs/superpowers/specs|plans/2026-12-14-vscode-like-ui*`.
 
 ---
 
@@ -50,7 +54,7 @@ app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图
                 managed_secrets / virtual_fs / watcher / asset_cache …
 ```
 
-关键架构模式(详见 `WARP.md`):
+关键架构模式:
 
 1. **Entity-Handle 系统**:`App` 全局拥有所有 view/model entity,View 之间通过 `ViewHandle<T>` 引用,而不是直接拥有。
 2. **Element / Action**:UI 由声明式 Element 树 + Action 事件系统组成(Flutter 风格)。
@@ -259,18 +263,20 @@ app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图
 
 ## 5. 工程纪律(给 Agent 的强约束)
 
-> 这些基于 `WARP.md` 与项目自定义规则整理;本文件对 agent 的验证要求以 `cargo check` 为准。
+> Luật chung cho mọi agent (Claude, Codex, Gemini...). `CLAUDE.md` nạp file này bằng `@AGENTS.md`; quy trình chi tiết khi sửa code nằm ở `.agents/skills/sterm-safe-change/SKILL.md`. Sửa luật ở một nơi thì sửa luôn các nơi còn lại.
 
 ### 5.1 必读约定
 - **注释/回复一律使用 tiếng Việt**(用户规则)。
-- 在 git 索引内的搜索/grep 使用 `fff` 工具或 `rg -n "<关键词>" <路径>`;`read_file` 仅用于图片/二进制。
-- 提 PR / 推新 commit 之前,**只需**通过:`cargo check`。
+- Đọc và tìm code: dùng CodeGraph trước (`codegraph explore "<SymbolA SymbolB>"`, `codegraph impact <symbol>`) khi repo có `.codegraph/`. Chỉ grep thêm cho thứ CodeGraph không index: macro, feature flag, `Cargo.toml`, `.ftl`, docs.
+- **Bắt buộc**: trước khi sửa hoặc xoá bất kỳ symbol/file/module nào, chạy `codegraph sync` rồi `codegraph impact <symbol>` (và `codegraph callers <symbol>`) cho từng symbol bị đụng tới. Ghi lại tính năng giữ nào nằm trong vùng ảnh hưởng. Không chạy impact thì không sửa. Chi tiết: skill `sterm-safe-change`.
+- Trước khi commit: compile được (`cargo check --all-targets` cho package đã sửa) và không có test mới fail so với mốc. Commit chỉ sửa docs thì không cần chạy.
+- Trước khi mở hoặc cập nhật PR: chạy `./script/presubmit`.
 - 改动需精准:**每一行修改都能溯源到用户请求**,不要顺手"改进"无关代码、注释、格式。
 - 简洁优先:不要为单点使用引入抽象、配置、错误处理、多余特性。
 - 多解释方案、暴露不确定性,而不是默默替用户做选择。
 - worktree路径：.worktrees/<worktree_name>/
 
-### 5.2 Rust 风格(摘自 `WARP.md`)
+### 5.2 Rust 风格
 - 闭包参数不要写多余类型注解。
 - 顶部统一 `use`,不要写一长串路径限定;`#[cfg]` 分支内例外。
 - 上下文参数命名为 `ctx` 且放在最后;若同时有闭包参数,闭包放最后。
@@ -295,7 +301,7 @@ app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图
 - 新增/改 schema 必须走 migration:在 `migrations/` 加新目录(`up.sql` / `down.sql`),不要手改 `app/src/persistence/schema.rs`(由 `diesel print-schema` 生成)。
 
 ### 5.6 测试
-- 用 `cargo nextest run --no-fail-fast --workspace --exclude command-signatures-v2`。
+- Hồi quy: `.agents/skills/sterm-safe-change/run-tests.sh <thư-mục-kết-quả>`, rồi so với mốc trong `docs/superpowers/baselines/`.
 - 单元测试放到 `${文件名}_tests.rs` 或 `mod_test.rs`,在原文件末尾用:
 
   ```rust
@@ -312,6 +318,14 @@ app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图
 ### 5.8 子代理 / 多代理
 - 大任务拆分为**写入域不重叠**的子任务并行下发;信息收集类任务可以并行。
 - 简单任务直接做,不要过度拆分。
+- Không tự dùng model Opus (chính hay subagent) trừ khi người dùng chỉ định.
+
+### 5.9 Commit
+- Commit liên tục trong lúc sửa, không dồn nhiều việc vào cuối.
+- Mỗi commit một việc, tách hợp lý để dễ theo dõi và revert riêng từng phần. Mỗi commit phải compile được.
+- Message nói rõ đã làm gì (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`...).
+- Không thêm dòng attribution của AI (`Co-Authored-By`, "Generated with ...", link phiên).
+- Không push khi chưa được yêu cầu. Không commit thay đổi không phải của mình.
 
 ---
 
@@ -347,7 +361,7 @@ app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图
 5. 涉及子进程?是否走了 `crates/command`?
 6. 涉及持久化?是否需要 migration?
 7. 已经写了对应的 `${file}_tests.rs`?
-8. `cargo check` 是否绿?
+8. Compile được và không có test mới fail so với mốc?
 9. 改动的每一行能否一一对应到用户请求?顺手做的"小重构"是否应该回滚?
 
 把上面 9 条都过一遍,再交付。

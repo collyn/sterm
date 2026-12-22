@@ -67,3 +67,38 @@ fn in_memory_theme_generation_test() {
         )
     );
 }
+
+#[test]
+fn dark_modern_is_the_default_theme() {
+    assert_eq!(ThemeKind::default(), ThemeKind::DarkModern);
+    let config = WarpThemeConfig::new();
+    let theme = config.theme(&ThemeKind::DarkModern);
+    assert_eq!(theme.name(), Some("Dark Modern".to_string()));
+    assert_eq!(
+        theme.background(),
+        Fill::Solid(ColorU::from_u32(0x1F1F1FFF))
+    );
+    assert_eq!(
+        theme.activity_bar(),
+        Fill::Solid(ColorU::from_u32(0x181818FF))
+    );
+    assert_eq!(
+        theme.tab_active(),
+        Fill::Solid(ColorU::from_u32(0x1F1F1FFF))
+    );
+    assert_eq!(theme.focus_border(), ColorU::from_u32(0x0078D4FF));
+}
+
+#[test]
+fn light_modern_matches_vscode_values() {
+    let config = WarpThemeConfig::new();
+    let theme = config.theme(&ThemeKind::LightModern);
+    assert_eq!(theme.name(), Some("Light Modern".to_string()));
+    assert_eq!(
+        theme.background(),
+        Fill::Solid(ColorU::from_u32(0xFFFFFFFF))
+    );
+    assert_eq!(theme.side_bar(), Fill::Solid(ColorU::from_u32(0xF8F8F8FF)));
+    assert_eq!(theme.border(), ColorU::from_u32(0xE5E5E5FF));
+    assert_eq!(theme.focus_border(), ColorU::from_u32(0x005FB8FF));
+}

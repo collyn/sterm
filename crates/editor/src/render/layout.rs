@@ -5,6 +5,8 @@ use markdown_parser::FormattedTextInline;
 use std::ops::Range;
 use std::sync::Arc;
 
+use string_offset::CharOffset;
+
 use crate::content::text::{BufferBlockStyle, TextStylesWithMetadata};
 use warpui::fonts::TextLayoutSystem;
 #[cfg(test)]
@@ -33,6 +35,8 @@ pub struct TextLayout<'a> {
     rich_text_styles: &'a RichTextStyles,
     max_width: f32,
     container_scrolls_horizontally: bool,
+    /// Buffer ranges laid out in an italic font (syntax comments).
+    italic_ranges: Arc<Vec<Range<CharOffset>>>,
 }
 
 impl<'a> TextLayout<'a> {
@@ -48,7 +52,18 @@ impl<'a> TextLayout<'a> {
             rich_text_styles,
             max_width,
             container_scrolls_horizontally: false,
+            italic_ranges: Arc::default(),
         }
+    }
+
+    /// Lay the given buffer ranges out in an italic font.
+    pub fn with_italic_ranges(mut self, ranges: Arc<Vec<Range<CharOffset>>>) -> Self {
+        self.italic_ranges = ranges;
+        self
+    }
+
+    pub(crate) fn italic_ranges(&self) -> &[Range<CharOffset>] {
+        &self.italic_ranges
     }
 
     /// Indicate that the surrounding container (for example, a code editor) already provides

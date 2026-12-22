@@ -13,7 +13,6 @@ use warp_core::settings::{
     macros::define_settings_group, RespectUserSyncSetting, SupportedPlatforms, SyncToCloud,
 };
 
-use crate::ai::blocklist::agent_view::toolbar_item::AgentToolbarItemKind;
 use crate::context_chips::prompt::PromptSelection;
 use crate::context_chips::ContextChipKind;
 
@@ -138,41 +137,15 @@ impl GithubPrPromptChipDefaultValidation {
 /// Shared behavior for toolbar chip selection types.
 /// Each variant stores either a `Default` (resolved via type-specific defaults) or `Custom` left/right item lists.
 pub trait ToolbarChipSelection {
-    fn default_left_items() -> Vec<AgentToolbarItemKind>;
-    fn default_right_items() -> Vec<AgentToolbarItemKind>;
-    fn left_items(&self) -> Vec<AgentToolbarItemKind>;
-    fn right_items(&self) -> Vec<AgentToolbarItemKind>;
-
-    fn left_chips(&self) -> Vec<ContextChipKind> {
-        self.left_items()
-            .into_iter()
-            .filter_map(|item| match item {
-                AgentToolbarItemKind::ContextChip(kind) => Some(kind),
-                _ => None,
-            })
-            .collect()
-    }
-
-    fn right_chips(&self) -> Vec<ContextChipKind> {
-        self.right_items()
-            .into_iter()
-            .filter_map(|item| match item {
-                AgentToolbarItemKind::ContextChip(kind) => Some(kind),
-                _ => None,
-            })
-            .collect()
-    }
+    fn default_left_chips() -> Vec<ContextChipKind>;
+    fn default_right_chips() -> Vec<ContextChipKind>;
+    fn left_chips(&self) -> Vec<ContextChipKind>;
+    fn right_chips(&self) -> Vec<ContextChipKind>;
 
     fn all_chips(&self) -> Vec<ContextChipKind> {
         let mut chips = self.left_chips();
         chips.extend(self.right_chips());
         chips
-    }
-
-    fn all_items(&self) -> Vec<AgentToolbarItemKind> {
-        let mut items = self.left_items();
-        items.extend(self.right_items());
-        items
     }
 }
 
@@ -197,30 +170,35 @@ pub enum AgentToolbarChipSelection {
     Default,
     #[schemars(description = "Use a custom arrangement of toolbar items.")]
     Custom {
-        left: Vec<AgentToolbarItemKind>,
-        right: Vec<AgentToolbarItemKind>,
+        left: Vec<ContextChipKind>,
+        right: Vec<ContextChipKind>,
     },
 }
 
 impl ToolbarChipSelection for AgentToolbarChipSelection {
-    fn default_left_items() -> Vec<AgentToolbarItemKind> {
-        AgentToolbarItemKind::default_left()
+    fn default_left_chips() -> Vec<ContextChipKind> {
+        vec![
+            ContextChipKind::Ssh,
+            ContextChipKind::WorkingDirectory,
+            ContextChipKind::ShellGitBranch,
+            ContextChipKind::GitDiffStats,
+        ]
     }
 
-    fn default_right_items() -> Vec<AgentToolbarItemKind> {
-        AgentToolbarItemKind::default_right()
+    fn default_right_chips() -> Vec<ContextChipKind> {
+        vec![]
     }
 
-    fn left_items(&self) -> Vec<AgentToolbarItemKind> {
+    fn left_chips(&self) -> Vec<ContextChipKind> {
         match self {
-            Self::Default => Self::default_left_items(),
+            Self::Default => Self::default_left_chips(),
             Self::Custom { left, .. } => left.clone(),
         }
     }
 
-    fn right_items(&self) -> Vec<AgentToolbarItemKind> {
+    fn right_chips(&self) -> Vec<ContextChipKind> {
         match self {
-            Self::Default => Self::default_right_items(),
+            Self::Default => Self::default_right_chips(),
             Self::Custom { right, .. } => right.clone(),
         }
     }
@@ -247,30 +225,33 @@ pub enum CLIAgentToolbarChipSelection {
     Default,
     #[schemars(description = "Use a custom arrangement of toolbar items.")]
     Custom {
-        left: Vec<AgentToolbarItemKind>,
-        right: Vec<AgentToolbarItemKind>,
+        left: Vec<ContextChipKind>,
+        right: Vec<ContextChipKind>,
     },
 }
 
 impl ToolbarChipSelection for CLIAgentToolbarChipSelection {
-    fn default_left_items() -> Vec<AgentToolbarItemKind> {
-        AgentToolbarItemKind::cli_default_left()
+    fn default_left_chips() -> Vec<ContextChipKind> {
+        vec![ContextChipKind::GitDiffStats]
     }
 
-    fn default_right_items() -> Vec<AgentToolbarItemKind> {
-        AgentToolbarItemKind::cli_default_right()
+    fn default_right_chips() -> Vec<ContextChipKind> {
+        vec![
+            ContextChipKind::WorkingDirectory,
+            ContextChipKind::ShellGitBranch,
+        ]
     }
 
-    fn left_items(&self) -> Vec<AgentToolbarItemKind> {
+    fn left_chips(&self) -> Vec<ContextChipKind> {
         match self {
-            Self::Default => Self::default_left_items(),
+            Self::Default => Self::default_left_chips(),
             Self::Custom { left, .. } => left.clone(),
         }
     }
 
-    fn right_items(&self) -> Vec<AgentToolbarItemKind> {
+    fn right_chips(&self) -> Vec<ContextChipKind> {
         match self {
-            Self::Default => Self::default_right_items(),
+            Self::Default => Self::default_right_chips(),
             Self::Custom { right, .. } => right.clone(),
         }
     }
@@ -328,14 +309,6 @@ define_settings_group!(SessionSettings, settings: [
         toml_path: "general.should_confirm_close_session",
         description: "Whether to show a confirmation dialog when closing a session.",
     },
-    // Value is saved here but not shown in ui (can't be toggled in settings)
-    should_confirm_shared_session_edit_access: ShouldConfirmSharedSessionEditAccess {
-        type: bool,
-        default: true,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        private: true,
-    }
     notifications: Notifications {
         type: NotificationsSettings,
         default: NotificationsSettings::default(),

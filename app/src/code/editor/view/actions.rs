@@ -4,10 +4,10 @@
 use crate::code::editor::{
     line::EditorLineLocation,
     model::CodeEditorModel,
-    view::{CodeEditorEvent, CodeEditorView, VimMode},
+    view::{CodeEditorEvent, CodeEditorView},
 };
 use crate::{
-    cmd_or_ctrl_shift, code_review::comments::CommentId,
+    code_review::comments::CommentId,
     code_review::telemetry_event::CodeReviewTelemetryEvent, editor::InteractionState,
     features::FeatureFlag, notebooks::editor::model::word_unit, send_telemetry_from_ctx,
     util::bindings::CustomAction,
@@ -29,11 +29,12 @@ use warp_editor::{
     selection::{TextDirection, TextUnit},
 };
 use warp_util::user_input::UserInput;
+use warpui::platform::OperatingSystem;
 use warpui::{
     actions::StandardAction,
     elements::Axis,
     event::ModifiersState,
-    keymap::{EditableBinding, FixedBinding, Keystroke, PerPlatformKeystroke},
+    keymap::{EditableBinding, FixedBinding, PerPlatformKeystroke},
     units::Pixels,
     AppContext, TypedActionView, ViewContext, WeakViewHandle,
 };
@@ -54,66 +55,28 @@ pub fn init(app: &mut AppContext) {
     // We use this to disable some keybindings that would conflict with the Agent Mode embedded editor.
     let editable_state = text_entry.clone() & !id!(NON_EDITABLE_KEYMAP_CONTEXT);
     app.register_fixed_bindings([
-        FixedBinding::new(
-            "enter",
-            CodeEditorViewAction::Enter,
-            editable_state.clone() & !id!("Vim"),
-        ),
-        FixedBinding::new(
-            "enter",
-            CodeEditorViewAction::VimEnter,
-            text_entry.clone() & id!("Vim"),
-        ),
+        FixedBinding::new("enter", CodeEditorViewAction::Enter, editable_state.clone()),
         FixedBinding::new(
             "numpadenter",
             CodeEditorViewAction::Enter,
-            text_entry.clone() & !id!("Vim"),
-        ),
-        FixedBinding::new(
-            "numpadenter",
-            CodeEditorViewAction::VimEnter,
-            text_entry.clone() & id!("Vim"),
+            text_entry.clone(),
         ),
         FixedBinding::new(
             "shift-enter",
             CodeEditorViewAction::Enter,
-            text_entry.clone() & !id!("Vim"),
-        ),
-        FixedBinding::new(
-            "shift-enter",
-            CodeEditorViewAction::VimShiftEnter,
-            text_entry.clone() & id!("Vim"),
+            text_entry.clone(),
         ),
         FixedBinding::new(
             "backspace",
             CodeEditorViewAction::Backspace,
-            text_entry.clone() & !id!("Vim"),
-        ),
-        FixedBinding::new(
-            "backspace",
-            CodeEditorViewAction::VimBackspace,
-            text_entry.clone() & id!("Vim"),
+            text_entry.clone(),
         ),
         FixedBinding::new(
             "shift-backspace",
             CodeEditorViewAction::Backspace,
             text_entry.clone(),
         ),
-        FixedBinding::new(
-            "shift-backspace",
-            CodeEditorViewAction::VimBackspace,
-            text_entry.clone() & id!("Vim"),
-        ),
-        FixedBinding::new(
-            "delete",
-            CodeEditorViewAction::Delete,
-            text_entry.clone() & !id!("Vim"),
-        ),
-        FixedBinding::new(
-            "delete",
-            CodeEditorViewAction::VimDelete,
-            text_entry.clone() & id!("Vim"),
-        ),
+        FixedBinding::new("delete", CodeEditorViewAction::Delete, text_entry.clone()),
         FixedBinding::new(
             "shift-up",
             CodeEditorViewAction::SelectUp,
@@ -160,25 +123,11 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::MoveToLineEnd,
             text_entry.clone(),
         ),
-        FixedBinding::new(
-            "tab",
-            CodeEditorViewAction::Tab,
-            text_entry.clone() & !id!("Vim"),
-        ),
-        FixedBinding::new(
-            "tab",
-            CodeEditorViewAction::VimTab,
-            text_entry.clone() & id!("Vim"),
-        ),
+        FixedBinding::new("tab", CodeEditorViewAction::Tab, text_entry.clone()),
         FixedBinding::new(
             "shift-tab",
             CodeEditorViewAction::ShiftTab,
-            text_entry.clone() & !id!("Vim"),
-        ),
-        FixedBinding::new(
-            "shift-tab",
-            CodeEditorViewAction::VimShiftTab,
-            text_entry.clone() & id!("Vim"),
+            text_entry.clone(),
         ),
         // Also create the word movement shortcuts with `meta` in place of `alt`, to accommodate
         // the "Left Option is Meta" and "Right Option is Meta" settings.
@@ -264,6 +213,11 @@ pub fn init(app: &mut AppContext) {
             crate::t!("keybinding-desc-editor-paste"),
             text_entry.clone(),
         ),
+        // Linux: ctrl-c / ctrl-v sao chép, dán trong editor file như VS Code.
+        #[cfg(not(any(target_os = "macos", windows)))]
+        FixedBinding::new("ctrl-c", CodeEditorViewAction::Copy, text_entry.clone()),
+        #[cfg(not(any(target_os = "macos", windows)))]
+        FixedBinding::new("ctrl-v", CodeEditorViewAction::Paste, text_entry.clone()),
         #[cfg(windows)]
         FixedBinding::custom(
             CustomAction::WindowsCopy,
@@ -290,14 +244,9 @@ pub fn init(app: &mut AppContext) {
             text_entry.clone(),
         ),
         FixedBinding::new("escape", CodeEditorViewAction::Escape, text_entry.clone()),
+        #[cfg(not(target_os = "macos"))]
+        FixedBinding::new("ctrl-y", CodeEditorViewAction::Redo, text_entry.clone()),
     ]);
-
-    // Bind Ctrl-R to Redo when in Vim normal mode.
-    app.register_fixed_bindings([FixedBinding::new(
-        "ctrl-r",
-        CodeEditorViewAction::Redo,
-        text_entry.clone() & id!("VimNormalMode"),
-    )]);
 
     // Editable navigation keybindings:
     app.register_editable_bindings([
@@ -323,42 +272,43 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::MoveForwardsByWord,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("meta-f"),
+        .with_mac_key_binding("meta-f"),
         EditableBinding::new(
             "editor_view:move_backward_one_word",
             crate::t!("keybinding-desc-editor-move-backward-one-word"),
             CodeEditorViewAction::MoveBackwardsByWord,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("meta-b"),
+        .with_mac_key_binding("meta-b"),
         EditableBinding::new(
             "editor_view:up",
             crate::t!("keybinding-desc-editor-up"),
             CodeEditorViewAction::MoveUp,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-p"),
+        .with_mac_key_binding("ctrl-p"),
         EditableBinding::new(
             "editor_view:down",
             crate::t!("keybinding-desc-editor-down"),
             CodeEditorViewAction::MoveDown,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-n"),
+        .with_mac_key_binding("ctrl-n"),
         EditableBinding::new(
             "editor_view:left",
             crate::t!("keybinding-desc-editor-left"),
             CodeEditorViewAction::MoveLeft,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-b"),
+        .with_mac_key_binding("ctrl-b"),
         EditableBinding::new(
             "editor_view:right",
             crate::t!("keybinding-desc-editor-right"),
             CodeEditorViewAction::MoveRight,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-f"),
+        // Mac-only: trên Linux/Windows ctrl-f là Find như VS Code.
+        .with_mac_key_binding("ctrl-f"),
         EditableBinding::new(
             "editor_view:move_to_line_start",
             crate::t!("keybinding-desc-editor-move-to-line-start-short"),
@@ -414,28 +364,28 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::SelectBackwardsByWord,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("shift-meta-B"),
+        .with_mac_key_binding("shift-meta-B"),
         EditableBinding::new(
             "editor_view:select_right_by_word",
             crate::t!("keybinding-desc-editor-select-right-by-word"),
             CodeEditorViewAction::SelectForwardsByWord,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("shift-meta-F"),
+        .with_mac_key_binding("shift-meta-F"),
         EditableBinding::new(
             "editor_view:select_left",
             crate::t!("keybinding-desc-editor-select-left"),
             CodeEditorViewAction::SelectLeft,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("shift-ctrl-B"),
+        .with_mac_key_binding("shift-ctrl-B"),
         EditableBinding::new(
             "editor_view:select_right",
             crate::t!("keybinding-desc-editor-select-right"),
             CodeEditorViewAction::SelectRight,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("shift-ctrl-F"),
+        .with_mac_key_binding("shift-ctrl-F"),
         EditableBinding::new(
             "editor_view:select_up",
             crate::t!("keybinding-desc-editor-select-up"),
@@ -499,7 +449,8 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::Backspace,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-h"),
+        // Mac-only: trên Linux/Windows ctrl-h là Replace như VS Code.
+        .with_mac_key_binding("ctrl-h"),
         EditableBinding::new(
             "editor_view:toggle_comment",
             crate::t!("keybinding-desc-editor-toggle-comment"),
@@ -513,14 +464,14 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::Delete,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-d"),
+        .with_mac_key_binding("ctrl-d"),
         EditableBinding::new(
             "editor_view:cut_word_left",
             crate::t!("keybinding-desc-editor-cut-word-left"),
             CodeEditorViewAction::CutWordLeft,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-w"),
+        .with_mac_key_binding("ctrl-w"),
         EditableBinding::new(
             "editor:delete_word_left",
             crate::t!("keybinding-desc-editor-delete-word-left"),
@@ -535,7 +486,7 @@ pub fn init(app: &mut AppContext) {
             CodeEditorViewAction::CutWordRight,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("alt-d"),
+        .with_mac_key_binding("alt-d"),
         EditableBinding::new(
             "editor:delete_word_right",
             crate::t!("keybinding-desc-editor-delete-word-right"),
@@ -559,15 +510,14 @@ pub fn init(app: &mut AppContext) {
         // Intellij uses `ctrl-Y` to delete a line on Windows/Linux whereas VSCode uses
         // `ctrl-shift-k`. We use the former because `ctrl-shift-k` would interfere with the binding
         // to clear all blocks within the blocklist.
-        .with_mac_key_binding("cmd-backspace")
-        .with_linux_or_windows_key_binding("ctrl-y"),
+        .with_mac_key_binding("cmd-backspace"),
         EditableBinding::new(
             "editor_view:cut_all_right",
             crate::t!("keybinding-desc-editor-cut-all-right"),
             CodeEditorViewAction::CutLineRight,
         )
         .with_context_predicate(text_entry.clone())
-        .with_key_binding("ctrl-k"),
+        .with_mac_key_binding("ctrl-k"),
         EditableBinding::new(
             "editor_view:delete_all_right",
             crate::t!("keybinding-desc-editor-delete-all-right"),
@@ -578,25 +528,138 @@ pub fn init(app: &mut AppContext) {
         .with_mac_key_binding("cmd-delete"),
     ]);
 
-    // Editable Vim keybindings
-    app.register_editable_bindings([EditableBinding::new(
-        "editor_view:vim_exit_insert_mode",
-        crate::t!("keybinding-desc-editor-vim-exit-insert-mode"),
-        CodeEditorViewAction::VimEscape,
-    )
-    .with_context_predicate(text_entry.clone() & id!("Vim"))
-    .with_key_binding("ctrl-[")]);
-
     // Editable Find Bar keybindings
-    app.register_editable_bindings([EditableBinding::new(
-        "code_editor:find",
-        crate::t!("keybinding-desc-editor-find-in-code-editor"),
-        CodeEditorViewAction::ShowFindBar,
-    )
-    .with_key_binding(cmd_or_ctrl_shift("f"))
-    .with_custom_action(CustomAction::Find)
-    .with_context_predicate(text_entry.clone() & id!("FindBarAvailable"))
-    .with_enabled(|| FeatureFlag::CodeFindReplace.is_enabled())]);
+    // Như VS Code: Find = cmd/ctrl-f, Replace = cmd-alt-f (Mac) / ctrl-h (Linux, Windows).
+    let find_key = if OperatingSystem::get().is_mac() {
+        "cmd-f"
+    } else {
+        "ctrl-f"
+    };
+    let replace_key = if OperatingSystem::get().is_mac() {
+        "cmd-alt-f"
+    } else {
+        "ctrl-h"
+    };
+    app.register_editable_bindings([
+        EditableBinding::new(
+            "code_editor:find",
+            crate::t!("keybinding-desc-editor-find-in-code-editor"),
+            CodeEditorViewAction::ShowFindBar,
+        )
+        .with_key_binding(find_key)
+        .with_context_predicate(text_entry.clone() & id!("FindBarAvailable"))
+        .with_enabled(|| FeatureFlag::CodeFindReplace.is_enabled()),
+        EditableBinding::new(
+            "code_editor:replace",
+            crate::t!("keybinding-desc-editor-replace-in-code-editor"),
+            CodeEditorViewAction::ShowReplaceBar,
+        )
+        .with_key_binding(replace_key)
+        .with_context_predicate(text_entry.clone() & id!("FindBarAvailable"))
+        .with_enabled(|| FeatureFlag::CodeFindReplace.is_enabled()),
+    ]);
+
+    // Lệnh theo dòng kiểu VS Code.
+    app.register_editable_bindings([
+        EditableBinding::new(
+            "code_editor:move_lines_up",
+            crate::t!("keybinding-desc-editor-move-lines-up"),
+            CodeEditorViewAction::MoveLinesUp,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("alt-up"),
+        EditableBinding::new(
+            "code_editor:move_lines_down",
+            crate::t!("keybinding-desc-editor-move-lines-down"),
+            CodeEditorViewAction::MoveLinesDown,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("alt-down"),
+        EditableBinding::new(
+            "code_editor:copy_lines_up",
+            crate::t!("keybinding-desc-editor-copy-lines-up"),
+            CodeEditorViewAction::CopyLinesUp,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("shift-alt-up"),
+        EditableBinding::new(
+            "code_editor:copy_lines_down",
+            crate::t!("keybinding-desc-editor-copy-lines-down"),
+            CodeEditorViewAction::CopyLinesDown,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("shift-alt-down"),
+        EditableBinding::new(
+            "code_editor:delete_lines",
+            crate::t!("keybinding-desc-editor-delete-lines"),
+            CodeEditorViewAction::DeleteLines,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-shift-K"),
+        EditableBinding::new(
+            "code_editor:insert_line_below",
+            crate::t!("keybinding-desc-editor-insert-line-below"),
+            CodeEditorViewAction::InsertLineBelow,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-enter"),
+        EditableBinding::new(
+            "code_editor:insert_line_above",
+            crate::t!("keybinding-desc-editor-insert-line-above"),
+            CodeEditorViewAction::InsertLineAbove,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-shift-enter"),
+        EditableBinding::new(
+            "code_editor:select_line",
+            crate::t!("keybinding-desc-editor-select-line"),
+            CodeEditorViewAction::SelectCurrentLine,
+        )
+        .with_context_predicate(text_entry.clone())
+        .with_key_binding("cmdorctrl-l"),
+        EditableBinding::new(
+            "code_editor:add_next_occurrence",
+            crate::t!("keybinding-desc-editor-add-next-occurrence"),
+            CodeEditorViewAction::AddNextOccurrence,
+        )
+        .with_context_predicate(text_entry.clone())
+        .with_key_binding("cmdorctrl-d"),
+        EditableBinding::new(
+            "code_editor:indent_lines",
+            crate::t!("keybinding-desc-editor-indent-lines"),
+            CodeEditorViewAction::IndentLines,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-]"),
+        EditableBinding::new(
+            "code_editor:outdent_lines",
+            crate::t!("keybinding-desc-editor-outdent-lines"),
+            CodeEditorViewAction::OutdentLines,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("cmdorctrl-["),
+        EditableBinding::new(
+            "code_editor:join_lines",
+            crate::t!("keybinding-desc-editor-join-lines"),
+            CodeEditorViewAction::JoinLines,
+        )
+        .with_context_predicate(editable_state.clone())
+        .with_key_binding("ctrl-j"),
+        EditableBinding::new(
+            "code_editor:jump_to_bracket",
+            crate::t!("keybinding-desc-editor-jump-to-bracket"),
+            CodeEditorViewAction::JumpToMatchingBracket,
+        )
+        .with_context_predicate(text_entry.clone())
+        .with_key_binding("cmdorctrl-shift-|"),
+        EditableBinding::new(
+            "code_editor:select_all_occurrences",
+            crate::t!("keybinding-desc-editor-select-all-occurrences"),
+            CodeEditorViewAction::SelectAllOccurrences,
+        )
+        .with_context_predicate(text_entry.clone())
+        .with_key_binding("cmdorctrl-shift-L"),
+    ]);
 
     // Editable Go to Line keybinding
     app.register_editable_bindings([EditableBinding::new(
@@ -612,11 +675,9 @@ pub fn init(app: &mut AppContext) {
 #[derive(Debug, Clone)]
 pub enum CodeEditorViewAction {
     UserTyped(UserInput<String>),
-    VimUserTyped(UserInput<String>),
     Enter,
     Delete,
     Backspace,
-    VimBackspace,
     ToggleComment,
     ScrollVertical(Pixels),
     ScrollHorizontal(Pixels),
@@ -702,14 +763,25 @@ pub enum CodeEditorViewAction {
     Tab,
     ShiftTab,
     ShowFindBar,
+    ShowReplaceBar,
     ShowGoToLine,
+    MoveLinesUp,
+    MoveLinesDown,
+    CopyLinesUp,
+    CopyLinesDown,
+    DeleteLines,
+    InsertLineBelow,
+    InsertLineAbove,
+    SelectCurrentLine,
+    AddNextOccurrence,
+    SelectAllOccurrences,
+    IndentLines,
+    OutdentLines,
+    JoinLines,
+    JumpToMatchingBracket,
+    /// Bấm hoặc kéo trên minimap: cuộn editor tới vị trí `scroll_top` này.
+    MinimapScrollTo(f32),
     Escape,
-    VimEnter,
-    VimTab,
-    VimDelete,
-    VimShiftTab,
-    VimShiftEnter,
-    VimEscape,
 }
 
 impl CodeEditorViewAction {
@@ -726,11 +798,9 @@ impl CodeEditorViewAction {
     fn allowed_in_selectable_state(&self) -> bool {
         match self {
             Self::UserTyped(_)
-            | Self::VimUserTyped(_)
             | Self::Enter
             | Self::Delete
             | Self::Backspace
-            | Self::VimBackspace
             | Self::ToggleComment
             | Self::DeleteLineLeft
             | Self::DeleteLineRight
@@ -746,12 +816,16 @@ impl CodeEditorViewAction {
             | Self::Redo
             | Self::Tab
             | Self::ShiftTab
-            | Self::VimEnter
-            | Self::VimTab
-            | Self::VimDelete
-            | Self::VimShiftTab
-            | Self::VimShiftEnter
-            | Self::VimEscape => false,
+            | Self::MoveLinesUp
+            | Self::MoveLinesDown
+            | Self::CopyLinesUp
+            | Self::CopyLinesDown
+            | Self::DeleteLines
+            | Self::InsertLineBelow
+            | Self::InsertLineAbove
+            | Self::IndentLines
+            | Self::OutdentLines
+            | Self::JoinLines => false,
 
             #[cfg(windows)]
             Self::WindowsCtrlC => true,
@@ -784,7 +858,13 @@ impl CodeEditorViewAction {
             | Self::CursorAtBufferEnd
             | Self::Copy
             | Self::ShowFindBar
+            | Self::ShowReplaceBar
             | Self::ShowGoToLine
+            | Self::SelectCurrentLine
+            | Self::AddNextOccurrence
+            | Self::SelectAllOccurrences
+            | Self::JumpToMatchingBracket
+            | Self::MinimapScrollTo(_)
             | Self::Escape
             | Self::HiddenSectionExpansion { .. }
             | Self::AddDiffHunkContext { .. }
@@ -811,56 +891,25 @@ impl TypedActionView for CodeEditorView {
 
         match action {
             UserTyped(content) => self.user_insert(content, ctx),
-            VimUserTyped(content) => {
-                // Don't handle vim input when the find input is active
-                let allow_vim = match &self.find_bar {
-                    Some(find_bar) => {
-                        let open = find_bar.as_ref(ctx).is_open();
-                        let editable = find_bar.as_ref(ctx).is_find_input_editable(ctx);
-                        !(open && editable)
-                    }
-                    None => true,
-                };
-                if allow_vim {
-                    self.vim_user_insert(content, ctx);
-                }
-            }
             ToggleDiffNav(line_range) => self.toggle_diff_nav(line_range.clone(), ctx),
             Enter => self.model.update(ctx, |model, ctx| model.enter(ctx)),
-            VimEnter => self.vim_keystroke(&Keystroke::parse("enter").expect("enter parses"), ctx),
             Delete => self.model.update(ctx, |model, ctx| {
                 model.delete(TextDirection::Forwards, TextUnit::Character, false, ctx);
             }),
-            VimDelete => {
-                self.vim_keystroke(&Keystroke::parse("delete").expect("delete parses"), ctx)
-            }
             Backspace => {
                 self.model.update(ctx, |model, ctx| {
                     model.backspace(ctx);
                 });
             }
-            VimBackspace => {
-                self.vim_keystroke(
-                    &Keystroke::parse("backspace").expect("backspace parses"),
-                    ctx,
-                );
-            }
-            ToggleComment => {
-                match self.vim_mode(ctx) {
-                    Some(VimMode::Visual(_)) => {
-                        // In Vim Visual mode, if we get a ToggleComment request via the keyboard
-                        // shortcut (cmd+/), simulate `gc` to the VimModel so that we correctly
-                        // calculate the current visual selections, apply the toggle, and exit to
-                        // normal mode.
-                        self.vim_user_insert("gc", ctx);
-                    }
-                    _ => {
-                        self.model.update(ctx, |model, ctx| {
-                            model.toggle_comments(ctx);
-                        });
-                    }
-                }
-            }
+            ToggleComment => self.model.update(ctx, |model, ctx| {
+                model.toggle_comments(ctx);
+            }),
+            MinimapScrollTo(target) => self.model.update(ctx, |model, ctx| {
+                model.render_state().update(ctx, |render_state, ctx| {
+                    let current = render_state.viewport().scroll_top().as_f32();
+                    render_state.scroll(Pixels::new(current - *target), ctx);
+                })
+            }),
             ScrollVertical(delta) => self.model.update(ctx, |model, ctx| {
                 model.render_state().update(ctx, |render_state, ctx| {
                     render_state.scroll(*delta, ctx);
@@ -1008,23 +1057,34 @@ impl TypedActionView for CodeEditorView {
             Tab => self.model.update(ctx, |model, ctx| {
                 model.indent(false, ctx);
             }),
-            VimTab => self.vim_keystroke(&Keystroke::parse("tab").expect("tab parses"), ctx),
             ShiftTab => self.model.update(ctx, |model, ctx| {
                 model.indent(true, ctx);
             }),
-            VimShiftTab => self.vim_keystroke(
-                &Keystroke::parse("shift-tab").expect("shift-tab parses"),
-                ctx,
-            ),
-            VimShiftEnter => self.vim_keystroke(
-                &Keystroke::parse("shift-enter").expect("shift-enter parses"),
-                ctx,
-            ),
-            VimEscape => {
-                self.vim_keystroke(&Keystroke::parse("escape").expect("escape parses"), ctx)
-            }
 
-            ShowFindBar => self.show_find_bar(ctx),
+            IndentLines => self.model.update(ctx, |model, ctx| model.indent(false, ctx)),
+            OutdentLines => self.model.update(ctx, |model, ctx| model.indent(true, ctx)),
+            JoinLines => self.model.update(ctx, |model, ctx| model.join_lines(ctx)),
+            JumpToMatchingBracket => self
+                .model
+                .update(ctx, |model, ctx| model.jump_to_matching_bracket(ctx)),
+            MoveLinesUp => self.model.update(ctx, |model, ctx| model.move_lines(false, ctx)),
+            MoveLinesDown => self.model.update(ctx, |model, ctx| model.move_lines(true, ctx)),
+            CopyLinesUp => self.model.update(ctx, |model, ctx| model.copy_lines(false, ctx)),
+            CopyLinesDown => self.model.update(ctx, |model, ctx| model.copy_lines(true, ctx)),
+            DeleteLines => self.model.update(ctx, |model, ctx| model.delete_lines(ctx)),
+            InsertLineBelow => self.model.update(ctx, |model, ctx| model.insert_line(true, ctx)),
+            InsertLineAbove => self.model.update(ctx, |model, ctx| model.insert_line(false, ctx)),
+            SelectCurrentLine => self
+                .model
+                .update(ctx, |model, ctx| model.select_current_line(ctx)),
+            AddNextOccurrence => self
+                .model
+                .update(ctx, |model, ctx| model.add_next_occurrence(ctx)),
+            SelectAllOccurrences => self
+                .model
+                .update(ctx, |model, ctx| model.select_all_occurrences(ctx)),
+            ShowFindBar => self.show_find_bar(false, ctx),
+            ShowReplaceBar => self.show_find_bar(true, ctx),
             ShowGoToLine => self.show_goto_line(ctx),
             Escape => self.escape(ctx),
             HiddenSectionExpansion {
@@ -1162,18 +1222,6 @@ impl RichTextAction<CodeEditorView> for CodeEditorViewAction {
             return None;
         }
         Some(CodeEditorViewAction::UserTyped(UserInput::new(chars)))
-    }
-
-    fn vim_user_typed(
-        chars: String,
-        parent_view: &WeakViewHandle<CodeEditorView>,
-        ctx: &AppContext,
-    ) -> Option<Self> {
-        let view = parent_view.upgrade(ctx)?;
-        if !view.as_ref(ctx).is_editable(ctx) {
-            return None;
-        }
-        Some(CodeEditorViewAction::VimUserTyped(UserInput::new(chars)))
     }
 
     fn left_mouse_down(

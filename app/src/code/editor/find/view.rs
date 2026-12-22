@@ -12,7 +12,6 @@ use crate::themes::theme::Fill;
 use crate::ui_components::{blended_colors, icons::Icon};
 use crate::view_components::action_button::{ActionButton, DisabledSecondaryTheme, SecondaryTheme};
 use crate::view_components::find::FindDirection;
-use crate::{features::FeatureFlag, settings::AppEditorSettings};
 use pathfinder_color::ColorU;
 use warp_editor::editor::NavigationKey;
 use warp_editor::search::{SearchEvent, Searcher};
@@ -72,7 +71,6 @@ pub enum Event {
     SelectAll,
     ReplaceSelected,
     ReplaceAll,
-    VimEnterAndFocusEditor,
 }
 
 pub struct CodeEditorFind {
@@ -135,6 +133,7 @@ impl CodeEditorFind {
                     text: TextOptions::ui_text(Some(appearance.ui_font_body()), appearance),
                     select_all_on_focus: true,
                     clear_selections_on_blur: true,
+                    vscode_clipboard_keys: true,
                     propagate_and_no_op_vertical_navigation_keys:
                         PropagateAndNoOpNavigationKeys::Always,
                     ..Default::default()
@@ -152,6 +151,7 @@ impl CodeEditorFind {
                     text: TextOptions::ui_text(Some(appearance.ui_font_body()), appearance),
                     select_all_on_focus: true,
                     clear_selections_on_blur: true,
+                    vscode_clipboard_keys: true,
                     propagate_and_no_op_vertical_navigation_keys:
                         PropagateAndNoOpNavigationKeys::Always,
                     ..Default::default()
@@ -216,7 +216,7 @@ impl CodeEditorFind {
                     ctx.notify();
                 }
                 SearchEvent::SelectedResultChanged => {
-                    // The selected match index changed (e.g., via Vim n/N), needed to re-render index label.
+                    // The selected match index changed needed to re-render index label.
                     ctx.notify();
                 }
                 SearchEvent::InvalidQuery => {}
@@ -242,6 +242,16 @@ impl CodeEditorFind {
         if !is_open {
             self.is_replace_open = false;
         }
+    }
+
+    /// Mở ô Replace (Ctrl+H).
+    pub fn open_replace(&mut self, ctx: &mut ViewContext<Self>) {
+        self.is_replace_open = true;
+        ctx.notify();
+    }
+
+    pub fn focus_replace(&self, ctx: &mut ViewContext<Self>) {
+        ctx.focus(&self.replace_editor);
     }
 
     pub fn is_open(&self) -> bool {
@@ -293,26 +303,10 @@ impl CodeEditorFind {
                 ctx.notify();
             }
             EditorEvent::Enter => {
-                let vim_enabled = FeatureFlag::VimCodeEditor.is_enabled()
-                    && AppEditorSettings::as_ref(ctx).vim_mode_enabled();
-
-                if !vim_enabled {
-                    self.focus_next_match(FindDirection::Down, ctx);
-                } else {
-                    // Vim: treat "enter" as ending the search query entry and shift focus back to the editor
-                    self.find_editor.update(ctx, |editor, ctx| {
-                        editor.clear_selections(ctx);
-                        editor.set_interaction_state(InteractionState::Disabled, ctx);
-                    });
-                    ctx.emit(Event::VimEnterAndFocusEditor);
-                }
+                self.focus_next_match(FindDirection::Down, ctx);
             }
             EditorEvent::ShiftEnter | EditorEvent::AltEnter => {
-                let vim_enabled = FeatureFlag::VimCodeEditor.is_enabled()
-                    && AppEditorSettings::as_ref(ctx).vim_mode_enabled();
-                if !vim_enabled {
-                    self.focus_next_match(FindDirection::Up, ctx);
-                }
+                self.focus_next_match(FindDirection::Up, ctx);
             }
             EditorEvent::Escape => {
                 self.close_find_bar(ctx);
@@ -980,14 +974,7 @@ impl View for CodeEditorFind {
         .any(|entity_id| focused_view_id == Some(*entity_id));
 
         // On blur, should clear selected result and disable auto-select.
-        // Exception: in vim mode, Enter moves focus back to the editor while the find bar stays
-        // open as a status indicator; we want to preserve the selected match so it stays
-        // highlighted and n/N can cycle from it.
-        let vim_enabled = FeatureFlag::VimCodeEditor.is_enabled()
-            && AppEditorSettings::as_ref(ctx).vim_mode_enabled();
-        let keep_selection_for_vim = vim_enabled && self.is_open;
-
-        if !is_focus_within_find_bar && !keep_selection_for_vim {
+        if !is_focus_within_find_bar {
             self.searcher.update(ctx, |searcher, ctx| {
                 searcher.clear_selected_result(ctx);
                 searcher.set_auto_select(false);

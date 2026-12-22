@@ -338,10 +338,6 @@ impl<T: Action + Clone> View for SearchResultsMenuView<T> {
     }
 }
 
-fn renderable_title_name(query_filter: QueryFilter) -> Option<String> {
-    if matches!(query_filter, QueryFilter::AgentModeWorkflows) {
-        return Some(crate::t!("search-results-menu-prompts-title"));
-    }
-
+fn renderable_title_name(_query_filter: QueryFilter) -> Option<String> {
     None
 }

@@ -10,20 +10,16 @@ use warpui::{
     AppContext, EntityId, ViewAsRef as _,
 };
 
-use crate::{
-    ai::blocklist::AIBlock,
-    env_vars::env_var_collection_block::EnvVarCollectionBlock,
-    terminal::{
-        event::Event as TerminalEvent,
-        model::{
-            block::BlockSection,
-            index::{Direction, Point, Side},
-            selection::{ExpandedSelectionRange, Selection, SelectionDirection},
-            terminal_model::{BlockIndex, WithinBlock},
-        },
-        warpify::success_block::WarpifySuccessBlock,
-        GridType,
+use crate::terminal::{
+    event::Event as TerminalEvent,
+    model::{
+        block::BlockSection,
+        index::{Direction, Point, Side},
+        selection::{ExpandedSelectionRange, Selection, SelectionDirection},
+        terminal_model::{BlockIndex, WithinBlock},
     },
+    warpify::success_block::WarpifySuccessBlock,
+    GridType,
 };
 
 use super::{
@@ -912,7 +908,6 @@ impl BlockList {
                 selection_start_cursor.seek(&BlockHeight::from(top_row), SeekBias::Right);
 
                 // Loop over each block, adding their contents to the output.
-                let agent_view_state = self.agent_view_state();
                 while bottom_row >= selection_start_cursor.start().height {
                     let Some(item) = selection_start_cursor.item() else {
                         // We reached the end of the block list.
@@ -924,7 +919,7 @@ impl BlockList {
                             let block_index = selection_start_cursor.start().block_count.into();
                             if let Some(command_block) = self.block_at(block_index) {
                                 // Don't copy hidden or empty blocks.
-                                if command_block.is_empty(agent_view_state) {
+                                if command_block.is_empty() {
                                     selection_start_cursor.next();
                                     continue;
                                 }
@@ -947,12 +942,6 @@ impl BlockList {
                             }
                         }
                         BlockHeightItem::RichContent(RichContentItem { view_id, .. }) => {
-                            if let Some(selected_text) =
-                                read_selected_text_from_ai_block(*view_id, app)
-                            {
-                                selected_texts.push(selected_text);
-                            }
-
                             if let Some(active_window_id) = app.windows().active_window() {
                                 if let Some(ssh_block) = app
                                     .view_with_id::<WarpifySuccessBlock>(active_window_id, *view_id)
@@ -1007,15 +996,6 @@ impl BlockList {
 
                     // Read rich content selected text in the intermediate rich content blocks.
                     while current_row >= selection_start_cursor.start().height {
-                        if let Some(BlockHeightItem::RichContent(item)) =
-                            selection_start_cursor.item()
-                        {
-                            if let Some(selected_text) =
-                                read_selected_text_from_ai_block(item.view_id, app)
-                            {
-                                selected_texts.push(selected_text);
-                            }
-                        }
                         selection_start_cursor.next();
                     }
                     let Some(command_block) = self.block_at(start.within_grid_point.block_index)
@@ -1027,16 +1007,7 @@ impl BlockList {
                     selected_texts.push(command_block.bounds_to_string(start_point, end_point));
                 }
 
-                // Read AI block selected text in the trailing AI blocks.
                 while bottom_row >= selection_start_cursor.start().height {
-                    if let Some(BlockHeightItem::RichContent(item)) = selection_start_cursor.item()
-                    {
-                        if let Some(selected_text) =
-                            read_selected_text_from_ai_block(item.view_id, app)
-                        {
-                            selected_texts.push(selected_text);
-                        }
-                    }
                     selection_start_cursor.next();
                 }
 
@@ -1055,24 +1026,6 @@ impl BlockList {
                 let mut selected_texts = vec![];
                 for view_id in ids {
                     if let Some(active_window_id) = app.windows().active_window() {
-                        if let Some(ai_block) =
-                            app.view_with_id::<AIBlock>(active_window_id, view_id)
-                        {
-                            let ai_block_view = app.view(&ai_block);
-                            if let Some(selected_text) = ai_block_view.selected_text(app) {
-                                selected_texts.push(selected_text);
-                            }
-                        }
-
-                        if let Some(env_var_block) =
-                            app.view_with_id::<EnvVarCollectionBlock>(active_window_id, view_id)
-                        {
-                            let block = app.view(&env_var_block);
-                            if let Some(selected_text) = block.selected_text(app) {
-                                selected_texts.push(selected_text);
-                            }
-                        }
-
                         if let Some(ssh_block) =
                             app.view_with_id::<WarpifySuccessBlock>(active_window_id, view_id)
                         {
@@ -1514,15 +1467,6 @@ impl BlockList {
         }
         end.absolute_point
     }
-}
-
-/// Given the view id of an AI block, return the active selected text in that block.
-fn read_selected_text_from_ai_block(view_id: EntityId, app: &AppContext) -> Option<String> {
-    let active_window_id = app.windows().active_window()?;
-
-    let ai_block = app.view_with_id::<AIBlock>(active_window_id, view_id)?;
-    let ai_block_view = app.view(&ai_block);
-    ai_block_view.selected_text(app)
 }
 
 #[cfg(test)]

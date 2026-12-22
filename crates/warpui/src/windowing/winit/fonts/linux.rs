@@ -60,6 +60,18 @@ impl FontconfigLoader {
     /// Additionally, passing a malformed CString name (ex: a string w/ a null terminator)
     /// can trigger an Error::InvalidFontName.
     pub(super) fn get_family(&self, family_name: &str) -> Result<FamilyHandle, Error> {
+        // `FontSet::iter` builds a slice from a null pointer when the query matches nothing, which
+        // aborts debug builds and is undefined behavior otherwise. Probe with a font match first so
+        // a family that is not installed (a missing default such as "Consolas") is a plain error.
+        // Non-ASCII names may be localized aliases the match does not report, so they skip the probe.
+        if family_name.is_ascii()
+            && !self
+                .fc
+                .find(family_name, None)
+                .is_some_and(|font| font.name.eq_ignore_ascii_case(family_name))
+        {
+            return Err(Error::FamilyHasNoFonts(family_name.to_string(), vec![]));
+        }
         let fonts = self.query_fonts(Some(family_name))?;
         let mut family = FamilyHandle::new(family_name);
         let mut errors = Vec::<Error>::new();

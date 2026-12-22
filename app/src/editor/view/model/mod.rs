@@ -21,7 +21,6 @@ pub use {
 use std::{
     cmp::{self},
     collections::{HashMap, HashSet},
-    mem,
     ops::Range,
     rc::Rc,
 };
@@ -29,35 +28,25 @@ use std::{
 use num_traits::SaturatingSub;
 use string_offset::{ByteOffset, CharOffset};
 use vec1::{vec1, Vec1};
+use warpui::text::{point::Point, word_boundaries::WordBoundariesPolicy, TextBuffer};
 use warpui::{
     accessibility::{AccessibilityContent, WarpA11yRole},
     text_layout::TextStyle,
     AppContext, Entity, ModelAsRef, ModelContext, ModelHandle,
 };
-use warpui::{
-    text::{point::Point, word_boundaries::WordBoundariesPolicy, TextBuffer},
-    SingletonEntity,
-};
 
-use crate::{editor::RangeExt, vim_registers::VimRegisters};
-
-use vim::{
-    find_next_paragraph_end, find_previous_paragraph_start,
-    vim::{
-        BracketChar, CharacterMotion, Direction, FindCharMotion, FirstNonWhitespaceMotion,
-        LineMotion, MotionType, TextObjectInclusion, TextObjectType, VimOperator, WordBound,
-        WordMotion,
-    },
-    vim_a_paragraph, vim_inner_paragraph,
-};
-use vim::{
-    vim_a_block, vim_a_quote, vim_a_word, vim_find_char_on_line, vim_find_matching_bracket,
-    vim_inner_block, vim_inner_quote, vim_inner_word, vim_word_iterator_from_offset,
-};
+use crate::editor::RangeExt;
 
 use buffer::{Buffer, Text};
 
 use super::{movement, PlainTextEditorViewAction, SelectionInsertion, ValidInputType};
+
+/// Direction in which a cursor moves along the buffer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Direction {
+    Backward,
+    Forward,
+}
 
 use itertools::{
     FoldWhile::{Continue, Done},
@@ -418,17 +407,6 @@ pub struct EditorModel {
     /// correct buffer and display map, respectively.
     buffer_and_display_map: BufferAndDisplayMaps,
 
-    /// This field stores the editor-specific state needed for Vim's visual mode. Visual mode works
-    /// differently from the typical editor selection. The typical editor selection stores two
-    /// Anchors in [`Selection::start`] and [`Selection::end`] to delimit the selection range,
-    /// either of which may be the current cursor position, or "head". However, the Visual mode
-    /// selection range may be different from the cursor position. In linewise visual mode,
-    /// selection start and end are at line boundaries, for example. Therefore, visual mode derives
-    /// the selection range from the current cursor position, "head", and the "visual tail" which
-    /// is the anchor for where the cursor was _when visual mode was entered_. This field stores
-    /// where the cursor(s) was at the time visual mode was entered.
-    vim_visual_tails: Vec<Anchor>,
-
     /// Counter for recording whether the last editor action contains an autocompleted symbol.
     /// This increments with each consecutive autocompleted insertion.
     consecutive_autocomplete_insertion_edits_counter: usize,
@@ -557,7 +535,6 @@ impl EditorModel {
                 regular,
                 ephemeral: None,
             },
-            vim_visual_tails: vec![],
             consecutive_autocomplete_insertion_edits_counter: 0,
             max_buffer_len,
             valid_input_type,
@@ -811,10 +788,6 @@ impl EditorModel {
                 | InteractionState::Editable
                 | InteractionState::EditableWithInvalidSelection
         )
-    }
-
-    pub fn vim_visual_tails(&self) -> &Vec<Anchor> {
-        &self.vim_visual_tails
     }
 
     pub fn fold(&mut self, ctx: &mut ModelContext<Self>) {
@@ -1543,114 +1516,6 @@ impl EditorModel {
         }
     }
 
-    /// This method does Vim's "%" command. This command checks if there is a bracket under the
-    /// cursor, or to the right of the cursor on the same line. If so, jump to the bracket that
-    /// matches it.
-    pub fn vim_move_cursor_to_matching_bracket(
-        &mut self,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.move_cursor(
-            keep_selection,
-            |buffer, selection| {
-                let offset = selection
-                    .head()
-                    .to_char_offset(buffer)
-                    .expect("selection must be a valid CharOffset");
-
-                // Create an iterator to determine the starting point for the search. Vim will only
-                // consider starting points on the current line.
-                let mut iter = buffer
-                    .chars_at(offset)
-                    .expect("infallible with a valid CharOffset")
-                    .take_while(|c| *c != '\n');
-
-                // Start by checking the char under the current cursor position.
-                let Some(c) = iter.next() else {
-                    return offset;
-                };
-                let (bracket, start_offset) = match BracketChar::try_from(c) {
-                    // If the current char is a bracket, match that.
-                    Ok(bracket) => (bracket, offset),
-                    // If not, move forward on this line until we find a bracket, and begin the
-                    // search there.
-                    Err(_) => match iter
-                        .enumerate()
-                        .find_map(|(i, c)| Some((i, BracketChar::try_from(c).ok()?)))
-                    {
-                        None => return offset,
-                        Some((i, bracket)) => (bracket, offset + i + 1),
-                    },
-                };
-                vim_find_matching_bracket(buffer, &bracket, start_offset).unwrap_or(offset)
-            },
-            ctx,
-        );
-    }
-
-    /// This method does Vim's `[` command. It moves to the enclosing bracket around the cursor. It
-    /// is similar to the `%` command, but it does not require the cursor to start on a bracket.
-    pub fn vim_move_cursor_to_unmatched_bracket(
-        &mut self,
-        bracket: &BracketChar,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.move_cursor(
-            keep_selection,
-            |buffer, selection| {
-                let offset = selection
-                    .head()
-                    .to_char_offset(buffer)
-                    .expect("selection must be a valid CharOffset");
-
-                vim_find_matching_bracket(buffer, bracket, offset).unwrap_or(offset)
-            },
-            ctx,
-        );
-    }
-
-    /// Expand the selection to the operand for a visual mode command.
-    pub fn vim_visual_selection_range(
-        &mut self,
-        motion_type: MotionType,
-        include_newline: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.buffer(ctx);
-        let vim_visual_tails = mem::take(&mut self.vim_visual_tails);
-        let new_selections = self
-            .selections(ctx)
-            .iter()
-            .zip(vim_visual_tails.iter())
-            .filter_map(|(selection, visual_tail)| {
-                let mut end = selection.head().to_char_offset(buffer).ok()?;
-                let mut start = visual_tail.to_char_offset(buffer).ok()?;
-                if start > end {
-                    mem::swap(&mut start, &mut end);
-                }
-                let max_offset = buffer.max_point().to_char_offset(buffer).ok()?;
-                // Visual mode includes the char under the block cursor for operators.
-                // For linewise, only include +1 if it won't move onto the next line (i.e., the
-                // current char at `end` is not a newline).
-                if end < max_offset
-                    && (motion_type != MotionType::Linewise
-                        || buffer
-                            .chars_at(end)
-                            .is_ok_and(|mut it| it.next().unwrap_or_default() != '\n'))
-                {
-                    end += 1;
-                }
-                Some(start..end)
-            })
-            .collect_vec();
-        let _ = self.select_ranges_by_offset(new_selections, ctx);
-        if motion_type == MotionType::Linewise {
-            self.extend_selection_linewise_visual_mode(include_newline, ctx);
-        }
-    }
-
     /// Implements moving left/right using buffer offsets instead of the DisplayMap.
     ///
     /// This is necessary for two reasons:
@@ -1875,39 +1740,6 @@ impl EditorModel {
             selection.goal_end_column = Some(goal_column);
         }
         self.change_selections(new_selections, ctx);
-    }
-
-    /// See if the character `c` exists on the line of the cursor(s) in the specified direction. If
-    /// it does, move the cursor there.
-    pub fn vim_find_char(
-        &mut self,
-        keep_selection: bool,
-        occurrence_count: u32,
-        motion: &FindCharMotion,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.move_cursor(
-            keep_selection,
-            |buffer, selection| {
-                let point = selection
-                    .head()
-                    .to_point(buffer)
-                    .expect("selection head must be a valid Point");
-                let Ok(line) = buffer.line(point.row) else {
-                    return point;
-                };
-                let column = point.column as usize;
-
-                if let Some(new_column) =
-                    vim_find_char_on_line(&line, column, motion, occurrence_count, keep_selection)
-                {
-                    Point::new(point.row, new_column as u32)
-                } else {
-                    point
-                }
-            },
-            ctx,
-        );
     }
 
     /// Toggle case for the selected region.
@@ -2295,363 +2127,6 @@ impl EditorModel {
         self.insert("", None, ctx);
     }
 
-    /// Selects one word from each cursor
-    pub fn vim_select_words(
-        &mut self,
-        motion: &WordMotion,
-        word_count: u32,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let WordMotion {
-            bound,
-            word_type,
-            direction,
-        } = motion;
-
-        let buffer = self.buffer(ctx);
-        let mut new_selections = self.selections(ctx).clone();
-        new_selections.iter_mut().for_each(|selection| {
-            if let Ok(initial_offset) = selection.end().to_char_offset(buffer) {
-                if let Ok(boundaries) = vim_word_iterator_from_offset(
-                    initial_offset,
-                    buffer,
-                    *direction,
-                    *bound,
-                    *word_type,
-                ) {
-                    let mut word_boundary = boundaries
-                        .take(word_count as usize)
-                        .last()
-                        .unwrap_or(initial_offset);
-                    let (new_start, new_end) = match direction {
-                        // Account for vim word motion quirks across newlines.
-                        Direction::Forward => {
-                            // `de`, unlike other word motions, will include character it lands on
-                            // in the operation.
-                            if *bound == WordBound::End {
-                                if let Ok(point) = (word_boundary + 1).to_char_offset(buffer) {
-                                    word_boundary = point;
-                                }
-                            } else if *bound == WordBound::Start && word_count == 1 {
-                                // `dw`, can not traverse a newline unless the count > 1. We have
-                                // to check this range for newlines and cut the range short in that
-                                // case.
-                                if let Ok(mut text) =
-                                    buffer.chars_for_range(initial_offset..word_boundary)
-                                {
-                                    if let Some((i, _)) = text.find_position(|c| *c == '\n') {
-                                        word_boundary = initial_offset + i;
-                                    }
-                                }
-                            }
-                            (initial_offset, word_boundary)
-                        }
-                        Direction::Backward => {
-                            // `db` will traverse *but not delete* a newline if the count is 1 and
-                            // the cursor starts on column zero and the line above is not empty.
-                            let mut end = initial_offset;
-                            if *bound == WordBound::Start && word_count == 1 {
-                                if let Ok(mut char_iter) = buffer.chars_rev_at(initial_offset) {
-                                    if char_iter.next().is_some_and(|c| c == '\n')
-                                        && char_iter.next().is_some_and(|c| c != '\n')
-                                    {
-                                        end -= 1;
-                                    }
-                                }
-                            }
-                            (word_boundary, end)
-                        }
-                    };
-
-                    if let Ok(anchor_start) = buffer.anchor_before(new_start) {
-                        selection.set_start(anchor_start);
-                    }
-                    if let Ok(anchor_end) = buffer.anchor_before(new_end) {
-                        selection.set_end(anchor_end);
-                    }
-                }
-            }
-        });
-        self.change_selections(new_selections, ctx);
-    }
-
-    pub fn vim_select_for_char_motion(
-        &mut self,
-        motion: &CharacterMotion,
-        motion_type: &MotionType,
-        operator: &VimOperator,
-        operand_count: u32,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let include_newline = *operator != VimOperator::Change;
-        match motion {
-            CharacterMotion::Down => {
-                self.extend_selection_below(operand_count, ctx);
-            }
-            CharacterMotion::Up => {
-                self.extend_selection_above(operand_count, ctx);
-            }
-            CharacterMotion::Left => {
-                self.move_cursors_by_offset(
-                    operand_count,
-                    &Direction::Backward,
-                    /* keep_selection */ true,
-                    /* stop_at_line_boundary */ true,
-                    ctx,
-                );
-            }
-            CharacterMotion::Right => {
-                self.move_cursors_by_offset(
-                    operand_count,
-                    &Direction::Forward,
-                    /* keep_selection */ true,
-                    /* stop_at_line_boundary */ true,
-                    ctx,
-                );
-            }
-            CharacterMotion::WrappingLeft => {
-                self.move_cursors_by_offset(
-                    operand_count,
-                    &Direction::Backward,
-                    /* keep_selection */ true,
-                    /* stop_at_line_boundary */ false,
-                    ctx,
-                );
-            }
-            CharacterMotion::WrappingRight => {
-                self.move_cursors_by_offset(
-                    operand_count,
-                    &Direction::Forward,
-                    /* keep_selection */ true,
-                    /* stop_at_line_boundary */ false,
-                    ctx,
-                );
-            }
-        }
-        if *motion_type == MotionType::Linewise {
-            self.extend_selection_linewise(include_newline, ctx);
-        }
-    }
-
-    pub fn vim_select_for_line_motion(
-        &mut self,
-        motion: &LineMotion,
-        count: u32,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        match motion {
-            LineMotion::Start => {
-                self.cursor_line_start(true /* keep_selection */, ctx)
-            }
-            LineMotion::FirstNonWhitespace => {
-                self.cursor_line_start_non_whitespace(true /* keep_selection */, ctx)
-            }
-            LineMotion::End => self.cursor_line_end(true /* keep_selection */, ctx),
-        };
-        self.extend_selection_below(count.saturating_sub(1), ctx);
-        // Ensure that the seletion covers the whole line below
-        // if it happens to be longer than the current one.
-        if motion == &LineMotion::End {
-            self.cursor_line_end(true, ctx);
-        }
-    }
-
-    pub fn vim_select_for_first_nonwhitespace_motion(
-        &mut self,
-        motion: &FirstNonWhitespaceMotion,
-        motion_type: &MotionType,
-        operator: &VimOperator,
-        operand_count: u32,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let include_newline = *operator != VimOperator::Change;
-        match motion {
-            FirstNonWhitespaceMotion::Down => {
-                self.extend_selection_below(operand_count, ctx);
-            }
-            FirstNonWhitespaceMotion::DownMinusOne => {
-                self.extend_selection_below(operand_count - 1, ctx);
-            }
-            FirstNonWhitespaceMotion::Up => {
-                self.extend_selection_above(operand_count, ctx);
-            }
-        }
-        self.cursor_line_start_non_whitespace(true /* keep_selection */, ctx);
-        if *motion_type == MotionType::Linewise {
-            self.extend_selection_linewise(include_newline, ctx);
-        }
-    }
-
-    pub fn vim_select_for_matching_bracket(&mut self, ctx: &mut ModelContext<Self>) {
-        self.vim_move_cursor_to_matching_bracket(/* keep_selection */ true, ctx);
-
-        // Annoyingly, operations which have "%" as an operand will include one
-        // additional char on the right side. So, for this case we need to loop
-        // through the selections and "manually" increment the selection end
-        // after altering the selections with `move_cursor_to_matching_bracket`.
-        let buffer = self.buffer(ctx);
-        let mut new_selections = self.selections(ctx).clone();
-        for selection in new_selections.iter_mut() {
-            // Only increment the selection end if a particular selection is
-            // actually selecting a range (is _not_ just a cursor). For each
-            // selection, `move_cursor_to_matching_bracket` might have had no
-            // effect if a matching bracket wasn't found, and those cases leave
-            // the cursor as "only a cursor".
-            if !selection.is_cursor_only(buffer) {
-                let Ok(end_offset) = selection.end().to_char_offset(buffer) else {
-                    continue;
-                };
-                let Ok(new_anchor) = buffer.anchor_at(end_offset + 1, AnchorBias::Right) else {
-                    continue;
-                };
-                selection.set_end(new_anchor);
-            }
-        }
-        self.change_selections(new_selections, ctx);
-    }
-
-    pub fn vim_select_text_object(
-        &mut self,
-        object_type: &TextObjectType,
-        inclusion: TextObjectInclusion,
-        operator: &VimOperator,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let new_selections = {
-            let buffer = self.buffer(ctx);
-            self.selections(ctx)
-                .iter()
-                .filter_map(|selection| {
-                    let offset = selection.head().to_char_offset(buffer).ok()?;
-                    match (object_type, inclusion) {
-                        (TextObjectType::Word(word_type), TextObjectInclusion::Around) => {
-                            vim_a_word(buffer, offset, *word_type)
-                        }
-                        (TextObjectType::Word(word_type), TextObjectInclusion::Inner) => {
-                            vim_inner_word(buffer, offset, *word_type)
-                        }
-                        (TextObjectType::Paragraph, TextObjectInclusion::Around) => {
-                            vim_a_paragraph(buffer, offset)
-                        }
-                        (TextObjectType::Paragraph, TextObjectInclusion::Inner) => {
-                            vim_inner_paragraph(buffer, offset)
-                        }
-                        (TextObjectType::Quote(quote_type), TextObjectInclusion::Around) => {
-                            vim_a_quote(buffer, offset, *quote_type)
-                        }
-                        (TextObjectType::Quote(quote_type), TextObjectInclusion::Inner) => {
-                            vim_inner_quote(buffer, offset, *quote_type)
-                        }
-                        (TextObjectType::Block(bracket_type), TextObjectInclusion::Around) => {
-                            vim_a_block(buffer, offset, *bracket_type)
-                        }
-                        (TextObjectType::Block(bracket_type), TextObjectInclusion::Inner) => {
-                            let preserve_leading_padding = *operator == VimOperator::Change;
-                            vim_inner_block(buffer, offset, *bracket_type, preserve_leading_padding)
-                        }
-                    }
-                })
-                .collect_vec()
-        };
-        let _ = self.select_ranges_by_offset(new_selections, ctx);
-        if let TextObjectType::Paragraph = object_type {
-            let include_newline = *operator != VimOperator::Change;
-            self.extend_selection_linewise(include_newline, ctx);
-        }
-    }
-
-    pub fn vim_move_by_paragraph(
-        &mut self,
-        count: u32,
-        direction: &Direction,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let buffer = self.buffer(ctx);
-        let max_offset = buffer.len();
-
-        self.move_cursor(
-            keep_selection,
-            |buffer, selection| {
-                let Ok(mut offset) = selection.head().to_char_offset(buffer) else {
-                    return selection.head().clone();
-                };
-                match direction {
-                    Direction::Forward => {
-                        for _ in 0..count {
-                            offset = find_next_paragraph_end(buffer, offset).unwrap_or(max_offset);
-                        }
-                    }
-                    Direction::Backward => {
-                        for _ in 0..count {
-                            offset =
-                                find_previous_paragraph_start(buffer, offset).unwrap_or_default();
-                        }
-                    }
-                }
-                buffer
-                    .anchor_before(offset)
-                    .unwrap_or_else(|_| selection.head().clone())
-            },
-            ctx,
-        );
-    }
-
-    /// Returns true iff any selection is past the last character in the line.
-    /// In Vim mode, this scenario needs to be corrected (see [`Self::vim_enforce_cursor_line_cap`]).
-    pub fn vim_needs_line_capping<C: ModelAsRef>(&self, ctx: &C) -> bool {
-        let buffer = self.buffer(ctx);
-        self.selections(ctx).iter().any(|selection| {
-            let start_pt = selection.start_to_point(buffer);
-            let end_pt = selection.end_to_point(buffer);
-            let line_len = buffer.line_len(end_pt.row).unwrap_or_default();
-
-            line_len > 0 && (start_pt.column >= line_len || end_pt.column >= line_len)
-        })
-    }
-
-    /// If the cursor is after the last character in the line, move it back
-    /// so that it's covering the last character in the line instead.
-    pub fn vim_enforce_cursor_line_cap(&mut self, ctx: &mut ModelContext<Self>) {
-        let buffer = self.buffer(ctx);
-        let mut new_selections = self.selections(ctx).clone();
-        new_selections.iter_mut().for_each(|selection| {
-            let start_pt = selection.start_to_point(buffer);
-            let end_pt = selection.end_to_point(buffer);
-            let line_len = buffer.line_len(end_pt.row).unwrap_or_default();
-
-            if line_len > 0 && start_pt.column >= line_len {
-                selection.set_start(
-                    buffer
-                        .anchor_before(
-                            selection
-                                .start()
-                                .to_char_offset(buffer)
-                                .unwrap_or_default()
-                                .saturating_sub(&1.into()),
-                        )
-                        .expect(
-                            "Selection start - 1 (checked subtraction) should be a valid Anchor",
-                        ),
-                );
-            }
-            if line_len > 0 && end_pt.column >= line_len {
-                selection.set_end(
-                    buffer
-                        .anchor_before(
-                            selection
-                                .end()
-                                .to_char_offset(buffer)
-                                .unwrap_or_default()
-                                .saturating_sub(&1.into()),
-                        )
-                        .expect("Selection end - 1 (checked subtraction) should be a valid Anchor"),
-                );
-            }
-        });
-        self.change_selections(new_selections, ctx);
-    }
-
     pub fn shell_cut(&mut self, ctx: &mut ModelContext<Self>) {
         let text = self.selected_text(ctx);
         if !text.is_empty() {
@@ -2781,50 +2256,6 @@ impl EditorModel {
         selection.is_cursor_only(self.buffer(ctx))
     }
 
-    pub fn copy_selection_to_vim_register(
-        &self,
-        register_name: char,
-        motion_type: MotionType,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let mut text = self.selected_text(ctx);
-
-        // Linewise motions have a special case to handle w.r.t. where the newlines are.
-        // All linewise copies should add a trailing, not a leading, newline to the selected
-        // content. This is already upheld for most cases when [`Self::extend_selections_to_lines`]
-        // had been called, but not when the selection includes the final line in the buffer. In
-        // that case, since the final line has no trailing newline to select, a leading newline is
-        // selected instead. This method will try to detect that case and correct for it by moving
-        // that newline to the end.
-        if motion_type == MotionType::Linewise {
-            let buffer = self.buffer(ctx);
-            let max_point = buffer.max_point();
-            // Check if any of the selections extend to the end.
-            let selection_at_end = self.selections(ctx).iter().any(|selection| {
-                selection
-                    .end()
-                    .to_point(buffer)
-                    .expect("Selection end must be valid Point")
-                    == max_point
-            });
-            if selection_at_end {
-                // If they do, first add the trailing newline.
-                text.push('\n');
-                // We can only be sure we should remove the leading newline if there is only one
-                // selection. If there are multiple, it may be that another selection range started
-                // on a newline that the user explicitly selected and we don't want to trim in that
-                // case.
-                #[allow(clippy::assigning_clones)]
-                if self.selections(ctx).len() == 1 {
-                    text = text.trim_start_matches('\n').to_owned();
-                }
-            }
-        }
-        VimRegisters::handle(ctx).update(ctx, |registers, ctx| {
-            registers.write_to_register(register_name, text, motion_type, ctx);
-        });
-    }
-
     /// Extend the current selection to cover line(s) below its current endpoint.
     /// Ex: buffer contains "abcd\nefg" and self.selections contains "b".
     /// After running this function, self.selections will contain "bcd\ne".
@@ -2891,18 +2322,6 @@ impl EditorModel {
             selection.set_start(start_anchor);
         }
         self.change_selections(new_selections, ctx);
-    }
-
-    pub fn vim_set_visual_tail_to_selection_heads<C: ModelAsRef>(&mut self, ctx: &C) {
-        self.vim_visual_tails = self
-            .selections(ctx)
-            .iter()
-            .map(|selection| selection.head().clone())
-            .collect();
-    }
-
-    pub fn vim_set_visual_tails(&mut self, new_tails: Vec<Anchor>) {
-        self.vim_visual_tails = new_tails;
     }
 
     pub fn is_selecting(&self, app: &AppContext) -> bool {

@@ -2,7 +2,6 @@ use super::super::soft_wrap::{
     ClampDirection, DisplayPointAndClampDirection, FrameLayouts, SoftWrapPoint, SoftWrapState,
 };
 use super::model::MarkedTextState;
-use super::snapshot::VOICE_INPUT_ICON_CURSOR_GAP;
 use super::{
     position_id_for_cached_point, snapshot::ViewSnapshot, CursorColors, DisplayPoint,
     DrawableSelection, EditorAction, ScrollState, SelectAction,
@@ -17,12 +16,10 @@ use crate::editor::position_id_for_first_cursor;
 use crate::settings::CursorDisplayType;
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
-use itertools::Itertools;
 use pathfinder_geometry::{
     rect::RectF,
     vector::{vec2f, Vector2F},
 };
-use vim::vim::{MotionType, VimMode};
 use warp_core::features::FeatureFlag;
 use warp_core::ui::appearance::DEFAULT_UI_FONT_SIZE;
 use warp_util::user_input::UserInput;
@@ -211,15 +208,10 @@ pub struct EditorElement {
     autosuggestion_ignore_icon: Option<Box<dyn Element>>,
     cycle_next_command_hint: Option<Box<dyn Element>>,
 
-    vim_mode: Option<VimMode>,
     text_colors: TextColors,
     editor_decorator_elements: EditorDecoratorElements,
     local_selection_data: LocalDrawableSelectionData,
     remote_selections_data: HashMap<ReplicaId, RemoteDrawableSelectionData>,
-
-    voice_input_cursor_icon: Option<Box<dyn Element>>,
-    #[cfg_attr(not(feature = "voice_input"), allow(unused))]
-    voice_input_toggle_key_code: Option<KeyCode>,
 }
 
 impl EditorElement {
@@ -232,13 +224,11 @@ impl EditorElement {
         soft_wrap: bool,
         soft_wrap_state: SoftWrapState,
         placeholder_soft_wrap: bool,
-        vim_mode: Option<VimMode>,
         text_colors: TextColors,
         editor_decorator_elements: EditorDecoratorElements,
         local_selection_data: LocalDrawableSelectionData,
         remote_selections_data: HashMap<ReplicaId, super::RemoteDrawableSelectionData>,
         cursor_display_type: Option<CursorDisplayType>,
-        voice_input_toggle_key_code: Option<KeyCode>,
     ) -> Self {
         let remote_selections_data = HashMap::from_iter(remote_selections_data.into_iter().map(
             |(replica_id, drawable_selections_data)| {
@@ -260,15 +250,12 @@ impl EditorElement {
             soft_wrap_state,
             autosuggestion_shortcut_icon: None,
             autosuggestion_ignore_icon: None,
-            vim_mode,
             text_colors,
             editor_decorator_elements,
             local_selection_data,
             remote_selections_data,
             preferred_cursor_type: cursor_display_type.unwrap_or_default(),
             cycle_next_command_hint: None,
-            voice_input_cursor_icon: None,
-            voice_input_toggle_key_code,
         }
     }
 
@@ -445,31 +432,8 @@ impl EditorElement {
         state: &KeyState,
         ctx: &mut EventContext,
     ) -> bool {
-        cfg_if::cfg_if! {
-            if #[cfg(feature = "voice_input")] {
-                self.maybe_handle_voice_toggle(key_code, state, ctx);
-            } else {
-                // Silence unused param warnings when voice_input is disabled.
-                let _ = (key_code, state, ctx);
-            }
-        }
+        let _ = (key_code, state, ctx);
         false
-    }
-
-    #[cfg(feature = "voice_input")]
-    fn maybe_handle_voice_toggle(
-        &self,
-        key_code: &KeyCode,
-        state: &KeyState,
-        ctx: &mut EventContext,
-    ) {
-        if let Some(voice_input_toggle_key_code) = self.voice_input_toggle_key_code {
-            if *key_code == voice_input_toggle_key_code {
-                ctx.dispatch_typed_action(EditorAction::ToggleVoiceInput(
-                    voice_input::VoiceInputToggledFrom::Key { state: *state },
-                ));
-            }
-        }
     }
 
     fn mouse_moved(
@@ -625,11 +589,7 @@ impl EditorElement {
 
     fn typed_characters(&self, chars: &str, ctx: &mut EventContext) -> bool {
         if self.view_snapshot.is_focused {
-            if self.vim_mode.is_some() {
-                ctx.dispatch_typed_action(EditorAction::VimUserInsert(UserInput::new(chars)));
-            } else {
-                ctx.dispatch_typed_action(EditorAction::UserInsert(UserInput::new(chars)));
-            }
+            ctx.dispatch_typed_action(EditorAction::UserInsert(UserInput::new(chars)));
 
             return true;
         }
@@ -834,7 +794,6 @@ impl EditorElement {
         cursors: SmallVec<[CursorData; 32]>,
         view_snapshot: &ViewSnapshot,
         remote_selections_data: &mut HashMap<ReplicaId, RemoteDrawableSelectionData>,
-        voice_input_icon: &mut Option<Box<dyn Element>>,
         ctx: &mut PaintContext,
         app: &AppContext,
     ) {
@@ -886,19 +845,6 @@ impl EditorElement {
                         .paint(avatar_origin, ctx, app);
                     ctx.scene.stop_layer();
                 }
-            }
-
-            if let Some(element) = voice_input_icon {
-                let icon_size = view_snapshot.voice_input_icon_size();
-                let icon_x_offset = icon_size.x() / 2. - cursor_width / 2.;
-                let icon_origin = vec2f(
-                    cursor.origin.x() - icon_x_offset,
-                    cursor.origin.y() - icon_size.y() - VOICE_INPUT_ICON_CURSOR_GAP,
-                );
-                // New layer is started so voice icon is rendered over text and prompt
-                ctx.scene.start_layer(warpui::ClipBounds::None);
-                element.paint(icon_origin, ctx, app);
-                ctx.scene.stop_layer();
             }
         }
     }
@@ -952,7 +898,6 @@ impl EditorElement {
         let scroll_top = self.scroll_position().y() * line_parameters.line_height;
         let visible_end_row =
             ((scroll_top + bounds.height()) / line_parameters.line_height).ceil() as u32;
-        let vim_visual_tails = view_snapshot.vim_visual_tails(app).collect_vec();
 
         let mut cursors = SmallVec::<[CursorData; 32]>::new();
 
@@ -1128,83 +1073,6 @@ impl EditorElement {
                                 first_visible_row,
                                 colors.selection,
                                 &selection_to_draw,
-                                line_parameters.line_height,
-                                line_layout,
-                                layout,
-                                ctx,
-                            );
-                        }
-                    }
-                } else if let Some(VimMode::Visual(motion_type)) = self.vim_mode {
-                    // If we're in Vim visual mode, render the visual mode selection which isn't
-                    // the same as the [`crate::editor::view::Selection`].
-                    let Some(visual_tail) = vim_visual_tails.get(i) else {
-                        continue;
-                    };
-                    let Some(visual_tail) = layout
-                        .frame_layouts
-                        .to_soft_wrap_point(*visual_tail, clamp_direction)
-                    else {
-                        continue;
-                    };
-                    let mut visual_range = visual_tail..selection.end;
-                    if visual_range.start > visual_range.end {
-                        mem::swap(&mut visual_range.start, &mut visual_range.end)
-                    }
-                    match motion_type {
-                        // In charwise visual mode, add 1 to account for the fact that the char
-                        // under the block cursor gets included in the selection range.
-                        MotionType::Charwise => *visual_range.end.column_mut() += 1,
-                        // In linewise visual mode, extend the start and end points to the start
-                        // and end of the line respectively.
-                        MotionType::Linewise => {
-                            // This calculation must be done in "DisplayPoint-space" since visual
-                            // line mode doesn't respect soft wrap in Vim.
-                            let mut start =
-                                layout.frame_layouts.to_display_point(visual_range.start);
-                            let mut end = layout.frame_layouts.to_display_point(visual_range.end);
-
-                            // Move the start to the beginning of the line, always column 0.
-                            *start.point.column_mut() = 0;
-
-                            // Moving to the line end is the same as setting the column to the
-                            // "line length" value.
-                            let buffer = self.view_snapshot.editor_model.as_ref(app).buffer(app);
-                            if let Ok(len) = buffer.line_len(end.point.row()) {
-                                *end.point.column_mut() = len;
-                            }
-
-                            // Back to "soft-wrap-space" for the visual range painting.
-                            if let Some(start) = layout
-                                .frame_layouts
-                                .to_soft_wrap_point(start.point, start.clamp_direction)
-                            {
-                                if let Some(end) = layout
-                                    .frame_layouts
-                                    .to_soft_wrap_point(end.point, end.clamp_direction)
-                                {
-                                    visual_range = start..end;
-                                }
-                            }
-                        }
-                    }
-
-                    let visible_selection_range = Self::visible_selection_range(
-                        &mut visual_range,
-                        visible_start,
-                        visible_end,
-                    );
-                    for row in visible_selection_range {
-                        let Some(line_layout) = layout.frame_layouts.get_line(row as usize) else {
-                            continue;
-                        };
-                        if marked_text_state == MarkedTextState::Inactive {
-                            self.draw_selection(
-                                content_origin,
-                                row,
-                                first_visible_row,
-                                colors.selection,
-                                &visual_range,
                                 line_parameters.line_height,
                                 line_layout,
                                 layout,
@@ -1529,27 +1397,8 @@ impl EditorElement {
             .finish()
     }
 
-    #[cfg(feature = "voice_input")]
-    pub fn with_voice_input_cursor_icon(self, element: Box<dyn Element>) -> Self {
-        // If voice input is not active, don't render the icon.
-        if !self.view_snapshot.voice_input_state.is_active() {
-            return self;
-        }
-        Self {
-            voice_input_cursor_icon: Some(element),
-            ..self
-        }
-    }
-
-    /// Takes into account whether or not we're in Vim mode to determine the cursor type.
     fn get_cursor_type(&self) -> CursorDisplayType {
-        self.vim_mode
-            .map(|vim_mode| match vim_mode {
-                VimMode::Normal | VimMode::Visual(_) => CursorDisplayType::Block,
-                VimMode::Replace => CursorDisplayType::Underline,
-                VimMode::Insert => CursorDisplayType::Bar,
-            })
-            .unwrap_or(self.preferred_cursor_type)
+        self.preferred_cursor_type
     }
 }
 
@@ -1763,15 +1612,6 @@ impl Element for EditorElement {
             );
         }
 
-        if let Some(element) = self.voice_input_cursor_icon.as_mut() {
-            let voice_input_icon_size = view_snapshot.voice_input_icon_size();
-            element.layout(
-                SizeConstraint::new(voice_input_icon_size, voice_input_icon_size),
-                ctx,
-                app,
-            );
-        }
-
         self.soft_wrap_state.update(frame_layouts.clone());
 
         self.layout = Some(LayoutState {
@@ -1896,7 +1736,6 @@ impl Element for EditorElement {
                 cursors,
                 view_snapshot,
                 &mut self.remote_selections_data,
-                &mut self.voice_input_cursor_icon,
                 ctx,
                 app,
             );

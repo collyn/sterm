@@ -4704,7 +4704,6 @@ impl SettingsWidget for CursorTypeWidget {
     ) -> Box<dyn Element> {
         let settings = AppEditorSettings::as_ref(app);
         let cursor_display_type = &settings.cursor_display_type;
-        let is_vim_mode_enabled = *settings.vim_mode.value();
 
         let cursor_display_types: Vec<CursorDisplayType> = all::<CursorDisplayType>().collect();
 
@@ -4719,39 +4718,28 @@ impl SettingsWidget for CursorTypeWidget {
             ),
             ToggleState::Enabled,
             appearance,
-            match is_vim_mode_enabled {
-                true => Flex::column()
-                    .with_child(
-                        appearance
-                            .ui_builder()
-                            .span(crate::t!("settings-appearance-cursor-disabled-vim"))
-                            .build()
-                            .finish(),
-                    )
-                    .finish(),
-                false => appearance
-                    .ui_builder()
-                    .radio_buttons(
-                        self.radio_buttons_states.clone(),
-                        cursor_display_types
-                            .iter()
-                            .map(|x| RadioButtonItem::text(x.to_string()))
-                            .collect(),
-                        self.radio_state.clone(),
-                        Some(cursor_display_type.value().to_index()),
-                        appearance.ui_font_size(),
-                        RadioButtonLayout::Row,
-                    )
-                    .on_change(Rc::new(move |ctx, _, index| {
-                        if let Some(index) = index {
-                            ctx.dispatch_typed_action(AppearancePageAction::SetCursorType(
-                                CursorDisplayType::nth(index).expect("Cursor does not exist"),
-                            ));
-                        }
-                    }))
-                    .build()
-                    .finish(),
-            },
+            appearance
+                .ui_builder()
+                .radio_buttons(
+                    self.radio_buttons_states.clone(),
+                    cursor_display_types
+                        .iter()
+                        .map(|x| RadioButtonItem::text(x.to_string()))
+                        .collect(),
+                    self.radio_state.clone(),
+                    Some(cursor_display_type.value().to_index()),
+                    appearance.ui_font_size(),
+                    RadioButtonLayout::Row,
+                )
+                .on_change(Rc::new(move |ctx, _, index| {
+                    if let Some(index) = index {
+                        ctx.dispatch_typed_action(AppearancePageAction::SetCursorType(
+                            CursorDisplayType::nth(index).expect("Cursor does not exist"),
+                        ));
+                    }
+                }))
+                .build()
+                .finish(),
             None,
         )
     }

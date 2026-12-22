@@ -1,6 +1,6 @@
-use crate::ai::aws_credentials::AwsCredentialRefresher as _;
 use crate::auth::AuthState;
 use crate::auth::AuthStateProvider;
+use crate::terminal::model::block::SerializedBlockListItem;
 use crate::terminal::model::terminal_model::ExitReason;
 use crate::terminal::shell::ShellName;
 use crate::terminal::warpify::settings::WarpifySettings;
@@ -22,14 +22,10 @@ use settings::Setting as _;
 use warpui::r#async::executor::Background;
 use warpui::{AppContext, ModelContext, ModelHandle, SingletonEntity, ViewHandle, WindowId};
 
-use crate::ai::blocklist::{InputConfig, SerializedBlockListItem};
-use crate::terminal::view::ConversationRestorationInNewPaneType;
-
 use crate::banner::BannerState;
 use crate::context_chips::current_prompt::CurrentPrompt;
 use crate::context_chips::prompt_type::PromptType;
 use crate::features::FeatureFlag;
-use crate::pane_group::TerminalViewResources;
 use crate::persistence::ModelEvent;
 
 use crate::send_telemetry_on_executor;
@@ -40,9 +36,7 @@ use crate::settings::{PrivacySettings, SshSettings};
 use crate::terminal::model::session::Sessions;
 
 use crate::terminal::model_events::ModelEventDispatcher;
-use crate::terminal::safe_mode_settings::get_secret_obfuscation_mode;
 use crate::terminal::session_settings::SessionSettings;
-use crate::terminal::shared_session::SharedSessionStatus;
 #[cfg(unix)]
 use crate::terminal::view::Event as TerminalViewEvent;
 use crate::terminal::writeable_pty::pty_controller::{EventLoopSendError, EventLoopSender};
@@ -163,15 +157,12 @@ impl TerminalManager {
     pub fn create_model(
         startup_directory: Option<PathBuf>,
         env_vars: HashMap<OsString, OsString>,
-        resources: TerminalViewResources,
         restored_blocks: Option<&Vec<SerializedBlockListItem>>,
-        conversation_restoration: Option<ConversationRestorationInNewPaneType>,
         user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
         initial_size: Vector2F,
         model_event_sender: Option<SyncSender<ModelEvent>>,
         window_id: WindowId,
         chosen_shell: Option<AvailableShell>,
-        initial_input_config: Option<InputConfig>,
         ctx: &mut AppContext,
     ) -> ModelHandle<Box<dyn crate::terminal::TerminalManager>> {
         // Create all the necessary channels we need for communication.
@@ -194,11 +185,6 @@ impl TerminalManager {
         let model_events =
             ctx.add_model(|ctx| ModelEventDispatcher::new(events_rx, sessions.clone(), ctx));
 
-        // Have ApiKeyManager subscribe to block completion events for AWS credential refresh
-        ai::api_keys::ApiKeyManager::handle(ctx).update(ctx, |manager, ctx| {
-            manager.register_model_event_dispatcher(&model_events, ctx);
-        });
-
         let preferred_shell = chosen_shell.unwrap_or_else(|| {
             AvailableShells::handle(ctx)
                 .read(ctx, |shells, ctx| shells.get_user_preferred_shell(ctx))
@@ -206,20 +192,7 @@ impl TerminalManager {
 
         let wsl_name_or_shell_starter = ShellStarter::init(preferred_shell.clone());
 
-        // If we have explicit restored_blocks, prioritize those (these come from db on startup).
-        // Otherwise if there's a conversation we're restoring, get blocks from those.
-        let all_restored_blocks =
-            restored_blocks
-                .cloned()
-                .or_else(|| match &conversation_restoration {
-                    Some(ConversationRestorationInNewPaneType::Historical {
-                        conversation, ..
-                    })
-                    | Some(ConversationRestorationInNewPaneType::Forked { conversation, .. }) => {
-                        Some(conversation.to_serialized_blocklist_items())
-                    }
-                    _ => None,
-                });
+        let all_restored_blocks = restored_blocks.cloned();
 
         // Create the terminal model with all restored blocks
         let model = terminal_manager::create_terminal_model(
@@ -267,27 +240,11 @@ impl TerminalManager {
         let has_restored_command_blocks = all_restored_blocks
             .as_ref()
             .is_some_and(|blocks| !blocks.is_empty());
-        let has_conversation_restoration = matches!(
-            &conversation_restoration,
-            Some(
-                ConversationRestorationInNewPaneType::Startup { .. }
-                    | ConversationRestorationInNewPaneType::Historical { .. }
-            )
-        );
-        let is_historical = matches!(
-            &conversation_restoration,
-            Some(ConversationRestorationInNewPaneType::Historical { .. })
-        );
         // Create the view.
         let cloned_model = model.clone();
-        let should_use_live_appearance = conversation_restoration
-            .as_ref()
-            .map(|restoration| restoration.should_use_live_appearance())
-            .unwrap_or(false);
         let view = ctx.add_typed_action_view(window_id, |ctx| {
             let size_info = cloned_model.lock().block_list().size().to_owned();
             TerminalView::new(
-                resources,
                 wakeups_rx,
                 model_events.clone(),
                 cloned_model,
@@ -296,25 +253,17 @@ impl TerminalManager {
                 colors,
                 model_event_sender.clone(),
                 prompt_type.clone(),
-                initial_input_config,
-                conversation_restoration,
                 Some(inactive_pty_reads_rx.clone()),
                 ctx,
             )
         });
 
-        // We need to append the session restoration separator to the block list if there are any
-        // restored blocks (command blocks or AI conversations) to show.
-        // Add separator if we have restored command blocks or we're restoring from historical or startup.
-        let should_show_restoration_separator = (has_conversation_restoration
-            || has_restored_command_blocks)
-            && !should_use_live_appearance;
-
-        if should_show_restoration_separator {
+        // Show the separator between restored blocks and the new session.
+        if has_restored_command_blocks {
             model
                 .lock()
                 .block_list_mut()
-                .append_session_restoration_separator_to_block_list(is_historical);
+                .append_session_restoration_separator_to_block_list(false);
         }
 
         wire_up_pty_controller_with_view(
@@ -799,32 +748,6 @@ impl TerminalManager {
         );
     }
 
-    /// Contains necessary logic for stopping the current shared session.
-    fn cleanup_shared_session(
-        terminal_view: &ViewHandle<TerminalView>,
-        model: Arc<FairMutex<TerminalModel>>,
-        ctx: &mut AppContext,
-    ) {
-        let mut model_lock = model.lock();
-        if !model_lock.shared_session_status().is_sharer() {
-            log::warn!("Attempted to stop sharing current session that is not being shared");
-            return;
-        }
-
-        // Change the status of the session to unshared.
-        model_lock.set_shared_session_status(SharedSessionStatus::NotShared);
-        model_lock.set_obfuscate_secrets(get_secret_obfuscation_mode(ctx));
-        model_lock.clear_ordered_terminal_events_for_shared_session_tx();
-
-        // Drop the lock so that it can be taken by the other entities that
-        // need to do cleanup.
-        drop(model_lock);
-
-        terminal_view.update(ctx, |view, ctx| {
-            view.on_session_share_ended(ctx);
-        });
-    }
-
     #[cfg(feature = "integration_tests")]
     pub fn pid(&self) -> Option<u32> {
         self.pid
@@ -924,20 +847,6 @@ impl crate::terminal::TerminalManager for TerminalManager {
 
     fn view(&self) -> ViewHandle<TerminalView> {
         self.view.clone()
-    }
-
-    fn on_view_detached(
-        &self,
-        // The detach type is intentionally ignored: a sharer always stops sharing immediately,
-        // even on a reversible `HiddenForClose` detach. This is desirable for security — a sharer
-        // should not continue accepting commands from viewers while the session is not visible.
-        _detach_type: crate::pane_group::pane::DetachType,
-        app: &mut AppContext,
-    ) {
-        let shared_session_status = self.model.lock().shared_session_status().clone();
-        if shared_session_status.is_sharer() {
-            Self::cleanup_shared_session(&self.view, self.model.clone(), app);
-        }
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

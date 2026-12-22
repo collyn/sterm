@@ -9,8 +9,6 @@ license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-base64.workspace = true
-percent-encoding = "2.3.1"
 itertools.workspace = true
 futures.workspace = true
 futures-util.workspace = true
@@ -29,12 +27,7 @@ tokio = { workspace = true, features = ["macros", "rt", "time"] }
 ws_stream_wasm = "0.7"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-async-io.workspace = true
-async-net = "2.0.0"
 async-tungstenite = {version = "0.28.2", features = ["tokio-rustls-manual-roots"]}
-http-body-util = "0.1"
-hyper = { workspace = true, features = ["client", "http1"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
 tokio = { workspace = true, features = ["io-util", "net", "time"] }
 tokio-rustls = "0.26.4"
 rustls = "0.23.29"
