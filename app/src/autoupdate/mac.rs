@@ -884,14 +884,14 @@ fn dmg_name(channel: Channel) -> String {
         .output()
         .is_ok_and(|output| output.stdout.starts_with(b"arm64"));
 
-    // openWarp GitHub Release 资产名固定使用 `Zap-arm64.dmg` / `Zap-intel.dmg`
-    // (来自 .github/workflows 的命名约定),与 `app_name_prefix("sterm")` 不一致。
+    // openWarp GitHub Release 资产名固定使用 `STerm-arm64.dmg` / `STerm-intel.dmg`
+    // (来自 .github/workflows 的命名约定),Intel 带 `-intel` 后缀,与官方 universal 命名不同。
     // 这里只对 OSS 写死,不会影响官方 channel 的 universal 命名。
     if matches!(channel, Channel::Oss) {
         return if is_arm64 {
-            "Zap-arm64.dmg".to_string()
+            "STerm-arm64.dmg".to_string()
         } else {
-            "Zap-intel.dmg".to_string()
+            "STerm-intel.dmg".to_string()
         };
     }
 
