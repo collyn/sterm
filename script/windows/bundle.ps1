@@ -112,7 +112,7 @@ if ("$CHANNEL" -eq 'local') {
 } elseif ("$CHANNEL" -eq 'oss') {
     $WARP_BIN = 'sterm'
     $BINARY_NAME = 'sterm.exe'
-    $APP_NAME = 'Zap'
+    $APP_NAME = 'STerm'
     # OSS channel 使用本地 crash reporting,不启用 release 默认特性集合。
     # autoupdate 走 GitHub Release(zerx-lab/warp),仅下载到 Downloads,不调 Inno Setup。
     $FEATURES = 'release_bundle,gui,autoupdate'
@@ -121,10 +121,10 @@ if ("$CHANNEL" -eq 'local') {
 $BINARY_PATH = "$CARGO_TARGET_OUTPUT_DIR\$BINARY_NAME"
 # AUMID(Windows AppUserModel ID)—— 必须与进程端 `ChannelState::app_id()` 生成的完全一致,
 # 否则 Windows ToastNotificationManager 会在 Start Menu 快捷方式 / 进程 AUMID 不匹配时
-# 静默吞掉 toast。OSS(Zap)在 `app/src/bin/oss.rs` 里是 `dev.sterm.STerm`,
+# 静默吞掉 toast。OSS(STerm)在 `app/src/bin/sterm.rs` 里是 `dev.sterm.STerm`,
 # 其他官方 channel 是 `dev.warp.<Name>`。
 if ("$CHANNEL" -eq 'oss') {
-    $AUMID = "dev.zap.$APP_NAME"
+    $AUMID = "dev.sterm.$APP_NAME"
 } else {
     $AUMID = "dev.warp.$APP_NAME"
 }
