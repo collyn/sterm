@@ -14,6 +14,11 @@ rustflags = ["-C", "symbol-mangling-version=v0", "-C", "link-args=-Wl,-headerpad
 [net]
 git-fetch-with-cli = true
 
+# Cargo.lock is gitignored, so CI resolves dependencies from scratch. Prefer versions that
+# support the toolchain pinned in rust-toolchain.toml over the newest ones.
+[resolver]
+incompatible-rust-versions = "fallback"
+
 [target.'cfg(target_family = "wasm")']
 rustflags = ["--cfg=web_sys_unstable_apis"]
 

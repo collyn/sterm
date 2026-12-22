@@ -255,7 +255,8 @@ strum = "0.27"
 strum_macros = "0.27"
 tempfile = "3.8.0"
 thiserror = "2.0.17"
-tokio = "1.47.1"
+# <1.54: 1.55 needs parking_lot 0.13 (Rust 1.95) without declaring it, and 1.54.0 was yanked.
+tokio = ">=1.47.1, <1.54"
 tokio-util = { version = "0.7", features = ["io"] }
 toml_edit = "0.25.5"
 tower = "0.5.2"
