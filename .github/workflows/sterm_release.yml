@@ -40,6 +40,9 @@ env:
   # channel_config::load_config!() 宏 → build.rs 调 warp-channel-config 失败 →
   # *_config.json 不生成 → include_str! 编译失败。
   CHANNEL: oss
+  # Cargo.lock is not tracked, so CI resolves dependencies fresh. Prefer versions
+  # compatible with the pinned toolchain (rust-toolchain.toml) over the newest ones.
+  CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
 
 jobs:
   prepare_metadata:
