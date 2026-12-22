@@ -398,9 +398,11 @@ impl LocalRepoMetadataModel {
             if let Some(ref watcher) = self.watcher {
                 let watch_path = local_path.clone();
                 watcher.update(ctx, |watcher, _ctx| {
-                    use crate::entry::should_ignore_git_path;
-                    let watch_filter = WatchFilter::with_filter(Arc::new(move |watch_path| {
-                        !should_ignore_git_path(watch_path)
+                    use crate::entry::{should_watch_path, watch_scope_for_root};
+                    let root = watch_path.clone();
+                    let scope = watch_scope_for_root(&root);
+                    let watch_filter = WatchFilter::with_filter(Arc::new(move |path| {
+                        should_watch_path(&root, scope.as_deref(), path)
                     }));
                     std::mem::drop(watcher.register_path(
                         &watch_path,

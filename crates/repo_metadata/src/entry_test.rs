@@ -413,3 +413,58 @@ fn test_extract_worktree_git_dir() {
         None
     );
 }
+
+#[test]
+fn watcher_skips_generated_directories_and_their_descendants() {
+    use super::should_watch_path;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("repo");
+    for dir in [
+        "src/nested",
+        "target/debug/deps",
+        "web/node_modules/pkg/lib",
+        "custom-target/release/build",
+    ] {
+        std::fs::create_dir_all(root.join(dir)).unwrap();
+    }
+    std::fs::write(root.join("target/CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55").unwrap();
+    std::fs::write(root.join("custom-target/.rustc_info.json"), "{}").unwrap();
+
+    assert!(should_watch_path(&root, None, &root));
+    assert!(should_watch_path(&root, None, &root.join("src/nested")));
+    for skipped in [
+        "target",
+        "target/debug/deps",
+        "web/node_modules",
+        "web/node_modules/pkg/lib",
+        "custom-target/release/build",
+        ".git/objects",
+    ] {
+        assert!(!should_watch_path(&root, None, &root.join(skipped)), "{skipped}");
+    }
+    // A build-output directory registered as a root is not watched at all.
+    let target = root.join("target");
+    assert!(!should_watch_path(&target, None, &target));
+}
+
+#[test]
+fn watcher_scope_limits_a_root_to_its_subtree() {
+    use super::should_watch_path;
+    let root = std::path::Path::new("/home/user/.claude");
+    let scope = root.join("skills");
+    assert!(should_watch_path(root, Some(&scope), root));
+    assert!(should_watch_path(root, Some(&scope), &scope));
+    assert!(should_watch_path(root, Some(&scope), &scope.join("deploy")));
+    for skipped in ["tmp", "tmp/session/tasks", "projects", "plugins/cache"] {
+        assert!(!should_watch_path(root, Some(&scope), &root.join(skipped)), "{skipped}");
+    }
+}
+
+#[test]
+fn only_home_dot_directories_get_a_skills_scope() {
+    use super::watch_scope_for_root;
+    let home = dirs::home_dir().unwrap();
+    assert_eq!(watch_scope_for_root(&home.join(".claude")), Some(home.join(".claude/skills")));
+    assert_eq!(watch_scope_for_root(&home.join("Projects")), None);
+    assert_eq!(watch_scope_for_root(&home.join("Projects/.hidden")), None);
+}

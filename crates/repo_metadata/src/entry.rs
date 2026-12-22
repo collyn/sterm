@@ -463,6 +463,83 @@ pub fn should_ignore_git_path(path: &Path) -> bool {
     !is_commit_related_git_file(path) && !is_index_lock_file(path)
 }
 
+/// Directory names that only hold generated or downloaded content.
+///
+/// Watching them costs one inotify watch per directory and floods the event
+/// queue during builds and installs (a Cargo `target/` alone has >10k dirs).
+const GENERATED_DIR_NAMES: &[&str] = &[
+    "node_modules",
+    "__pycache__",
+    ".venv",
+    ".gradle",
+    ".next",
+    ".nuxt",
+    ".turbo",
+    ".pnpm-store",
+    ".parcel-cache",
+    ".tox",
+    ".mypy_cache",
+    ".pytest_cache",
+];
+
+/// Files that mark a build-output root: the Cache Directory Tagging spec
+/// (`CACHEDIR.TAG`, written by Cargo and others) and Cargo's `.rustc_info.json`,
+/// which also exists in custom `CARGO_TARGET_DIR`s without a tag.
+const GENERATED_DIR_MARKERS: &[&str] = &["CACHEDIR.TAG", ".rustc_info.json"];
+
+/// Returns true if `path` is a directory of generated content that should not be watched.
+pub fn is_generated_dir(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| GENERATED_DIR_NAMES.contains(&name))
+        || GENERATED_DIR_MARKERS
+            .iter()
+            .any(|marker| path.join(marker).is_file())
+}
+
+/// The subtree worth watching inside `root`, if `root` is not a code directory.
+///
+/// Dot-directories directly under the home directory (`~/.claude`, `~/.codex`,
+/// `~/.gemini`, ...) are registered only to load skills, but they also hold
+/// sessions, caches and temporary files that agents rewrite constantly.
+/// Only their `skills` folder is watched.
+pub fn watch_scope_for_root(root: &Path) -> Option<PathBuf> {
+    let home = dirs::home_dir()?;
+    let is_home_dot_dir = root.parent() == Some(home.as_path())
+        && root
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with('.'));
+    is_home_dot_dir.then(|| root.join("skills"))
+}
+
+/// Determines whether the filesystem watcher registered at `root` should watch `path`.
+///
+/// The watcher calls this for every directory while walking a recursive
+/// registration and for directories created later. A rejected directory is
+/// not pruned from the walk, so ancestors up to `root` are checked as well.
+pub fn should_watch_path(root: &Path, scope: Option<&Path>, path: &Path) -> bool {
+    if should_ignore_git_path(path) {
+        return false;
+    }
+    if let Some(scope) = scope {
+        if path != root && !path.starts_with(scope) {
+            return false;
+        }
+    }
+    let mut current = Some(path);
+    while let Some(directory) = current {
+        if is_generated_dir(directory) {
+            return false;
+        }
+        if directory == root || !directory.starts_with(root) {
+            break;
+        }
+        current = directory.parent();
+    }
+    true
+}
+
 pub fn path_passes_filters(path: &Path, gitignores: &[Gitignore]) -> bool {
     let to_check_path = if path.exists() {
         match dunce::canonicalize(path) {

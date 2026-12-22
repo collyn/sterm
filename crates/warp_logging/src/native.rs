@@ -500,6 +500,9 @@ fn init_internal(
         // Since we always pair an insertion with a deletion to avoid duplicate,
         // tantivy will log a lot of warnings for deleting a non-existing doc.
         .filter(Some("tantivy"), LevelFilter::Error)
+        // The file watcher debouncer warns once per event whose watch was already
+        // removed (e.g. a deleted build directory), which can be thousands per second.
+        .filter(Some("notify_debouncer_full"), LevelFilter::Error)
         .filter(
             Some("wgpu_hal"),
             // On Windows with the DX12 backend, wgpu_hal outputs a ton of WARN-level logs.
