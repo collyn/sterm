@@ -350,7 +350,6 @@ autoupdate = []
 agent_mode = []
 agent_mode_debug = []
 clear_autosuggestion_on_escape = []
-command_predictor = []
 context_line_review_comments = []
 completions_v2 = [
     "plugin_host",
@@ -365,11 +364,9 @@ crash_reporting = [
 ]
 default = [
     "agent_mode",
-    "render_continuous_block_selections_with_single_border",
     "settings_import",
     "remove_alt_screen_padding",
     "less_horizontal_terminal_padding",
-    "external_agent_mode_context",
     "shell_selector",
     "minimalist_ui",
     "avatar_in_tab_bar",
@@ -379,7 +376,6 @@ default = [
     "ai_rules",
     "suggested_rules",
     "autoupdate_ui_revamp",
-    "render_agent_mode_output_markdown",
     "command_correction_key",
     "kitty_images",
     "validate_autosuggestions",
@@ -450,11 +446,9 @@ default_adeberry_theme = []
 drag_tabs_to_windows = []
 embedded_code_review_comments = []
 ssh_tmux_wrapper = []
-ssh_enable_host_denylist_in_settings = []
 extern_plist = []
 fast_dev = ["skip_login"]
 full_screen_zen_mode = []
-grab_the_baton_editing = []
 # This feature is enabled in graphical builds of Warp, and groups together other features
 # that are not needed in headless builds. Because Cargo features are additive, the default
 # feature set is for a minimal build of Warp, and we add on GUI-specific features here.
@@ -485,7 +479,6 @@ jemalloc_with_profiling = ["jemalloc", "tikv-jemallocator/profiling"]
 jemalloc_auto_heap_profiling = ["jemalloc_with_profiling"]
 jemalloc_pprof = ["jemalloc_with_profiling", "dep:jemalloc_pprof"]
 run_generators_with_cmd_exe = []
-inline_ssh_banner = []
 kitty_images = []
 kitty_keyboard_protocol = []
 ligatures = []
@@ -507,7 +500,6 @@ local_fs = [
 ]
 markdown_tables = []
 markdown_mermaid = []
-notebook_parameter = []
 # Remote-backed tty that connects to a PTY-like interface via a server.
 remote_tty = []
 # Fix for cursor reflow bug during window resize, from Alacritty resizing logic.
@@ -522,15 +514,11 @@ plugin_host = ["dep:rquickjs", "dep:warp_js", "warp_cli/plugin_host"]
 # generated profile will be written to profile.pb in the current directory.
 # NOTE: This may slow down program execution.
 pprof_cpu_profiling = ["dep:pprof"]
-quake_mode = []
 recording_mode = []
 # This feature should only be enabled when building a release bundle with
 # the bundle script, and can be used to conditionally enable functionality
 # accordingly.
 release_bundle = ["rust-embed/debug-embed", "warp_core/release_bundle"]
-render_agent_mode_output_markdown = []
-render_continuous_block_selections_with_single_border = []
-rich_history = []
 richtext_multiselect = []
 runtime_feature_flags = []
 selectable_prompt = []
@@ -540,10 +528,9 @@ sequential_storage = []
 skip_login = []
 # This feature should only be enabled when building a self-contained binary with the bundle script.
 standalone = []
+traces = []
 prompt_suggestions_via_maa = []
-system_theme = []
 tab_close_button_on_left = []
-toggle_bootstrap_block = []
 # Feature enabled only when app is compiled for integration tests.
 integration_tests = [
     "warp_cli/integration_tests",
@@ -551,7 +538,6 @@ integration_tests = [
     "warpui/test-util",
     "warp_core/integration_tests",
 ]
-traces = []
 rect_selection = []
 alacritty_settings_import = []
 ai_rules = []
@@ -559,10 +545,8 @@ less_horizontal_terminal_padding = []
 shell_selector = []
 minimalist_ui = []
 remove_alt_screen_padding = []
-external_agent_mode_context = []
 avatar_in_tab_bar = []
 ssh_drag_and_drop = []
-permanent_autosuggestion_hint = []
 cycle_next_command_suggestion = []
 ime_marked_text = []
 iterm_images = []
@@ -575,7 +559,6 @@ agent_management_popup = []
 simulate_github_unauthed = []
 code_find_replace = []
 command_palette_file_search = []
-conversation_filter = []
 preview_channel = []
 profiles_design_revamp = []
 tabbed_editor_view = []
