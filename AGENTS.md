@@ -1,263 +1,86 @@
 # AGENTS.md
 
-> 本文件是给在本仓库中工作的 AI/自动化 agent 的导航文档。它汇总了仓库的整体架构、Cargo 工作区中每个 crate 的职责、`app/` 主二进制下各子模块的边界,以及在做改动前必须遵守的工程约定。
+> Navigation notes for AI agents working in this repository: architecture, crate map, `app/` modules and the engineering rules to follow before changing code.
 >
-> **Đang làm nhẹ STerm (nhánh `chore/lighten-sterm`):** nhiều tính năng đã bị cắt, nên bản đồ code ở mục 1–4 và 6 có thể cũ. Kiểm lại bằng CodeGraph trước khi tin. Phạm vi giữ/cắt: `docs/superpowers/specs/`.
->
-> Đã cắt (không còn trong cây): AI chat/agent tích hợp, input classifier, Warp Drive, Workflows, Env var collections, cloud notebooks, Voltron, Vim mode, shared session, tab/launch configs, MCP (kể cả `rmcp`), onboarding (crate `onboarding`), welcome tips, changelog, voice, `genai`, `computer_use`, CLI SDK (`agent run`, `model`, `whoami`, `provider`), `warp_multi_agent_api`. Bảng DB của tính năng đã cắt bị drop bởi migration `2026-12-14-000000_drop_ai_cloud_ssh_tables`. Resource center chỉ còn panel phím tắt (`ToggleKeybindingsPage`, cmd-/).
+> STerm is a trimmed fork of Warp. Removed (no longer in the tree): built-in AI chat/agent, input classifier, Warp Drive, Workflows, env var collections, cloud notebooks, Voltron, Vim mode, shared sessions, tab/launch configs, MCP, onboarding, welcome tips, changelog, voice, `genai`, `computer_use`, CLI SDK. Their database tables are dropped by migration `2026-12-14-000000_drop_ai_cloud_ssh_tables`. The resource center is only the keyboard shortcuts panel.
 >
 > **Giao diện kiểu VS Code (Dark Modern mặc định):** màu theo bề mặt trong `SurfaceColors` (`crates/warp_core/src/ui/theme/mod.rs`, accessor ở `theme/color.rs`); theme `dark_modern`/`light_modern` ở `app/src/themes/default_themes.rs`; font mặc định theo nền tảng ở `app/src/settings/font_stack.rs`; tab ngang mặc định, mỗi file là một tab (`open_code`, `preview_tab_index`, `tab_titles` trong `app/src/tab.rs`); activity bar `app/src/workspace/view/activity_bar.rs`, status bar `.../status_bar.rs`, breadcrumb `app/src/code/breadcrumbs.rs`. Spec/plan: `docs/superpowers/specs|plans/2026-12-14-vscode-like-ui*`.
 
 ---
 
-## 1. 仓库总览
+## 1. Overview
 
-Warp 是一个以 Rust 为主的 **agentic 终端 / 开发环境**:在一个自研 UI 框架(WarpUI)上,集成了终端模拟、AI Agent、云同步(Drive)、代码评审、补全、Notebook、设置、IPC 等能力。
+A Rust terminal and lightweight code editor built on an in-house UI framework (WarpUI). The layout follows VS Code: file tree, file tabs, code editor and a terminal panel.
 
-顶层目录:
+| Directory | Purpose |
+|---|---|
+| `app/` | Main crate (`warp`, binary `sterm`): views, wiring, persistence, platform glue |
+| `crates/` | Library crates |
+| `command-signatures-v2/`, `crates/command-signatures-v2` | Command signature data for completions |
+| `script/` | Bootstrap, build, bundle and presubmit scripts |
+| `resources/` | Linux packaging files |
+| `vendor/cosmic-text` | Patched text shaping (OpenType features) |
+| `website/` | Project website |
+| `docs/superpowers/` | Specs, plans and test baselines |
 
-| 目录 | 作用 |
-|------|------|
-| `app/` | 主二进制 crate(`warp`),装配所有子系统、UI、数据库迁移、平台粘合层 |
-| `crates/` | 67 个工作区成员,按职责拆分的库 crate |
-| `command-signatures-v2/` | 独立子项目(在 nextest 运行时被 `--exclude`) |
-| `script/` | 跨平台 bootstrap、构建、presubmit 脚本 |
-| `resources/` | 字体、图标、shell 集成脚本、shaders 等运行时资源 |
-| `docker/` | 容器化构建相关 |
-| `specs/` | 产品/技术 spec 文档 |
-| `.agents/skills`, `.claude/skills` | agent 工作流的 skill 描述(创建 PR、修复错误、特性灰度等) |
-| `.warp/`, `.config/`, `.cargo/`, `.vscode/` | 各类工具配置 |
+Cargo workspace with `resolver = "2"`. `default-members` is a subset; `serve-wasm` and `integration` are not in it. `Cargo.lock` is not tracked.
 
-构建系统:Cargo workspace,`resolver = "2"`,`default-members` 故意收敛到经常需要编译/测试的子集(见 `Cargo.toml`)。`serve-wasm` 与 `integration` 默认不在 `default-members` 内。
-
-许可证拆分:
-- `crates/warpui` 与 `crates/warpui_core` → MIT
-- 其余 → AGPL-3.0-only
+Licenses: `crates/warpui` and `crates/warpui_core` are MIT, everything else AGPL-3.0-only.
 
 ---
 
-## 2. 顶层架构分层
-
-从底向上大致是 4 层。在新增代码或定位 bug 时,先确定改动属于哪一层,**不要跨层倒挂依赖**。
+## 2. Layers
 
 ```
-app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图根)
+app/                        views, wiring, platform glue
   ↑
-产品域 crate:ai / computer_use / vim / onboarding /
-              warp_completer / lsp / languages / code-review …
+feature crates              warp_completer, languages, repo_metadata, remote_server, ai
   ↑
-框架 crate:warpui / warpui_core / warpui_extras / editor /
-            ui_components / sum_tree / syntax_tree
+framework crates            warpui, warpui_core, warpui_extras, editor, ui_components, sum_tree, syntax_tree
   ↑
-基础设施 crate:warp_core / warp_util / http_client /
-                websocket / ipc / jsonrpc / persistence / graphql /
-                managed_secrets / virtual_fs / watcher / asset_cache …
+infrastructure crates       warp_core, warp_util, command, http_client, websocket, ipc, persistence, virtual_fs, watcher
 ```
 
-关键架构模式:
+Do not add dependencies that point upwards.
 
-1. **Entity-Handle 系统**:`App` 全局拥有所有 view/model entity,View 之间通过 `ViewHandle<T>` 引用,而不是直接拥有。
-2. **Element / Action**:UI 由声明式 Element 树 + Action 事件系统组成(Flutter 风格)。
-3. **跨平台**:macOS / Windows / Linux 原生实现 + WASM 目标;平台代码用 `#[cfg(...)]` 隔离。
-4. **AI 集成**:Agent Mode 与上下文索引,代码集中在 `app/src/ai`(389 文件)与 `crates/ai`。
-5. **云同步**:`Drive` 让对象在多设备同步,见 `app/src/drive` 与 `crates/warp_files`。
-6. **Feature Flag**:运行时灰度优先于 `#[cfg]`,枚举定义在 `crates/warp_core/src/features.rs`。
+- **Entity-Handle:** `App` owns all views and models; views refer to each other through `ViewHandle<T>`.
+- **Element / Action:** declarative element tree plus actions.
+- **Platforms:** macOS, Windows, Linux and WASM, separated with `#[cfg(...)]`. Only Linux is built and tested in this fork.
+- **Feature flags:** prefer runtime flags (`crates/warp_core/src/features.rs`) over `#[cfg]`.
 
 ---
 
-## 3. `crates/` 一览
+## 3. Crates
 
-下表按主题分组列出全部 67 个 crate。每行只写**一句话职责**;要看实现细节,直接打开对应 `crates/<name>/src/lib.rs`(很多 crate 在 `lib.rs` 顶部有 `//!` 模块文档)。
-
-### 3.1 UI 框架 / 视图层
-
-| Crate | 职责 |
-|-------|------|
-| `warpui_core` | WarpUI 框架核心(MIT):`App` / `Entity` / `ViewHandle` / `AppContext` 等基础设施 |
-| `warpui` | WarpUI 上层组件、Element 树、布局、渲染管线(MIT) |
-| `warpui_extras` | WarpUI 的可选扩展件,默认不启用全部 features |
-| `ui_components` | 跨视图复用的高层组件库(按钮、输入、列表、模态等) |
-| `editor` (`warp_editor`) | 文本编辑器:缓冲区、选择、光标、键映射、撤销栈 |
-| `sum_tree` | 持久化平衡 B-树,编辑器 / Notebook / 大列表的核心数据结构 |
-| `syntax_tree` | Tree-sitter 封装与语法高亮支持 |
-| `markdown_parser` | Markdown 解析(用于 AI 消息、文档视图、Notebook 等) |
-| `vim` | Vim 模式键绑定与操作语义 |
-| `voice_input` | 语音输入支持 |
-
-### 3.2 终端
-
-| Crate | 职责 |
-|-------|------|
-| `warp_terminal` | 终端模拟核心:PTY 管理、ANSI/VT 解析、grid、滚动、shell 集成钩子 |
-| `input_classifier` | 终端输入意图分类(纯命令 / 自然语言 / AI Prompt) |
-| `natural_language_detection` | 自然语言识别(配合 `input_classifier`) |
-
-### 3.3 AI / Agent
-
-| Crate | 职责 |
-|-------|------|
-| `ai` | AI 模型客户端、Prompt 编排、Agent 协议、工具调用框架 |
-| `computer_use` | "Computer Use" 工具能力(截屏、点击、键入等)的 Rust 端实现 |
-| `command-signatures-v2` | 命令签名 v2(给 AI 用的命令分类元数据);独立项目,不进入主工作区测试集 |
-| `onboarding` | 新用户引导流程数据/状态 |
-
-### 3.4 网络 / 协议 / IPC
-
-| Crate | 职责 |
-|-------|------|
-| `http_client` | 工作区统一 HTTP 客户端封装 |
-| `http_server` | 内嵌 HTTP server(本地 RPC、登录回调等) |
-| `websocket` | 原生与 WASM 共用的 WebSocket 抽象,适配 `graphql_ws_client` |
-| `ipc` | 通用类型化 IPC 请求/响应协议(进程间) |
-| `jsonrpc` | JSON-RPC 实现 |
-| `lsp` | Language Server Protocol 客户端实现 |
-| `remote_server` | 远端 sshd 模式下的服务端逻辑 |
-| `serve-wasm` | 把 WASM 构建产物 host 出来的辅助 server(默认不参与编译) |
-| `firebase` | Firebase 客户端工具(Crash/分析等渠道) |
-
-### 3.5 持久化 / 文件 / 资源
-
-| Crate | 职责 |
-|-------|------|
-| `persistence` | Diesel + SQLite 持久层基础;**migrations 在 `app/migrations/`,schema 在 `app/src/persistence/schema.rs`** |
-| `warp_files` | Drive 文件、Workflow、Notebook 等可同步文件对象 |
-| `virtual_fs` | 抽象文件系统(测试用 mock 与生产用真实 FS 同接口) |
-| `repo_metadata` | 仓库元数据:文件树构建、`.gitignore` 处理、文件系统监听 |
-| `watcher` | 文件系统监视器(对 `notify` 的封装) |
-| `asset_cache` | 资源磁盘/内存缓存 |
-| `asset_macro` | `bundled!` / `theme!` 等资源引用宏 |
-| `managed_secrets` / `managed_secrets_wasm` | Keychain / DPAPI / Linux Keyring 抽象 + WASM 代理 |
-
-### 3.6 配置 / 设置
-
-| Crate | 职责 |
-|-------|------|
-| `settings` | 设置存储与变更分发 |
-| `settings_value` | `SettingsValue` trait:控制 TOML 序列化语义 |
-| `settings_value_derive` | `#[derive(SettingsValue)]` 过程宏(枚举变体转 snake_case 等) |
-| `warp_features` | Feature flag 高层 API(消费者侧) |
-| `channel_versions` | 发布通道(stable/preview/dogfood)与版本对比 |
-
-### 3.7 命令 / 补全 / 语言
-
-| Crate | 职责 |
-|-------|------|
-| `command` | 跨平台进程派生的安全封装,**特别处理 Windows 的 `no_window` 标志**;新派生子进程一律走这里 |
-| `warp_completer` | 补全引擎(支持 `--features v2`) |
-| `languages` | 语言/扩展名/Tree-sitter grammar 注册 |
-| `warp_ripgrep` | 给 `warp_cli` 用的 ripgrep 薄封装 |
-| `warp_cli` | 二进制内的 CLI 子命令解析(`warp <subcmd>`) |
-| `fuzzy_match` | 模糊匹配 + glob 风格通配,用于路径搜索与命令面板 |
-
-### 3.8 平台 / 系统服务
-
-| Crate | 职责 |
-|-------|------|
-| `app-installation-detection` | 检测系统中已安装的 app(用于 launcher 联动) |
-| `prevent_sleep` | 抑制休眠(长任务/AI Agent 期间) |
-| `isolation_platform` | 在 Docker / GitHub Actions 等沙箱中运行的兼容层 |
-| `node_runtime` | 自动安装/管理 Node.js 与 npm(macOS/Linux/Windows × 多架构) |
-| `warp_js` | 在 Rust 侧操作 JavaScript 值/函数的助手抽象 |
-
-### 3.9 通用工具 / 通信
-
-| Crate | 职责 |
-|-------|------|
-| `warp_core` | 工作区内最底层的"core":平台抽象、`features.rs` 中 `FeatureFlag` 枚举与 `DOGFOOD/PREVIEW/RELEASE_FLAGS` |
-| `warp_util` | 跨多个 crate 复用的通用工具函数 |
-| `warp_logging` | 日志配置统一入口 |
-| `simple_logger` | 给 `remote_server` 等 stderr-only 进程用的简易异步文件日志 |
-| `warp_web_event_bus` | Web 端事件总线(给嵌入的 web view) |
-| `field_mask` | gRPC/Proto 风格 FieldMask 工具 |
-| `string-offset` | 偏移量基础类型(byte/char/utf16) |
-| `handlebars` | Handlebars 模板引擎封装 |
-| `integration` | 集成测试框架,只用于测试 |
-
-> 命名小坑:`crates/editor` 的 package 名是 `warp_editor`;`crates/isolation_platform` 是 `warp_isolation_platform`;`crates/managed_secrets` 是 `warp_managed_secrets`;`crates/virtual_fs` 是 `virtual-fs`(短横线);`crates/string-offset` 是 `string-offset`(短横线)。
+| Group | Crates |
+|---|---|
+| UI | `warpui_core`, `warpui`, `warpui_extras`, `ui_components` |
+| Editor and text | `editor` (package `warp_editor`), `sum_tree`, `syntax_tree` (Tree-sitter), `markdown_parser`, `languages`, `string-offset` |
+| Terminal | `warp_terminal` (PTY, ANSI/VT, grid), `warp_completer` (also built with `--features v2`), `command-signatures-v2` |
+| Files | `repo_metadata` (file tree, ignore rules, watching), `warp_files`, `watcher`, `virtual_fs` (package `virtual-fs`), `warp_ripgrep`, `fuzzy_match` |
+| Network and IPC | `http_client`, `http_server`, `websocket`, `ipc`, `remote_server` (SSH remote), `serve-wasm` |
+| Storage and settings | `persistence` (Diesel + SQLite), `settings`, `settings_value`, `settings_value_derive`, `asset_cache`, `asset_macro`, `managed_secrets` |
+| Platform | `command` (process spawning), `app-installation-detection`, `isolation_platform`, `prevent_sleep`, `warp_js` |
+| Shared | `warp_core` (platform basics, feature flags), `warp_features`, `warp_util`, `warp_logging`, `simple_logger`, `channel_versions`, `handlebars`, `warp_cli`, `warp_web_event_bus`, `ai` (diff validation and review comments only) |
+| Tests | `integration` |
 
 ---
 
-## 4. `app/` 子模块导航
+## 4. `app/src/` modules
 
-`app/src/` 下平铺了 60+ 个产品域目录,每个目录大致对应一条产品功能线。以下按主题分组,括号内是大致 `.rs` 文件数,用于估计模块体量:
+| Area | Modules |
+|---|---|
+| Entry and global state | `bin/` (`sterm`, `generate_settings_schema`), `lib.rs`, `app_state.rs`, `root_view.rs`, `i18n.rs` (strings in `app/i18n/`) |
+| Workspace layout | `workspace/` (activity bar, status bar, tabs), `pane_group/`, `tab.rs`, `menu.rs`, `modal.rs` |
+| Terminal | `terminal/` (largest tree), `default_terminal/`, `completer/`, `context_chips/`, `prompt/`, `suggestions/` |
+| Editor and code | `editor/` (input editor), `code/` (file editor, file tree, breadcrumbs, minimap), `code_review/` (source control and diffs), `notebooks/` (rendered Markdown; keep `notebooks/file`) |
+| Search | `search/` (command palette, files, history) |
+| Settings and look | `settings/`, `settings_view/`, `themes/`, `appearance.rs`, `user_config/` |
+| Persistence | `persistence/` (migrations live in `crates/persistence/migrations/`) |
+| Remote and system | `remote_server/`, `server/` (telemetry and shared types), `auth/`, `workspaces/`, `uri/`, `platform/`, `system/`, `autoupdate/`, `crash_reporting/` |
+| Tests | `integration_testing/`, `test_util/` |
 
-### 4.1 启动 / 装配 / 全局
-- `bin/` (7) — 多个二进制入口(主程序、附带工具)。
-- `lib.rs` / `app_state.rs` / `app_state_tests.rs` — 应用状态根。
-- `app_menus.rs`, `app_services/`, `app_id_test.rs`
-- `appearance.rs`, `gpu_state.rs`, `font_fallback.rs`, `global_resource_handles.rs`
-- `dynamic_libraries.rs`, `alloc.rs`, `tracing.rs`, `profiling.rs`
-- `crash_recovery.rs`, `crash_reporting/` (4)
-- `features.rs` — `app/` 内对 `warp_core::FeatureFlag` 的消费;新增 flag 时通常需要在两处都接好。
-- `channel.rs`, `download_method.rs`, `autoupdate/` (8)
-
-### 4.2 终端
-- `terminal/` (427) — 主体:shell 进程、PTY、grid、blocks、shell 集成、命令执行、I/O 流水线。
-- `default_terminal/` (2) — 默认终端启动逻辑。
-- `shell_indicator.rs`, `prefix.rs` / `prefix_test.rs`(命令前缀解析),`vim_registers.rs`
-
-### 4.3 AI / Agent
-- `ai/` (389) — 包含 Agent UI、对话模型、Agent 管理、工具/MCP、Cloud Agent、Plan/Diff 视图、artifacts、blocklist、execution profiles 等。**这是仓库最大的子树**,改动前先在该目录内 grep 具体子主题(`agent_*`, `conversation_*`, `cloud_agent_*`, `mcp`, `tool_*`)。
-- `ai_assistant/` (9) — 旧版 AI 辅助入口/适配。
-- `chip_configurator/`, `context_chips/` (22) — Agent 上下文 chip 选择/构造。
-- `coding_entrypoints/` (5), `coding_panel_enablement_state.rs`
-- `prompt/` (2), `tips/` (3), `voice/` (2), `completer/` (3)
-
-### 4.4 编辑器 / 代码 / Review
-- `editor/` (38) — 主编辑器集成。
-- `code/` (52) — 代码视图、diff、navigation。
-- `code_review/` (36) — Code Review 流。
-- `notebooks/` (30), `workflows/` (22)
-
-### 4.5 搜索
-- `search/` (172) — 多目标搜索(文件、命令、Agent 历史等)。
-- `search_bar.rs`
-
-### 4.6 服务端通信 / Drive / 同步
-- `server/` (55) — 与 warp 后端的 HTTP/WS 交互(对应本地开发模式 `with_local_server`)。
-- `drive/` (45) — 云端对象同步入口。
-- `cloud_object/` (12) — 云对象抽象层(workflow、notebook 等)。
-- `remote_server/` (5) — 客户端侧连接 remote 模式 sshd 的 glue。
-
-### 4.7 设置 / 用户配置 / 主题 / Onboarding
-- `settings/` (46), `settings_view/` (63)
-- `user_config/` (6), `themes/` (11), `appearance.rs`
-- `experiments/` (7), `tab_configs/` (15), `launch_configs/` (4)
-- `tips/`, `banner/` (3), `quit_warning/` (1), `wasm_nux_dialog.rs`, `referral_theme_status.rs`
-
-### 4.8 认证 / 计费 / 使用量
-- `auth/` (22) — 登录、token、SSO。
-- `billing/` (3), `pricing/` (1), `usage/` (1), `reward_view.rs`
-
-### 4.9 持久化
-- `persistence/` (9) — Diesel migrations 装配、`schema.rs`(由 Diesel 生成)、迁移运行器。
-- 迁移文件在仓库 `migrations/` 顶级目录(由 Diesel CLI 管理)。
-
-### 4.10 平台 / 系统集成
-- `platform/` (2), `system/` (3) / `system.rs`
-- `login_item/` (3), `antivirus/` (3), `network.rs`
-- `external_secrets/` (1), `env_vars/` (14)
-- `keyboard.rs` / `keyboard_test.rs`, `safe_triangle.rs` / `safe_triangle_tests.rs`(菜单悬停安全三角)
-
-### 4.11 视图根 / 面板 / 通用 UI
-- `root_view.rs` / `root_view_tests.rs`
-- `pane_group/` (35) — 分屏分块布局。
-- `tab.rs`, `command_palette.rs`, `modal.rs`, `menu.rs` / `menu_test.rs`
-- `palette.rs`, `notification.rs`, `resource_center/` (10)
-- `view_components/` (20), `ui_components/` (14)
-- `workspace/` (54), `workspaces/` (10), `voltron.rs`(多窗口/多 workspace 协调)
-- `session_management.rs`, `undo_close/` (3), `word_block_editor.rs`
-- `suggestions/` (2), `input_suggestions.rs` / `input_suggestions_test.rs`
-- `plugin/` (21) — 插件系统接入。
-- `uri/` (7) — `warp://` URL 处理。
-- `debug_dump.rs`, `debounce.rs`, `interval_timer.rs`, `throttle.rs`
-- `linear.rs`, `resource_limits.rs`, `warp_managed_paths_watcher.rs`
-- `preview_config_migration.rs` / `preview_config_migration_tests.rs`
-- `window_settings.rs`, `projects.rs`
-
-### 4.12 测试基建
-- `integration_testing/` (79) — 端到端集成测试支撑。
-- `test_util/` (6) — 单元测试公共 util。
+`app/src/ai/` only holds small helpers the terminal still uses (API errors, block context, control code parsing, loading indicator).
 
 ---
 
@@ -298,7 +121,7 @@ app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图
 
 ### 5.5 数据库
 - ORM:Diesel + SQLite。
-- 新增/改 schema 必须走 migration:在 `migrations/` 加新目录(`up.sql` / `down.sql`),不要手改 `app/src/persistence/schema.rs`(由 `diesel print-schema` 生成)。
+- 新增/改 schema 必须走 migration:在 `crates/persistence/migrations/` 加新目录(`up.sql` / `down.sql`),不要手改 `app/src/persistence/schema.rs`(由 `diesel print-schema` 生成)。
 
 ### 5.6 测试
 - Hồi quy: `.agents/skills/sterm-safe-change/run-tests.sh <thư-mục-kết-quả>`, rồi so với mốc trong `docs/superpowers/baselines/`.
@@ -329,24 +152,20 @@ app/  (主二进制:装配、入口、平台粘合、持久化迁移、UI 视图
 
 ---
 
-## 6. 常用入口速查
+## 6. Where to start
 
-| 想做的事 | 起点 |
-|---------|------|
-| 改终端 grid / shell 集成 | `crates/warp_terminal/src/`,联动 `app/src/terminal/` |
-| 改 Agent UI / 对话 | `app/src/ai/` 内按 `agent_*` / `conversation_*` 分主题 grep |
-| 改命令补全 | `crates/warp_completer/`(注意 `--features v2`) |
-| 改 AI 模型 / 工具调用协议 | `crates/ai/` |
-| 加新设置项 | `crates/settings_value*`、`crates/settings`,UI 在 `app/src/settings_view/` |
-| 加 Feature Flag | `crates/warp_core/src/features.rs` + 使用点 |
-| 改云端同步对象 | `crates/warp_files` + `app/src/drive/` + `app/src/cloud_object/` |
-| 改持久化结构 | `migrations/` 加迁移 + `crates/persistence` |
-| 加新二进制工具 | `app/src/bin/` |
-| 平台特定代码 | 用 `#[cfg(target_os = "...")]`,UI 平台胶水在 `app/src/platform/` |
-| Vim 模式 | `crates/vim` + `app/src/vim_registers.rs` |
-| Notebook / Workflow | `app/src/notebooks/`、`app/src/workflows/`、`crates/warp_files` |
-| 跨平台进程派生 | `crates/command` |
-| 文件搜索 / 监听 | `crates/repo_metadata`、`crates/watcher`、`crates/warp_ripgrep` |
+| Task | Start here |
+|---|---|
+| Terminal grid, shell integration | `crates/warp_terminal/src/`, `app/src/terminal/` |
+| Completions | `crates/warp_completer/` |
+| Code editor, minimap, git gutter | `app/src/code/editor/` |
+| File tree and folder icons | `app/src/code/file_tree/`, `app/src/code/material_folder_icons.rs` (generated by `script/sync_material_folder_icons.py`) |
+| Theme colors | `crates/warp_core/src/ui/theme/`, `app/src/themes/` |
+| New setting | `crates/settings`, UI in `app/src/settings_view/` |
+| Feature flag | `crates/warp_core/src/features.rs` |
+| Database change | `crates/persistence/migrations/` |
+| Process spawning | `crates/command` |
+| File search and watching | `crates/repo_metadata`, `crates/watcher`, `crates/warp_ripgrep` |
 
 ---
 
