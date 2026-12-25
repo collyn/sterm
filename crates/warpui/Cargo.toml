@@ -32,7 +32,6 @@ anyhow.workspace = true
 bytemuck = { workspace = true, features = ["derive"], optional = true }
 cfg-if.workspace = true
 dashmap.workspace = true
-derive_more.workspace = true
 futures.workspace = true
 futures-util.workspace = true
 instant.workspace = true
@@ -55,7 +54,6 @@ wgpu = { workspace = true, optional = true }
 [dev-dependencies]
 asset_cache.workspace = true
 env_logger.workspace = true
-futures-timer = "3.0.2"
 image = { workspace = true, default-features = false, features = ["png"] }
 rust-embed.workspace = true
 warpui = { workspace = true, features = ["test-util"] }
