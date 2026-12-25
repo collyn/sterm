@@ -55,7 +55,6 @@ const PALETTE_LIST_SAVE_POSITION_ID: &str = "welcome_palette:list";
 const MAX_SEARCH_RESULTS: usize = 250;
 
 const MAX_PROJECTS_IN_ZERO_STATE: usize = 4;
-const MAX_ITEMS_IN_ZERO_STATE: usize = 5;
 
 #[derive(Debug)]
 pub enum Action {

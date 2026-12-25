@@ -60,12 +60,6 @@ pub struct TabSnapshot {
     pub right_panel: Option<RightPanelSnapshot>,
 }
 
-impl TabSnapshot {
-    pub(crate) fn color(&self) -> Option<AnsiColorIdentifier> {
-        self.selected_color.resolve(self.default_directory_color)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 #[allow(
     clippy::large_enum_variant,

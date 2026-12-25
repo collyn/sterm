@@ -12,7 +12,6 @@ use walkdir::{DirEntry, WalkDir};
 use crate::themes::theme::{ThemeKind, WarpTheme, WarpThemeConfig};
 
 const CONFIG_FILE_SUFFIXES: &[&str] = &[".yaml", ".yml"];
-const TOML_CONFIG_FILE_SUFFIX: &str = ".toml";
 
 fn get_file_name(item: &DirEntry) -> Option<String> {
     match item.metadata() {
@@ -35,15 +34,6 @@ where
     Ok(u)
 }
 
-pub fn from_toml<R>(path: PathBuf) -> anyhow::Result<R>
-where
-    R: DeserializeOwned,
-{
-    let contents = fs::read_to_string(path.as_path())?;
-    let u: R = toml::from_str(&contents)?;
-    Ok(u)
-}
-
 /// Deserializes a `DirEntry` into an object of type `G` if the file is a valid
 /// config file containing a single item.
 fn parse_single_item_file<T, F, G>(item: &DirEntry, post_deserialize_fn: F) -> Option<G>
@@ -56,46 +46,6 @@ where
             let parsed = from_yaml::<T>(item.path().into());
             match parsed {
                 Ok(parsed) => return Some(post_deserialize_fn(file_name, parsed)),
-                Err(e) => {
-                    log::warn!("Failed to parse config file at {file_name:?} with error: {e:?}")
-                }
-            }
-        }
-    }
-    None
-}
-
-fn from_multi_doc_yaml<R>(path: PathBuf) -> anyhow::Result<Vec<R>>
-where
-    R: DeserializeOwned,
-{
-    let file = fs::File::open(path.as_path())?;
-    let reader = std::io::BufReader::new(file);
-
-    serde_yaml::Deserializer::from_reader(reader)
-        .map(|document| R::deserialize(document).map_err(Into::into))
-        .collect()
-}
-
-/// Deserializes a `DirEntry` into an object of type `Vec<G>` if the file is a
-/// valid config file containing one or more items.
-fn parse_multi_item_file<T, F, G>(item: &DirEntry, post_deserialize_fn: F) -> Option<Vec<G>>
-where
-    F: Fn(String, T) -> G,
-    T: DeserializeOwned,
-{
-    if let Some(file_name) = get_file_name(item) {
-        if is_config_file(&file_name) {
-            let parsed = from_multi_doc_yaml::<T>(item.path().into());
-            match parsed {
-                Ok(parsed) => {
-                    return Some(
-                        parsed
-                            .into_iter()
-                            .map(|val| post_deserialize_fn(file_name.clone(), val))
-                            .collect_vec(),
-                    );
-                }
                 Err(e) => {
                     log::warn!("Failed to parse config file at {file_name:?} with error: {e:?}")
                 }
@@ -176,18 +126,6 @@ pub(super) fn is_config_file(file_name: &str) -> bool {
     CONFIG_FILE_SUFFIXES
         .iter()
         .any(|&suffix| file_name.ends_with(suffix))
-}
-
-/// Must end with `.toml`
-pub(super) fn is_toml_file(file_name: &str) -> bool {
-    file_name.ends_with(TOML_CONFIG_FILE_SUFFIX)
-}
-
-/// Must have a name beyond the suffix
-pub(super) fn has_name(file_name: &str) -> bool {
-    CONFIG_FILE_SUFFIXES
-        .iter()
-        .all(|&suffix| file_name != suffix && !file_name.is_empty())
 }
 
 #[cfg(test)]

@@ -1,5 +1,4 @@
 #![allow(dead_code)]
-
 use crate::terminal::model::index::Point;
 use anyhow::anyhow;
 use itertools::Itertools;
@@ -197,10 +196,6 @@ impl RangeInModel for &mut Secret {
 pub type SecretAndHandle<'a> = (SecretHandle, &'a Secret);
 
 impl Secret {
-    pub(super) fn set_is_obfuscated(&mut self, is_obfuscated: IsObfuscated) {
-        self.is_obfuscated = is_obfuscated
-    }
-
     pub fn is_obfuscated(&self) -> bool {
         matches!(self.is_obfuscated, IsObfuscated::Yes)
     }

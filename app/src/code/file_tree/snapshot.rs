@@ -201,11 +201,6 @@ impl FileTreeSnapshot {
         snapshot
     }
 
-    /// Returns the root path of this file tree.
-    pub fn root_path(&self) -> &Arc<Path> {
-        &self.root_path
-    }
-
     /// Returns the total number of entries.
     #[cfg(test)]
     pub fn len(&self) -> usize {
@@ -297,25 +292,6 @@ impl FileTreeSnapshot {
         }
     }
 
-    /// Renames an entry from old_path to new_path, preserving its properties.
-    pub fn rename_entry(&mut self, old_path: &Path, new_path: &Path) {
-        let Some(old_entry) = self.entry_for_path(old_path).cloned() else {
-            return;
-        };
-
-        // Remove the old entry
-        self.remove_entry(old_path);
-
-        // Create a new entry at the new path with the same properties
-        let new_entry = FileEntry {
-            path: Arc::from(new_path),
-            kind: old_entry.kind,
-            ignored: old_entry.ignored,
-            loaded: old_entry.loaded,
-        };
-        self.insert_entry(new_entry);
-    }
-
     /// Expands a directory by marking it as loaded.
     pub fn expand_directory(&mut self, path: &Path) -> Option<()> {
         let entry = self.entry_for_path(path)?.clone();
@@ -329,37 +305,6 @@ impl FileTreeSnapshot {
         };
         self.insert_entry(updated);
         Some(())
-    }
-
-    /// Populates a directory with its children from the filesystem.
-    /// This scans the directory and adds all immediate children.
-    #[cfg(feature = "local_fs")]
-    pub fn load_directory_children(
-        &mut self,
-        dir_path: &Path,
-        check_ignored: impl Fn(&Path) -> bool,
-    ) -> std::io::Result<()> {
-        use std::fs;
-
-        // Mark directory as loaded
-        self.expand_directory(dir_path);
-
-        // Read directory contents
-        for entry in fs::read_dir(dir_path)? {
-            let entry = entry?;
-            let path = entry.path();
-            let is_dir = entry.file_type()?.is_dir();
-            let ignored = check_ignored(&path);
-
-            let file_entry = if is_dir {
-                FileEntry::directory(Arc::from(path.as_path()), ignored, false)
-            } else {
-                FileEntry::file(Arc::from(path.as_path()), ignored)
-            };
-            self.insert_entry(file_entry);
-        }
-
-        Ok(())
     }
 }
 

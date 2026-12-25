@@ -18,8 +18,8 @@ use super::keybindings::KeyBindingModifyingState;
 #[cfg(feature = "local_tty")]
 use super::settings_page::render_sub_sub_header;
 use super::settings_page::{
-    add_setting, build_reset_button, render_body_item_label, render_dropdown_item_label, Category,
-    LocalOnlyIconState, MatchData, PageType, SettingsWidget, TOGGLE_BUTTON_RIGHT_PADDING,
+    add_setting, build_reset_button, render_dropdown_item_label, Category, LocalOnlyIconState,
+    MatchData, PageType, SettingsWidget,
 };
 use super::settings_page::{
     render_body_item, render_dropdown_item, AdditionalInfo, SettingsPageMeta,
@@ -3879,47 +3879,6 @@ impl FeaturesPageView {
             ));
         })
         .with_cursor(Cursor::PointingHand)
-        .finish()
-    }
-
-    fn render_setting_subgroup_item(
-        &self,
-        appearance: &Appearance,
-        local_only_icon_state: LocalOnlyIconState,
-        switch: Box<dyn Element>,
-        label_text: String,
-    ) -> Box<dyn Element> {
-        Container::new(
-            Flex::row()
-                .with_child(
-                    Shrinkable::new(
-                        1.0,
-                        Container::new(
-                            Align::new(render_body_item_label::<FeaturesPageAction>(
-                                label_text,
-                                None,
-                                None,
-                                local_only_icon_state,
-                                ToggleState::Enabled,
-                                appearance,
-                            ))
-                            .left()
-                            .finish(),
-                        )
-                        .with_padding_top(5.)
-                        .finish(),
-                    )
-                    .finish(),
-                )
-                .with_child(
-                    Container::new(switch)
-                        .with_padding_right(TOGGLE_BUTTON_RIGHT_PADDING)
-                        .finish(),
-                )
-                .finish(),
-        )
-        .with_padding_top(4.)
-        .with_padding_bottom(4.)
         .finish()
     }
 }

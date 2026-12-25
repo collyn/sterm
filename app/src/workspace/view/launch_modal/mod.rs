@@ -3,7 +3,7 @@ pub mod cta_button;
 
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
-use crate::view_components::action_button::{ActionButton, PrimaryTheme, SecondaryTheme};
+use crate::view_components::action_button::ActionButton;
 use crate::workspace::view::launch_modal::cta_button::{CTAButton, CTAButtonAction};
 use markdown_parser::{parse_markdown, FormattedText, FormattedTextLine};
 use pathfinder_color::ColorU;
@@ -19,48 +19,12 @@ use warpui::elements::{
     Shrinkable, SizeConstraintCondition, SizeConstraintSwitch, Stack,
 };
 use warpui::fonts::Weight;
-use warpui::keymap::FixedBinding;
 use warpui::platform::Cursor;
 use warpui::presenter::ChildView;
 use warpui::ui_components::components::UiComponent;
 use warpui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
-
-pub fn init<S: Slide>(app: &mut AppContext) {
-    use warpui::keymap::macros::*;
-
-    app.register_fixed_bindings([
-        FixedBinding::new("escape", LaunchModalAction::<S>::Close, id!("LaunchModal")),
-        FixedBinding::new(
-            "enter",
-            LaunchModalAction::<S>::NextSlide,
-            id!("LaunchModal"),
-        ),
-        FixedBinding::new(
-            "left",
-            LaunchModalAction::<S>::PrevSlide,
-            id!("LaunchModal"),
-        ),
-        FixedBinding::new(
-            "right",
-            LaunchModalAction::<S>::NextSlide,
-            id!("LaunchModal"),
-        ),
-        FixedBinding::new("up", LaunchModalAction::<S>::PrevSlide, id!("LaunchModal")),
-        FixedBinding::new(
-            "down",
-            LaunchModalAction::<S>::NextSlide,
-            id!("LaunchModal"),
-        ),
-    ]);
-}
-
-/// Configuration for an optional checkbox displayed in the modal's control panel.
-pub struct CheckboxConfig {
-    pub label: &'static str,
-    pub description: &'static str,
-}
 
 pub trait Slide:
     'static + Send + Sync + std::fmt::Debug + PartialEq + Eq + std::hash::Hash + Copy + Clone
@@ -69,11 +33,9 @@ where
 {
     fn modal_title(&self) -> String;
     fn modal_subtext_paragraphs(&self) -> Vec<FormattedTextLine>;
-    fn first() -> Self;
     fn next(&self) -> Option<Self>;
     fn prev(&self) -> Option<Self>;
     fn display_text(&self) -> Option<&'static str>;
-    fn short_label(&self) -> &'static str;
     fn title(&self) -> &'static str;
     fn title_icon(&self) -> Option<Icon>;
     fn content(&self) -> &'static str;
@@ -85,18 +47,6 @@ where
     /// When Some, a secondary button is rendered alongside the primary CTA.
     fn secondary_cta_button(&self) -> Option<CTAButton<Self>> {
         None
-    }
-
-    /// Returns an optional checkbox configuration for the modal.
-    /// When Some, a checkbox is rendered at the bottom of the control panel.
-    fn checkbox_config(&self) -> Option<CheckboxConfig> {
-        None
-    }
-
-    /// Returns whether the checkbox should be shown.
-    /// This is checked in addition to checkbox_config() returning Some.
-    fn should_show_checkbox(&self, _app: &AppContext) -> bool {
-        false
     }
 
     /// Called when the modal is closed via the X button or esc or close CTA.
@@ -138,20 +88,6 @@ pub struct LaunchModal<S: Slide> {
 }
 
 impl<S: Slide> LaunchModal<S> {
-    pub fn new(ctx: &mut ViewContext<Self>) -> Self {
-        let next_button = ctx.add_view(|_| ActionButton::new("", PrimaryTheme));
-        let secondary_button = ctx.add_view(|_| ActionButton::new("", SecondaryTheme));
-
-        let mut me = LaunchModal {
-            slide: S::first(),
-            next_button,
-            secondary_button,
-            state_handles: Default::default(),
-        };
-        me.update_buttons_based_on_slide(ctx);
-        me
-    }
-
     fn update_buttons_based_on_slide(&mut self, ctx: &mut ViewContext<Self>) {
         self.next_button
             .update(ctx, |next_button, ctx| match self.slide.cta_button() {

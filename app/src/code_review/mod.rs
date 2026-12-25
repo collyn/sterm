@@ -44,13 +44,6 @@ pub struct CodeReviewPanelArg {
     pub cli_agent: Option<CLIAgent>,
 }
 
-/// Scope for diff set context attachment
-#[derive(Clone, Debug, PartialEq)]
-pub enum DiffSetScope {
-    All,
-    File(PathBuf),
-}
-
 /// Register keybindings for code review functionality.
 pub fn init(app: &mut AppContext) {
     app.register_editable_bindings([

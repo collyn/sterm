@@ -26,14 +26,14 @@ use model::{
     MarkedTextState, MovementResult, SelectionMode, SubwordBoundaries, ToBufferOffset,
     ToCharOffset, ToDisplayPoint, ToPoint,
 };
-use model::{Direction, EditorModel, EditorModelEvent, Edits};
+use model::{EditorModel, EditorModelEvent, Edits};
 use pathfinder_color::ColorU;
 use settings::Setting as _;
 use snapshot::{EditorHeightShrinkDelay, ViewSnapshot};
 use vec1::{vec1, Vec1};
 use warp_util::{path::ShellFamily, user_input::UserInput};
-use warpui::ui_components::components::{UiComponent, UiComponentStyles};
-use warpui::{elements, ViewHandle};
+use warpui::ui_components::components::UiComponentStyles;
+use warpui::ViewHandle;
 
 use crate::appearance::Appearance;
 use crate::channel::{Channel, ChannelState};
@@ -117,8 +117,6 @@ pub enum AutosuggestionType {
         was_intelligent_autosuggestion: bool,
     },
 }
-
-impl AutosuggestionType {}
 
 impl fmt::Display for AutosuggestionLocation {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -1203,16 +1201,6 @@ pub enum PlainTextEditorViewAction {
 impl PlainTextEditorViewAction {
     fn from_inserted_str(c: &str) -> Self {
         if c == " " {
-            Self::Space
-        } else {
-            // TODO: we should probably rename this to "insert text" based on
-            // how it's used.
-            Self::InsertChar
-        }
-    }
-
-    fn from_inserted_char(c: char) -> Self {
-        if c == ' ' {
             Self::Space
         } else {
             // TODO: we should probably rename this to "insert text" based on
@@ -3702,45 +3690,6 @@ impl EditorView {
         }
     }
 
-    fn newline_after(&mut self, ctx: &mut ViewContext<Self>) {
-        self.edit(
-            ctx,
-            Edits::new()
-                .with_update_buffer(
-                    PlainTextEditorViewAction::InsertChar,
-                    EditOrigin::UserInitiated,
-                    |editor_model, ctx| editor_model.insert("\n", None, ctx),
-                )
-                .with_change_selections(|editor_model, ctx| {
-                    editor_model.cursor_line_end(/* keep_selection */ false, ctx);
-                }),
-        );
-    }
-
-    fn newline_before(&mut self, ctx: &mut ViewContext<Self>) {
-        self.edit(
-            ctx,
-            Edits::new()
-                .with_update_buffer(
-                    PlainTextEditorViewAction::InsertChar,
-                    EditOrigin::UserInitiated,
-                    |editor_model, ctx| editor_model.insert("\n", None, ctx),
-                )
-                .with_change_selections(|editor_model, ctx| {
-                    editor_model.cursor_line_start(/* keep_selection */ false, ctx);
-                })
-                .with_post_buffer_edit_change_selections(|editor_model, ctx| {
-                    editor_model.move_cursors_by_offset(
-                        1,
-                        &Direction::Backward,
-                        false, /* keep_selection */
-                        /* stop_at_line_boundary */ false,
-                        ctx,
-                    );
-                }),
-        );
-    }
-
     pub fn backspace(&mut self, ctx: &mut ViewContext<Self>) {
         if self.buffer_text(ctx).is_empty() {
             ctx.emit(Event::BackspaceOnEmptyBuffer);
@@ -3785,76 +3734,6 @@ impl EditorView {
                     }
                 },
             ),
-        );
-    }
-
-    /// Get the number of characters between the current selection's endpoint and
-    /// the end of the line.
-    fn distance_to_line_end(&self, ctx: &mut ViewContext<Self>) -> u32 {
-        let model = self.model().as_ref(ctx);
-        let buffer = model.buffer(ctx);
-        let current_position = model
-            .last_selection(ctx)
-            .to_offset(buffer)
-            .end
-            .to_point(buffer)
-            .expect("Last selection's end must be a valid Point");
-        let line_end = buffer.line_len(current_position.row).unwrap_or_default();
-        line_end.saturating_sub(current_position.column)
-    }
-
-    /// Replace characters under the cursor with the given character `c`.
-    fn replace_characters(&mut self, c: char, char_count: u32, ctx: &mut ViewContext<Self>) {
-        let action = PlainTextEditorViewAction::from_inserted_char(c);
-
-        self.edit(
-            ctx,
-            Edits::new()
-                .with_update_buffer(action, EditOrigin::UserInitiated, |editor_model, ctx| {
-                    editor_model.insert(&c.to_string().repeat(char_count as usize), None, ctx);
-                })
-                .with_change_selections(|editor_model, ctx| {
-                    editor_model.move_cursors_by_offset(
-                        char_count,
-                        &Direction::Forward,
-                        /* keep_selection */ true,
-                        /* stop_at_line_boundary */ true,
-                        ctx,
-                    );
-                })
-                .with_post_buffer_edit_change_selections(|editor_model, ctx| {
-                    editor_model.move_cursors_by_offset(
-                        u32::min(1, char_count),
-                        &Direction::Backward,
-                        /* keep_selection */ false,
-                        /* stop_at_line_boundary */ true,
-                        ctx,
-                    );
-                }),
-        );
-    }
-
-    /// Toggle case for characters under and after the cursor.
-    fn toggle_character_case(&mut self, char_count: u32, ctx: &mut ViewContext<Self>) {
-        self.edit(
-            ctx,
-            Edits::new()
-                .with_update_buffer(
-                    PlainTextEditorViewAction::InsertChar,
-                    EditOrigin::UserInitiated,
-                    |editor_model, ctx| {
-                        editor_model.toggle_selection_case(ctx);
-                    },
-                )
-                .with_change_selections(|editor_model, ctx| {
-                    editor_model.move_cursors_by_offset(
-                        char_count,
-                        &Direction::Forward,
-                        /* keep_selection */ true,
-                        /* stop_at_line_boundary */ true,
-                        ctx,
-                    );
-                }),
         );
     }
 
@@ -5879,33 +5758,6 @@ impl EditorView {
             warpui::clipboard_utils::escaped_paths_str(&transformed_paths, self.shell_family);
 
         self.user_insert(&input, ctx);
-    }
-
-    fn render_menu_button_tooltip(
-        &self,
-        tooltip_text: String,
-        appearance: &Appearance,
-    ) -> Box<dyn FnOnce() -> Box<dyn Element>> {
-        let tooltip_background = appearance.theme().surface_1().into_solid();
-        let tooltip_text_color = appearance
-            .theme()
-            .main_text_color(tooltip_background.into())
-            .into_solid();
-        let ui_builder = appearance.ui_builder().clone();
-
-        Box::new(move || {
-            let tool_tip_style = UiComponentStyles {
-                background: Some(elements::Fill::Solid(tooltip_background)),
-                font_color: Some(tooltip_text_color),
-                ..Default::default()
-            };
-
-            ui_builder
-                .tool_tip(tooltip_text)
-                .with_style(tool_tip_style)
-                .build()
-                .finish()
-        })
     }
 
     /// Commits the currently composed text from the IME (if there is any) to properly handle one of the following:

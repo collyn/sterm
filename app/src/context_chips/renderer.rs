@@ -24,11 +24,6 @@ use super::spacing;
 use super::{ChipAvailability, ChipValue, ContextChipKind};
 use pathfinder_geometry::vector::vec2f;
 
-/// Styling consts.
-const CORNER_RADIUS_PIXELS: f32 = 4.;
-const ICON_MARGIN_RIGHT: f32 = 6.;
-const LABEL_MARGIN_BOTTOM: f32 = 6.;
-
 #[derive(Clone)]
 pub struct RendererStyles {
     pub value_color: ColorU,
@@ -119,10 +114,6 @@ impl Renderer {
 
     pub fn chip_kind(&self) -> &ContextChipKind {
         &self.kind
-    }
-
-    pub fn is_disabled(&self) -> bool {
-        self.is_disabled
     }
 
     fn render_remove_button<A: Action + Clone>(

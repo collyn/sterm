@@ -16,8 +16,6 @@ use warpui::{
     SizeConstraint,
 };
 
-use crate::code::editor::view::CodeEditorViewAction;
-
 /// Rộng của minimap, tính bằng pixel. Mỗi ký tự chiếm 1 pixel ngang như VS Code.
 pub const MINIMAP_WIDTH: f32 = 96.;
 /// Số cột tối đa được vẽ.
@@ -290,11 +288,6 @@ impl Element for Minimap {
     fn origin(&self) -> Option<warpui::elements::Point> {
         self.origin
     }
-}
-
-/// Hành động gửi về view khi người dùng bấm hoặc kéo trên minimap.
-pub fn scroll_action(scroll_top: f32) -> CodeEditorViewAction {
-    CodeEditorViewAction::MinimapScrollTo(scroll_top)
 }
 
 #[cfg(test)]

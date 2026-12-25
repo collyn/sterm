@@ -243,13 +243,6 @@ pub struct MultiAdminPolicy {
     pub enabled: bool,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub enum HostEnablementSetting {
-    Enforce,
-    #[default]
-    RespectUserSetting,
-}
-
 /// Local representation of a persisted workspace entitlement tier.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -499,12 +492,6 @@ impl BillingMetadata {
             .as_ref()
             .is_some_and(|ai_overages| ai_overages.current_monthly_requests_used > 0)
     }
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct LlmHostSettings {
-    pub enabled: bool,
-    pub enablement_setting: HostEnablementSetting,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

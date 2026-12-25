@@ -26,14 +26,13 @@ use warp_editor::selection::TextDirection;
 use warpui::clipboard::ClipboardContent;
 use warpui::units::Pixels;
 
-use crate::util::link_detection::get_word_range_at_offset;
 use crate::{
     appearance::Appearance, editor::InteractionState, notebooks::editor::model::word_unit,
 };
 
 use ai::diff_validation::DiffDelta;
 use itertools::Itertools;
-use languages::{language_by_filename, language_by_name, Language};
+use languages::{language_by_filename, Language};
 use line_ending::LineEnding;
 use settings::Setting as _;
 use string_offset::CharOffset;
@@ -134,18 +133,6 @@ pub struct HoverableLink {
 }
 
 impl HoverableLink {
-    pub fn new(range: Range<CharOffset>) -> Self {
-        Self {
-            range,
-            on_click: None,
-        }
-    }
-
-    pub fn with_on_click(mut self, on_click: Box<dyn Fn(&mut AppContext)>) -> Self {
-        self.on_click = Some(on_click);
-        self
-    }
-
     pub fn range(&self) -> &Range<CharOffset> {
         &self.range
     }
@@ -490,14 +477,6 @@ impl CodeEditorModel {
 
     pub fn hovered_symbol_range(&self) -> Option<&HoverableLink> {
         self.hovered_symbol_range.as_ref()
-    }
-
-    pub fn set_hovered_symbol_range(&mut self, range: Option<HoverableLink>) -> bool {
-        if self.hovered_symbol_range.is_none() && range.is_none() {
-            return false;
-        }
-        self.hovered_symbol_range = range;
-        true
     }
 
     pub fn maybe_click_on_hovered_link(&self, offset: &CharOffset, ctx: &mut ModelContext<Self>) {
@@ -857,11 +836,6 @@ impl CodeEditorModel {
         &self.content
     }
 
-    /// Returns the character at the given offset in the buffer, if it exists.
-    pub fn char_at(&self, offset: CharOffset, ctx: &AppContext) -> Option<char> {
-        self.content.as_ref(ctx).char_at(offset)
-    }
-
     pub fn buffer_selection_model(&self) -> &ModelHandle<BufferSelectionModel> {
         &self.selection_model
     }
@@ -1107,13 +1081,6 @@ impl CodeEditorModel {
     pub fn set_language_with_path(&mut self, path: &Path, ctx: &mut ModelContext<Self>) {
         let language = language_by_filename(path);
 
-        if let Some(language) = language {
-            self.set_language(language, ctx);
-        }
-    }
-
-    pub fn set_language_with_name(&mut self, name: &str, ctx: &mut ModelContext<Self>) {
-        let language = language_by_name(name);
         if let Some(language) = language {
             self.set_language(language, ctx);
         }
@@ -1751,14 +1718,6 @@ impl CodeEditorModel {
         self.backward_word_with_unit(select, word_unit(ctx), ctx)
     }
 
-    pub fn word_range_at_offset(
-        &self,
-        offset: CharOffset,
-        app: &AppContext,
-    ) -> Option<Range<CharOffset>> {
-        get_word_range_at_offset(self.content().as_ref(app), offset, None)
-    }
-
     pub fn run_search(
         &self,
         config: &SearchConfig,
@@ -1922,30 +1881,6 @@ impl CodeEditorModel {
         // We only want to read the plain text contents for code editor.
         let content = ctx.clipboard().read();
         self.insert(content.plain_text.as_str(), EditOrigin::UserInitiated, ctx);
-    }
-
-    /// Append text to the end of the buffer regardless of cursor position.
-    /// This is used for streaming content where we always want to append at the end,
-    /// not at the current cursor position.
-    pub fn append_at_end(&mut self, text: &str, ctx: &mut ModelContext<Self>) {
-        let buffer = self.content().as_ref(ctx);
-        let max_offset = buffer.max_charoffset();
-
-        let edits = vec1![(text.to_string(), max_offset..max_offset)];
-
-        let selection_model = self.selection_model.clone();
-        self.update_content(
-            |mut content, ctx| {
-                content.apply_edit(
-                    BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
-                    EditOrigin::SystemEdit,
-                    selection_model,
-                    ctx,
-                );
-            },
-            ctx,
-        );
-        self.validate(ctx);
     }
 
     pub fn toggle_comments(&mut self, ctx: &mut ModelContext<Self>) {

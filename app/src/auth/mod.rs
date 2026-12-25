@@ -203,23 +203,6 @@ impl User {
             principal_type: PrincipalType::User,
         }
     }
-
-    /// 用户是否匿名。Zap 永远返回 `false`。
-    pub fn is_user_anonymous(&self) -> bool {
-        false
-    }
-
-    pub fn anonymous_user_type(&self) -> Option<AnonymousUserType> {
-        self.anonymous_user_type
-    }
-
-    pub fn personal_object_limits(&self) -> Option<PersonalObjectLimits> {
-        self.personal_object_limits
-    }
-
-    pub fn linked_at(&self) -> Option<ServerTimestamp> {
-        self.linked_at
-    }
 }
 
 // ---------- AuthState ----------
@@ -452,14 +435,6 @@ impl AuthStateProvider {
         }
     }
 
-    /// 构造一个"已登出"的 AuthState provider。
-    ///
-    /// Zap 不再有真正的登出状态,本函数返回与 `new_for_test` 等价的
-    /// "已登录测试用户"provider,以保证旧测试代码继续编译。
-    pub fn new_logged_out_for_test() -> Self {
-        Self::new_for_test()
-    }
-
     pub fn get(&self) -> &Arc<AuthState> {
         &self.auth_state
     }
@@ -475,12 +450,6 @@ impl SingletonEntity for AuthStateProvider {}
 
 /// 旧 UI 遗留的 "登录被门控 " 标识,作为字符串常量(原 `&'static str`)。
 pub type LoginGatedFeature = &'static str;
-
-/// `AuthManager::open_url_maybe_with_anonymous_token` 的 url 构造回调。
-///
-/// 在原 UI 中,该回调会收到匿名用户 token 后拼装 出”打开浏览器 可附带身份“的 URL。
-/// Zap 下匿名身份不再存在,回调被丢弃。
-pub type AnonymousTokenUrlBuilder = Box<dyn FnOnce(Option<&str>) -> String>;
 
 /// AuthView 变体 facade。Zap 已物理删 AuthView UI,所有派发点在 stub 中
 /// 仅产生 log,但 enum 表面保留供旧 `match` arm 编译通过。
@@ -517,14 +486,6 @@ impl AuthView {
     pub fn set_variant(&mut self, _ctx: &mut ViewContext<Self>, variant: AuthViewVariant) {
         self.variant = variant;
     }
-
-    /// 返回当前 variant。Zap 路径下不使用。
-    pub fn variant(&self) -> AuthViewVariant {
-        self.variant
-    }
-
-    /// 原原生登录 UI 跳过 ”输入口令 “ 进 入后续 ”在浏览器中打开 “步。 Zap:no-op。
-    pub fn skip_to_browser_open_step(&mut self, _ctx: &mut ViewContext<Self>) {}
 }
 
 impl Entity for AuthView {
@@ -626,34 +587,6 @@ impl warpui::TypedActionView for NeedsSsoLinkView {
     fn handle_action(&mut self, _action: &(), _ctx: &mut ViewContext<Self>) {}
 }
 
-/// WebHandoffView facade (wasm-only 重新登录入口)。
-pub struct WebHandoffView;
-
-impl WebHandoffView {
-    pub fn new(_ctx: &mut ViewContext<Self>) -> Self {
-        Self
-    }
-}
-
-impl Entity for WebHandoffView {
-    type Event = WebHandoffEvent;
-}
-
-impl View for WebHandoffView {
-    fn ui_name() -> &'static str {
-        "WebHandoffView (stub)"
-    }
-
-    fn render(&self, _app: &AppContext) -> Box<dyn Element> {
-        Box::new(Empty::new())
-    }
-}
-
-#[derive(Debug)]
-pub enum WebHandoffEvent {
-    Unsupported,
-}
-
 /// AuthManager 事件 facade。`AuthManagerEvent::AuthComplete` 仍可被
 /// `AuthManager::new` 内部触发以兼容部分订阅方对"已认证"信号的依赖。
 #[derive(Debug)]
@@ -685,13 +618,6 @@ pub enum UserAuthenticationError {
     Unexpected(anyhow::Error),
 }
 
-/// 服务端持久化的用户隐私设置 facade,仍被 `settings/privacy.rs` 消费。
-#[derive(Copy, Clone, Debug, Default)]
-pub struct SyncedUserSettings {
-    pub is_crash_reporting_enabled: bool,
-    pub is_telemetry_enabled: bool,
-}
-
 /// 持久化在 SQLite `current_user_information` 表里的当前用户信息。
 /// `persistence/sqlite.rs` 与 `persistence/mod.rs` 仍消费该 struct,保留。
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -719,49 +645,11 @@ impl AuthManager {
         Self::new(ctx)
     }
 
-    /// 刷新当前用户态。
-    ///
-    /// 历史上这里会走云端 token 刷新;Zap 本地化后认证状态在启动时已完成
-    /// 本地初始化,不再发任何外部账号请求。
-    pub fn refresh_user(&self, _ctx: &mut ModelContext<Self>) {}
-
-    /// 主动登出。
-    ///
-    /// Zap 不再进入“云端已登出”状态,这里仅把本地身份快照恢复成默认占位用户,
-    /// 供设置重置 / 会话清理等调用点复用。
-    pub(crate) fn log_out(&mut self, _ctx: &mut ModelContext<Self>) {
-        self.auth_state.reset_local_defaults();
-        log::debug!("AuthManager::log_out 已本地 reset: 已切换为本地占位用户态");
-    }
-
-    /// 标记需要重新认证。本地化:no-op。
-    pub fn set_needs_reauth(&mut self, _new_value: bool, _ctx: &mut ModelContext<Self>) {}
-
-    /// 创建匿名用户。本地化:no-op,直接发出 `AuthComplete` 让 onboarding 流推进。
-    pub fn create_anonymous_user(
-        &mut self,
-        _referral_code: Option<String>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        ctx.emit(AuthManagerEvent::AuthComplete);
-    }
-
     /// 派发"匿名用户尝试触碰登录门控功能"。本地化:no-op。
     pub fn attempt_login_gated_feature(
         &mut self,
         _feature: LoginGatedFeature,
         _auth_view_variant: AuthViewVariant,
-        _ctx: &mut ModelContext<Self>,
-    ) {
-    }
-
-    /// 匿名用户撞 Drive 限额提醒。本地化:no-op。
-    pub fn anonymous_user_hit_drive_object_limit(&mut self, _ctx: &mut ModelContext<Self>) {}
-
-    /// 启动匿名用户 → 完整用户的浏览器登录链路。本地化:no-op。
-    pub fn initiate_anonymous_user_linking(
-        &mut self,
-        _entrypoint: crate::server::telemetry::AnonymousUserSignupEntrypoint,
         _ctx: &mut ModelContext<Self>,
     ) {
     }
@@ -777,37 +665,6 @@ impl AuthManager {
     // 旧 UI(login_slide / paste_auth_token_modal / auth_view_modal)在物理删除前
     // 会调用这些方法以填充历史登录提示链接;Zap 不再打开 Zap 云登录页。
     // 物理删 UI 后已无调用方,但 enum/trait 仍可能被反射式消费,保留 stub。
-
-    pub fn sign_up_url(&self) -> String {
-        String::new()
-    }
-
-    pub fn sign_in_url(&self) -> String {
-        String::new()
-    }
-
-    pub fn upgrade_url(&self) -> String {
-        String::new()
-    }
-
-    pub fn login_options_url(&self) -> String {
-        String::new()
-    }
-
-    pub fn link_sso_url(&self) -> String {
-        String::new()
-    }
-
-    /// 用浏览器打开 url,可选附带匿名 token。本地化:no-op。
-    pub fn open_url_maybe_with_anonymous_token(
-        &mut self,
-        _ctx: &mut ModelContext<Self>,
-        _url_constructor: AnonymousTokenUrlBuilder,
-    ) {
-    }
-
-    /// 复制匿名用户登录链接到剪贴板。本地化:no-op。
-    pub fn copy_anonymous_user_linking_url_to_clipboard(&mut self, _ctx: &mut ModelContext<Self>) {}
 }
 
 impl Entity for AuthManager {

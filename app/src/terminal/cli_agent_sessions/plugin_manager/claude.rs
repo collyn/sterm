@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::io;
@@ -8,16 +7,11 @@ use std::sync::LazyLock;
 use async_trait::async_trait;
 use serde_json::Value;
 
-use super::{
-    compare_versions, run_cli_command_logged, CliAgentPluginManager, PluginInstallError,
-    PluginInstructionStep, PluginInstructions,
-};
+use super::{CliAgentPluginManager, PluginInstructionStep, PluginInstructions};
 use crate::terminal::model::session::LocalCommandExecutor;
 use crate::terminal::shell::ShellType;
 
 const PLUGIN_KEY: &str = "warp@claude-code-warp";
-const MARKETPLACE_REPO: &str = "warpdotdev/claude-code-warp";
-const MARKETPLACE_NAME: &str = "claude-code-warp";
 
 // Keep in sync with the plugin version in warpdotdev/claude-code-warp.
 // (See the Versioning section of that repo's README.)
@@ -40,14 +34,6 @@ impl ClaudeCodePluginManager {
             path_env_var,
         }
     }
-
-    async fn run_logged(&self, args: &[&str], log: &mut String) -> Result<(), PluginInstallError> {
-        let env_vars = self
-            .path_env_var
-            .as_deref()
-            .map(|path| HashMap::from([("PATH".to_owned(), path.to_owned())]));
-        run_cli_command_logged("claude", args, &self.executor, env_vars, log).await
-    }
 }
 
 #[async_trait]
@@ -67,81 +53,12 @@ impl CliAgentPluginManager for ClaudeCodePluginManager {
         check_installed(&claude_dir)
     }
 
-    /// Runs `claude plugin` CLI commands via the session shell.
-    async fn install(&self) -> Result<(), PluginInstallError> {
-        let mut log = String::new();
-        self.run_logged(
-            &["plugin", "marketplace", "add", MARKETPLACE_REPO],
-            &mut log,
-        )
-        .await?;
-        self.run_logged(&["plugin", "install", PLUGIN_KEY], &mut log)
-            .await?;
-        Ok(())
-    }
-
-    async fn update(&self) -> Result<(), PluginInstallError> {
-        let mut log = String::new();
-        // Remove/re-add the marketplace to ensure the local clone is fresh, then
-        // reinstall the plugin.
-        // We use `plugin install` (not `plugin update`) because `marketplace
-        // remove` unlinks the plugin, so `plugin update` would fail with
-        // "Plugin is not installed".
-        let _ = self
-            .run_logged(
-                &["plugin", "marketplace", "remove", MARKETPLACE_NAME],
-                &mut log,
-            )
-            .await;
-        self.run_logged(
-            &["plugin", "marketplace", "add", MARKETPLACE_REPO],
-            &mut log,
-        )
-        .await?;
-        self.run_logged(&["plugin", "install", PLUGIN_KEY], &mut log)
-            .await?;
-
-        // Sanity check: verify the on-disk version actually changed.
-        let still_outdated = claude_home_dir()
-            .ok()
-            .and_then(|dir| installed_version(&dir))
-            .map(|v| compare_versions(&v, MINIMUM_PLUGIN_VERSION).is_lt())
-            .unwrap_or(true);
-        if still_outdated {
-            log.push_str("Post-update version check: plugin is still outdated\n");
-            return Err(PluginInstallError {
-                message: "Plugin update did not take effect".to_owned(),
-                log,
-            });
-        }
-        Ok(())
-    }
-
-    fn install_success_message(&self) -> &'static str {
-        "Zap plugin installed. Please run /reload-plugins to activate."
-    }
-
-    fn update_success_message(&self) -> &'static str {
-        "Zap plugin updated. Please run /reload-plugins to activate."
-    }
-
     fn install_instructions(&self) -> &'static PluginInstructions {
         &INSTALL_INSTRUCTIONS
     }
 
     fn update_instructions(&self) -> &'static PluginInstructions {
         &UPDATE_INSTRUCTIONS
-    }
-
-    fn needs_update(&self) -> bool {
-        let Ok(claude_dir) = claude_home_dir() else {
-            return false;
-        };
-        match installed_version(&claude_dir) {
-            Some(v) => compare_versions(&v, MINIMUM_PLUGIN_VERSION).is_lt(),
-            // No version field means very old plugin.
-            None => check_installed(&claude_dir),
-        }
     }
 }
 

@@ -9,11 +9,9 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock, RwLock};
 
 use enum_iterator::Sequence;
-use markdown_parser::parse_markdown;
 use pathfinder_color::ColorU;
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
-use warp_editor::content::{buffer::Buffer, markdown::MarkdownStyle};
 
 use warpui::{AppContext, SingletonEntity};
 
@@ -344,23 +342,6 @@ impl CLIAgent {
             .flat_map(|workspace| workspace.teams.iter())
             .any(|team| team.uid.uid() == UBER_TEAM_UID)
     }
-}
-
-fn export_review_comment_for_cli_prompt(comment: &str) -> String {
-    let mut result = parse_markdown(comment)
-        .map(|parsed| {
-            Buffer::export_to_markdown(
-                parsed,
-                None,
-                MarkdownStyle::Export {
-                    app_context: None,
-                    should_not_escape_markdown_punctuation: true,
-                },
-            )
-        })
-        .unwrap_or_else(|_| comment.to_string());
-    result.truncate(result.trim_end().len());
-    result
 }
 
 /// Builds a prompt string for a single diff hunk location suitable for writing

@@ -14,9 +14,7 @@ use warpui::r#async::{executor, FutureExt as _};
 
 use remote_server::auth::RemoteServerAuthContext;
 use remote_server::client::RemoteServerClient;
-use remote_server::setup::{
-    parse_uname_output, remote_server_daemon_dir, PreinstallCheckResult, RemotePlatform,
-};
+use remote_server::setup::{parse_uname_output, PreinstallCheckResult, RemotePlatform};
 use remote_server::ssh::ssh_args;
 use remote_server::transport::{Connection, RemoteTransport};
 
@@ -50,20 +48,6 @@ impl SshTransport {
 
     pub fn socket_path(&self) -> &PathBuf {
         &self.socket_path
-    }
-
-    pub fn remote_daemon_socket_path(&self) -> String {
-        format!(
-            "{}/server.sock",
-            remote_server_daemon_dir(&self.auth_context.remote_server_identity_key())
-        )
-    }
-
-    pub fn remote_daemon_pid_path(&self) -> String {
-        format!(
-            "{}/server.pid",
-            remote_server_daemon_dir(&self.auth_context.remote_server_identity_key())
-        )
     }
 
     fn remote_proxy_command(&self) -> String {

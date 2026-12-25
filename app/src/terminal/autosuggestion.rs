@@ -24,9 +24,6 @@ use std::path::PathBuf;
 #[cfg(feature = "local_fs")]
 use warp_completer::parsers::hir::ArgType;
 
-#[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
-const NUM_ADDITIONAL_PREV_COMMAND_CONTEXT_LLM: usize = 2;
-
 #[cfg(feature = "local_fs")]
 const ARG_GENERATOR_VALIDATION_TIMEOUT: Duration = Duration::from_millis(150);
 

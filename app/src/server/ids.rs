@@ -30,10 +30,6 @@ impl ClientId {
     pub fn new() -> ClientId {
         Self(Uuid::new_v4())
     }
-
-    pub fn sqlite_hash(&self) -> String {
-        self.to_string()
-    }
 }
 
 impl Default for ClientId {
@@ -67,32 +63,10 @@ pub enum SyncId {
 }
 
 impl SyncId {
-    pub fn from_object_id<K>(id: K) -> Self
-    where
-        K: ToServerId,
-    {
-        Self::ServerId(id.to_server_id())
-    }
-
     pub fn uid(&self) -> ObjectUid {
         match self {
             Self::ClientId(id) => id.to_string(),
             Self::ServerId(id) => id.uid(),
-        }
-    }
-
-    /// Extract the legacy server-style ID, if present.
-    pub fn into_server(self) -> Option<ServerId> {
-        match self {
-            Self::ServerId(id) => Some(id),
-            Self::ClientId(_) => None,
-        }
-    }
-
-    pub fn into_client(self) -> Option<ClientId> {
-        match self {
-            Self::ServerId(_) => None,
-            Self::ClientId(id) => Some(id),
         }
     }
 }
@@ -151,22 +125,10 @@ pub struct ServerId([char; SERVER_ID_LENGTH]);
 /// Used to index into the local object model and persisted metadata rows.
 pub type ObjectUid = String;
 
-/// Corresponds to what is stored for a given object id within the local sqlite database.
-pub type HashedSqliteId = String;
-
 #[derive(Debug, thiserror::Error)]
 pub enum ParseServerIdError {
     #[error("ServerId must be exactly {SERVER_ID_LENGTH} characters, got {len}")]
     InvalidLength { len: usize },
-}
-
-#[allow(clippy::result_unit_err)]
-pub fn parse_sqlite_id_to_uid(hashed_sqlite_id: HashedSqliteId) -> Result<ObjectUid, ()> {
-    let Some(uid) = hashed_sqlite_id.split('-').next_back() else {
-        return Err(());
-    };
-
-    Ok(uid.to_owned())
 }
 
 impl ServerId {

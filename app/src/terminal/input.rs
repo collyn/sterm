@@ -85,13 +85,7 @@ use lazy_static::lazy_static;
 use ordered_float::Float;
 use regex::Regex;
 use settings::{Setting as _, ToggleableSetting};
-use std::{
-    any::Any,
-    borrow::Cow,
-    ops::Range,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{any::Any, borrow::Cow, ops::Range, path::PathBuf, time::Duration};
 use string_offset::CharOffset;
 
 use warp_completer::{
@@ -132,7 +126,6 @@ pub use warpui::{
 use self::decorations::InputBackgroundJobOptions;
 use super::{
     alias::is_expandable_alias,
-    block_list_viewport::InputMode,
     event::{BlockCompletedEvent, BlockType, UserBlockCompleted},
     ligature_settings::LigatureSettings,
     model::{
@@ -186,10 +179,6 @@ impl DropTargetData for InputDropTargetData {
 }
 
 pub const DEBOUNCE_INPUT_DECORATION_PERIOD: Duration = Duration::from_millis(10);
-pub(super) const CLI_AGENT_RICH_INPUT_EDITOR_MAX_HEIGHT: f32 = 236.;
-pub(super) const CLI_AGENT_RICH_INPUT_EDITOR_TOP_PADDING: f32 = 10.;
-pub(super) const CLI_AGENT_RICH_INPUT_EDITOR_BOTTOM_PADDING: f32 = 8.;
-pub(super) const CLI_AGENT_RICH_INPUT_HINT_KEY: &str = "terminal-input-cli-agent-rich-input-hint";
 const SHORT_CIRCUIT_HIGHLIGHTING_ACTIONS: [Option<PlainTextEditorViewAction>; 7] = [
     Some(PlainTextEditorViewAction::Space),
     Some(PlainTextEditorViewAction::NonExpandingSpace),
@@ -215,61 +204,9 @@ pub const INPUT_A11Y_LABEL_KEY: &str = "terminal-input-a11y-label";
 pub const INPUT_A11Y_HELPER_KEY: &str = "terminal-input-a11y-helper";
 pub const AI_COMMAND_SEARCH_HINT_KEY: &str = "terminal-input-ai-command-search-hint";
 
-const AGENT_MODE_AI_DISABLED_AUTODETECTION_DISABLED_HINT_KEY: &str =
-    "terminal-input-run-commands-hint";
-
-// Rotating hint text options for new Agent Mode conversations
-const AGENT_MODE_HINT_KEYS: &[&str] = &[
-    "terminal-input-agent-hint-deploy-react-vercel",
-    "terminal-input-agent-hint-debug-python-ci",
-    "terminal-input-agent-hint-setup-microservice",
-    "terminal-input-agent-hint-fix-node-memory-leak",
-    "terminal-input-agent-hint-backup-postgres",
-    "terminal-input-agent-hint-migrate-mysql-postgres",
-    "terminal-input-agent-hint-monitor-aws",
-    "terminal-input-agent-hint-build-fastapi",
-    "terminal-input-agent-hint-optimize-sql",
-    "terminal-input-agent-hint-github-actions",
-    "terminal-input-agent-hint-redis-cache",
-    "terminal-input-agent-hint-kubernetes-pods",
-    "terminal-input-agent-hint-bigquery-pipeline",
-    "terminal-input-agent-hint-ssl-https",
-    "terminal-input-agent-hint-refactor-legacy-code",
-    "terminal-input-agent-hint-unit-tests",
-    "terminal-input-agent-hint-elk-logs",
-    "terminal-input-agent-hint-oauth-express",
-    "terminal-input-agent-hint-optimize-docker",
-    "terminal-input-agent-hint-ab-testing",
-];
-
-fn get_agent_mode_new_conversation_hint_key() -> &'static str {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    static HINT_INDEX: AtomicUsize = AtomicUsize::new(0);
-
-    let index = HINT_INDEX.fetch_add(1, Ordering::Relaxed) % AGENT_MODE_HINT_KEYS.len();
-    AGENT_MODE_HINT_KEYS[index]
-}
-
-fn get_stable_agent_mode_hint_key(cached_hint: &mut Option<&'static str>) -> &'static str {
-    if let Some(key) = cached_hint {
-        key
-    } else {
-        let new_key = get_agent_mode_new_conversation_hint_key();
-        *cached_hint = Some(new_key);
-        new_key
-    }
-}
-
 fn translate_input_key(key: &'static str) -> String {
     crate::i18n::t_or(key, key)
 }
-
-const AGENT_MODE_AI_ENABLED_STEER_HINT_KEY_UDI: &str = "terminal-input-steer-agent-hint";
-const AGENT_MODE_AI_ENABLED_STEER_HINT_KEY_CLASSIC: &str =
-    "terminal-input-steer-agent-backspace-hint";
-const AGENT_MODE_AI_ENABLED_FOLLOW_UP_HINT_KEY_UDI: &str = "terminal-input-follow-up-hint";
-const AGENT_MODE_AI_ENABLED_FOLLOW_UP_HINT_KEY_CLASSIC: &str =
-    "terminal-input-follow-up-backspace-hint";
 
 /// Action name for setting input mode to agent mode
 pub const SET_INPUT_MODE_AGENT_ACTION_NAME: &str = "input:set_mode_agent";
@@ -283,8 +220,6 @@ pub const SET_INPUT_MODE_UNLOCKED_AGENT_ACTION_NAME: &str = "input:set_mode_unlo
 /// Action name for setting input mode to unlocked terminal mode (with natural language detection)
 pub const SET_INPUT_MODE_UNLOCKED_TERMINAL_ACTION_NAME: &str = "input:set_mode_unlocked_terminal";
 
-const START_NEW_CONVERSATION_KEYBINDING_NAME: &str = "input:start_new_agent_conversation";
-
 /// The position ID used to identify the start of the replacement span for completions.
 const COMPLETIONS_START_OF_REPLACEMENT_SPAN_POSITION_ID: &str =
     "start_of_completions_replacement_span";
@@ -294,21 +229,6 @@ const HISTORY_DETAILS_VIEW_WIDTH_REQUIREMENT: f32 = 1100.;
 const MIN_BUFFER_LEN_TO_SHOW_COMPLETIONS_WHILE_TYPING: usize = 2;
 
 const AI_COMMAND_SEARCH_TRIGGER: &str = "#";
-
-/// If the editor buffer matches this prefix, AI input is enabled.
-const AI_INPUT_PREFIX: &str = "* ";
-
-/// If the editor buffer matches this prefix, terminal input is enabled and locked.
-const TERMINAL_INPUT_PREFIX: &str = "!";
-
-cfg_if::cfg_if! {
-    if #[cfg(target_os = "macos")] {
-        const CMD_ENTER_KEYBINDING: &str = "cmd-enter";
-    } else {
-        // On linux and windows, the CmdEnter EditorAction is bound to ctrl-shift-enter.
-        const CMD_ENTER_KEYBINDING: &str =  "ctrl-shift-enter";
-    }
-}
 
 #[derive(PartialEq, Eq, Copy, Clone, Serialize)]
 pub enum TelemetryInputSuggestionsMode {
@@ -908,14 +828,6 @@ pub struct Input {
     /// we snapshot the current input contents here so we can restore them after the command
     /// completes and the buffer would normally be cleared.
     input_contents_before_prompt_chip_command: Option<String>,
-}
-
-#[derive(Clone)]
-struct AttachmentChip {
-    file_name: String,
-    mouse_state_handle: MouseStateHandle,
-    /// Index into the unified pending_attachments list for deletion.
-    index: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -2321,16 +2233,6 @@ impl Input {
         );
     }
 
-    /// Closes any active suggestion mode UI when starting a new conversation.
-    ///
-    /// This is intentionally narrower than `close_overlays`: it does not close Voltron, workflow
-    /// info overlays, etc.
-    fn close_suggestion_modes_for_new_conversation(&mut self, ctx: &mut ViewContext<Self>) {
-        self.suggestions_mode_model.update(ctx, |model, ctx| {
-            model.set_mode(InputSuggestionsMode::Closed, ctx);
-        });
-    }
-
     fn editor_up(&mut self, ctx: &mut ViewContext<Self>) {
         // For some input suggestion modes, the menu handles its own actions.
         let handled = match self.suggestions_mode_model.as_ref(ctx).mode() {
@@ -2775,22 +2677,6 @@ impl Input {
         }
     }
 
-    /// Whether the given event should trigger a request to generate an AI-based natural language
-    /// autosuggestion, due to the buffer content meaningfully changing.
-    fn is_nl_ai_autosuggestion_triggering_event(event: &EditorEvent) -> bool {
-        matches!(
-            event,
-            EditorEvent::Edited(_)
-                | EditorEvent::BufferReplaced
-                | EditorEvent::InsertLastWordPrevCommand
-                | EditorEvent::AutosuggestionAccepted { .. }
-                | EditorEvent::DeleteAllLeft
-                | EditorEvent::BackspaceOnEmptyBuffer
-                | EditorEvent::BackspaceAtBeginningOfBuffer
-                | EditorEvent::MiddleClickPaste
-        )
-    }
-
     fn handle_editor_event(&mut self, event: &EditorEvent, ctx: &mut ViewContext<Self>) {
         // We want to clear the token description hover on any editor action
         self.hide_x_ray(ctx);
@@ -3212,14 +3098,6 @@ impl Input {
                 PlainTextEditorViewAction::Paste,
                 ctx,
             );
-        });
-    }
-
-    /// Display an error toast for image paste operation failures.
-    fn show_image_paste_error(&self, ctx: &mut ViewContext<Self>, message: String) {
-        let window_id = ctx.window_id();
-        ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-            toast_stack.add_persistent_toast(DismissibleToast::error(message), window_id, ctx);
         });
     }
 
@@ -4384,11 +4262,6 @@ impl Input {
         }
     }
 
-    /// Returns true if toggling the input mode is disabled.
-    fn is_input_mode_toggle_disabled(&self) -> bool {
-        false
-    }
-
     fn get_command(&mut self, ctx: &mut ViewContext<Self>) -> String {
         // Expand valid abbreviations or aliases, if any
         if let Some(expanded_command) = self.get_expanded_command_on_execute(ctx) {
@@ -4734,20 +4607,6 @@ impl Input {
             });
     }
 
-    fn active_session_path_if_local(&self, ctx: &ViewContext<Self>) -> Option<&Path> {
-        self.active_block_session_id().and_then(|session_id| {
-            let current_session = self.sessions.as_ref(ctx).get(session_id)?;
-            if current_session.is_local() {
-                self.active_block_metadata
-                    .as_ref()
-                    .and_then(BlockMetadata::current_working_directory)
-                    .map(Path::new)
-            } else {
-                None
-            }
-        })
-    }
-
     fn render_input_box(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
         // Set editor height to be half of the terminal view height
         let editor_height = self.size_info(app).pane_height_px() / 2.0.into_pixels();
@@ -4802,12 +4661,6 @@ impl Input {
         .finish()
     }
 
-    /// Returns whether AI command search should be displayed for the given
-    /// editor contents.
-    fn editor_starts_with_command_search_trigger(&self, ctx: &AppContext) -> bool {
-        self.buffer_text(ctx).starts_with(AI_COMMAND_SEARCH_TRIGGER)
-    }
-
     /// Returns the SavePosition ID for the input.
     ///
     /// This may be used by parent views to position UI elements relative to the input.
@@ -4833,15 +4686,6 @@ impl Input {
 
     pub fn should_show_universal_developer_input(&self, app: &AppContext) -> bool {
         InputSettings::as_ref(app).is_universal_developer_input_enabled(app)
-    }
-
-    /// Returns whether the input box is currently pinned to the top of the screen.
-    fn is_input_at_top(&self, model: &TerminalModel, ctx: &AppContext) -> bool {
-        match InputModeSettings::as_ref(ctx).input_mode.value() {
-            InputMode::PinnedToBottom => false,
-            InputMode::PinnedToTop => true,
-            InputMode::Waterfall => model.is_block_list_empty(),
-        }
     }
 }
 
@@ -5013,9 +4857,6 @@ impl Autosuggester for Input {
         self.autosuggestions_abort_handle = Some(abort_handle);
     }
 }
-
-#[cfg(feature = "integration_tests")]
-impl Input {}
 
 #[cfg(test)]
 #[path = "input_test.rs"]

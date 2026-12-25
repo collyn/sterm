@@ -360,7 +360,3 @@ impl TerminalView {
         }
     }
 }
-
-fn default_agent_conversation_title() -> String {
-    crate::t!("terminal-pane-new-agent-conversation-title")
-}

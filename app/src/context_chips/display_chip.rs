@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::sync::Arc;
 
 use crate::code::editor::{add_color, remove_color};
@@ -10,13 +9,11 @@ use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChange
 use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
 use crate::terminal::input::{MenuPositioning, MenuPositioningProvider};
 use crate::terminal::model_events::ModelEventDispatcher;
-use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
 use crate::util::bindings::keybinding_name_to_display_string;
 use crate::util::truncation::truncate_from_beginning;
-use crate::view_components::action_button::{ActionButtonTheme, NakedTheme};
 use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
+use pathfinder_geometry::vector::vec2f;
 use std::path::PathBuf;
 use warp_core::ui::theme::Fill;
 use warp_core::{features::FeatureFlag, ui::theme::color::internal_colors};
@@ -31,9 +28,9 @@ use warpui::{
         CrossAxisAlignment, Flex, Hoverable, MouseStateHandle, OffsetPositioning, ParentAnchor,
         ParentElement, ParentOffsetBounds, Radius, Stack, Text, DEFAULT_UI_LINE_HEIGHT_RATIO,
     },
-    fonts::{Cache, FamilyId, Properties, Weight},
-    AppContext, Element, Entity, EntityId, Gradient, ModelHandle, SingletonEntity, TypedActionView,
-    View, ViewContext, ViewHandle,
+    fonts::{FamilyId, Properties, Weight},
+    AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
+    ViewContext, ViewHandle,
 };
 
 use crate::appearance::Appearance;
@@ -155,14 +152,6 @@ pub fn render_git_diff_stats_content(
     git_content.finish()
 }
 
-const PROMPT_CHIP_DISPLAY_ID: &str = "PromptChipDisplay";
-const DROP_SHADOW_COLOR: ColorU = ColorU {
-    r: 0,
-    g: 0,
-    b: 0,
-    a: 32,
-};
-
 const CHIP_MARGIN_RIGHT: f32 = 8.;
 const UDI_CHIP_MAX_NUM_CHARACTERS: usize = 40;
 
@@ -226,24 +215,6 @@ impl UdiChipConfig {
             is_in_agent_view: false,
             hovered: false,
         }
-    }
-
-    fn new_with_keystroke(color: ColorU, text: String, keystroke: Keystroke) -> Self {
-        Self {
-            icon: None,
-            keystroke: Some(keystroke),
-            color,
-            text,
-            truncate_text: true,
-            border_override: None,
-            is_in_agent_view: false,
-            hovered: false,
-        }
-    }
-
-    pub(crate) fn with_truncate_text(mut self, truncate: bool) -> Self {
-        self.truncate_text = truncate;
-        self
     }
 
     pub(crate) fn with_border_override(mut self, border: Border) -> Self {
@@ -385,27 +356,6 @@ impl DisplayChipKind {
     }
 }
 
-#[derive(Copy, Clone, Debug)]
-pub enum SelectAction {
-    Prev,
-    Next,
-    Index(usize),
-}
-
-#[derive(Debug, Clone)]
-pub enum MenuItemType {
-    GitBranch,
-    File,
-    TextFile,
-    Directory,
-}
-
-#[derive(Debug, Clone)]
-pub struct MenuItem {
-    pub name: String,
-    pub item_type: MenuItemType,
-}
-
 /// Configuration for creating a DisplayChip
 #[derive(Clone)]
 pub struct DisplayChipConfig {
@@ -431,10 +381,6 @@ impl GenericMenuItem for GitBranch {
     fn icon(&self, _app: &AppContext) -> Option<Icon> {
         Some(Icon::GitBranch)
     }
-
-    fn action_data(&self) -> String {
-        self.0.clone()
-    }
 }
 
 impl DisplayChip {
@@ -453,15 +399,6 @@ impl DisplayChip {
         config: DisplayChipConfig,
     ) -> Self {
         Self::new_internal(chip_result, next_chip_kind, config, false, ctx)
-    }
-
-    pub fn new_for_agent_view(
-        chip_result: ChipResult,
-        next_chip_kind: Option<ContextChipKind>,
-        config: DisplayChipConfig,
-        ctx: &mut ViewContext<Self>,
-    ) -> Self {
-        Self::new_internal(chip_result, next_chip_kind, config, true, ctx)
     }
 
     fn new_internal(
@@ -818,66 +755,6 @@ impl DisplayChip {
                 fetcher.update_session_context(session_context, model_ctx);
             });
         }
-    }
-
-    pub fn em_width(&self, font_cache: &Cache, appearance: &Appearance) -> f32 {
-        font_cache.em_width(
-            appearance.monospace_font_family(),
-            appearance.monospace_font_size(),
-        )
-    }
-
-    fn render_keystroke_with_label(
-        keystroke: &Option<Keystroke>,
-        label: impl Into<Cow<'static, str>>,
-        app: &AppContext,
-    ) -> Box<dyn Element> {
-        let appearance = Appearance::as_ref(app);
-        let prompt_height = app.font_cache().line_height(
-            appearance.monospace_font_size(),
-            DEFAULT_UI_LINE_HEIGHT_RATIO,
-        );
-        let theme = appearance.theme();
-        let keybinding_style = UiComponentStyles {
-            height: Some(prompt_height),
-            width: Some(prompt_height),
-            font_size: Some(appearance.monospace_font_size() - 4.),
-            font_color: Some(blended_colors::text_main(theme, theme.surface_2())),
-            background: Some(theme.surface_2().into()),
-            foreground: Some(theme.foreground().into()),
-            padding: Some(Coords::default()),
-            margin: Some(Coords {
-                left: 2.,
-                right: 2.,
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        let mut row = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
-
-        if let Some(keystroke) = keystroke {
-            row.add_child(
-                Container::new(
-                    appearance
-                        .ui_builder()
-                        .keyboard_shortcut(keystroke)
-                        .with_style(keybinding_style)
-                        .build()
-                        .finish(),
-                )
-                .finish(),
-            );
-        }
-        row.add_child(
-            Text::new_inline(
-                label,
-                appearance.monospace_font_family(),
-                appearance.monospace_font_size(),
-            )
-            .with_color(blended_colors::text_disabled(theme, theme.background()))
-            .finish(),
-        );
-        row.finish()
     }
 
     pub fn should_render(&self, _app: &AppContext) -> bool {
@@ -1539,93 +1416,6 @@ impl TypedActionView for DisplayChip {
                 ctx.open_url(url);
             }
         }
-    }
-}
-
-/// Button theme for hint buttons in the classic input prompt.
-pub struct ClassicPromptChipHintButton;
-
-impl ActionButtonTheme for ClassicPromptChipHintButton {
-    fn background(&self, hovered: bool, appearance: &Appearance) -> Option<Fill> {
-        NakedTheme.background(hovered, appearance)
-    }
-
-    fn text_color(
-        &self,
-        _hovered: bool,
-        _background: Option<Fill>,
-        appearance: &Appearance,
-    ) -> ColorU {
-        // For consistency, always choose the text color based on the input background.
-        appearance
-            .theme()
-            .sub_text_color(appearance.theme().background())
-            .into_solid()
-    }
-}
-
-/// Button theme for hint buttons in the UDI prompt chips.
-pub struct UdiPromptChipHintButton;
-
-impl ActionButtonTheme for UdiPromptChipHintButton {
-    fn background(&self, hovered: bool, appearance: &Appearance) -> Option<Fill> {
-        NakedTheme.background(hovered, appearance)
-    }
-
-    fn text_color(
-        &self,
-        _hovered: bool,
-        _background: Option<Fill>,
-        appearance: &Appearance,
-    ) -> ColorU {
-        // For consistency, always choose the text color based on the input background.
-        appearance
-            .theme()
-            .sub_text_color(appearance.theme().background())
-            .into_solid()
-    }
-
-    fn border(&self, appearance: &Appearance) -> Option<ColorU> {
-        Some(internal_colors::neutral_3(appearance.theme()))
-    }
-}
-
-pub struct EnterAgentViewButton;
-
-impl ActionButtonTheme for EnterAgentViewButton {
-    fn background(&self, hovered: bool, appearance: &Appearance) -> Option<Fill> {
-        Some(if hovered {
-            internal_colors::fg_overlay_2(appearance.theme())
-        } else {
-            internal_colors::fg_overlay_1(appearance.theme())
-        })
-    }
-
-    fn text_color(
-        &self,
-        _hovered: bool,
-        _background: Option<Fill>,
-        appearance: &Appearance,
-    ) -> ColorU {
-        appearance
-            .theme()
-            .main_text_color(appearance.theme().background())
-            .into_solid()
-    }
-
-    fn border_gradient(&self, appearance: &Appearance) -> Option<(Vector2F, Vector2F, Gradient)> {
-        Some((
-            vec2f(0.0, 0.0),
-            vec2f(3.0, 3.0),
-            Gradient {
-                start: appearance.theme().ansi_fg_magenta(),
-                end: appearance.theme().ansi_fg_yellow(),
-            },
-        ))
-    }
-
-    fn should_opt_out_of_contrast_adjustment(&self) -> bool {
-        true
     }
 }
 

@@ -186,19 +186,6 @@ pub enum AgentModeCodingPermissionsType {
 // 自定义 Agent 提供商配置(进程内 Provider)
 // ---------------------------------------------------------------------------
 
-fn is_zero_u32(v: &u32) -> bool {
-    *v == 0
-}
-fn is_false(v: &bool) -> bool {
-    !*v
-}
-fn is_true(v: &bool) -> bool {
-    *v
-}
-fn default_true() -> bool {
-    true
-}
-
 define_settings_group!(AISettings, settings: [
     // 历史遗留设置。Zap 的 Zap 智能 thể hiện tại tắt theo mặc định, cho phép bật tắt qua settings.toml.
     is_any_ai_enabled: IsAnyAIEnabled {

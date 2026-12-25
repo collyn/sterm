@@ -1,13 +1,10 @@
 use super::{
-    team::{MembershipRole, Team},
-    workspace::{
-        AdminEnablementSetting, CustomerType, EnterpriseSecretRegex,
-        UgcCollectionEnablementSetting, Workspace, WorkspaceUid,
-    },
+    team::Team,
+    workspace::{EnterpriseSecretRegex, Workspace, WorkspaceUid},
 };
-use crate::{
-    auth::UserUid, channel::ChannelState, server::ids::ServerId, settings::PrivacySettings,
-};
+use crate::settings::PrivacySettings;
+#[cfg(test)]
+use crate::{auth::UserUid, server::ids::ServerId, workspaces::team::MembershipRole};
 use regex::Regex;
 use warp_core::settings::ChangeEventReason;
 use warpui::{Entity, ModelContext, SingletonEntity, Tracked};
@@ -53,11 +50,6 @@ pub struct UserWorkspaces {
     workspaces: Tracked<Vec<Workspace>>,
 }
 
-pub struct CreateTeamResponse {
-    pub workspace: Workspace,
-    pub team: Team,
-}
-
 impl UserWorkspaces {
     #[cfg(test)]
     pub fn mock(cached_workspaces: Vec<Workspace>, _ctx: &mut ModelContext<Self>) -> Self {
@@ -82,34 +74,8 @@ impl UserWorkspaces {
         }
     }
 
-    pub fn team_from_uid(&self, team_uid: ServerId) -> Option<&Team> {
-        let _ = team_uid;
-        None
-    }
-
-    pub fn team_from_uid_across_all_workspaces(&self, team_uid: ServerId) -> Option<&Team> {
-        let _ = team_uid;
-        None
-    }
-
     pub fn workspace_from_uid(&self, workspace_uid: WorkspaceUid) -> Option<&Workspace> {
         self.workspaces.iter().find(|w| w.uid == workspace_uid)
-    }
-
-    pub fn workspace_from_uid_mut(
-        &mut self,
-        workspace_uid: WorkspaceUid,
-    ) -> Option<&mut Workspace> {
-        self.workspaces.iter_mut().find(|w| w.uid == workspace_uid)
-    }
-
-    /// Return the uid of user's current team (if any) without refreshing.
-    pub fn current_team_uid(&self) -> Option<ServerId> {
-        None
-    }
-
-    pub fn current_team_mut(&mut self) -> Option<&mut Team> {
-        None
     }
 
     /// Note that the team is populated with dummy data until
@@ -130,11 +96,6 @@ impl UserWorkspaces {
             .and_then(|workspace_uid| self.workspace_from_uid(workspace_uid))
     }
 
-    pub fn current_workspace_mut(&mut self) -> Option<&mut Workspace> {
-        self.current_workspace_uid
-            .and_then(|workspace_uid| self.workspace_from_uid_mut(workspace_uid))
-    }
-
     pub fn workspaces(&self) -> &Vec<Workspace> {
         &self.workspaces
     }
@@ -146,83 +107,6 @@ impl UserWorkspaces {
     ) {
         *self.current_workspace_uid = Some(workspace_uid);
         self.notify_and_emit_teams_changed(ctx);
-    }
-
-    /// Returns `true` if active AI is allowed for the current workspace, based on billing config.
-    ///
-    /// In the future, we should store active AI enablement on the policy directly. For now, we
-    /// proxy whether active AI by checking if prompt suggestions, next command, or code suggestions are enabled.
-    pub fn is_active_ai_allowed(&self) -> bool {
-        self.current_team().is_none_or(|team| {
-            team.billing_metadata
-                .tier
-                .warp_ai_policy
-                .is_none_or(|policy| {
-                    policy.is_prompt_suggestions_toggleable
-                        || policy.is_next_command_enabled
-                        || policy.is_code_suggestions_toggleable
-                })
-        })
-    }
-
-    /// Returns `true` if the current team's enterprise status allows AI features that have an
-    /// enterprise gate. Non-enterprise teams always pass; enterprise teams pass only if they
-    /// are on the Zap Plan or the build is dogfood (both our internal Zap team and dogfood
-    /// team are billed as enterprise).
-    pub fn ai_allowed_for_current_team(&self) -> bool {
-        !self
-            .current_team()
-            .is_some_and(|team| team.billing_metadata.customer_type == CustomerType::Enterprise)
-            || self
-                .current_team()
-                .is_some_and(|team| team.billing_metadata.is_warp_plan())
-            || ChannelState::channel().is_dogfood()
-    }
-
-    /// Whether Prompt Suggestions should be toggleable for the current user, based on the active policies.
-    /// Note that the value may be incorrect if called before the team's billing metadata has been fetched.
-    pub fn is_prompt_suggestions_toggleable(&self) -> bool {
-        self.current_team()
-            // If the user has no team, they can toggle prompt suggestions (no restrictions).
-            .is_none_or(|team| {
-                team.billing_metadata
-                    .tier
-                    .warp_ai_policy
-                    .is_some_and(|policy| policy.is_prompt_suggestions_toggleable)
-            })
-    }
-
-    /// Whether Code Suggestions should be toggleable for the current user, based on the active policies.
-    /// Note that the value may be incorrect if called before the team's billing metadata has been fetched.
-    pub fn is_code_suggestions_toggleable(&self) -> bool {
-        self.current_team()
-            // If the user has no team, they can toggle code suggestions (no restrictions).
-            .is_none_or(|team| {
-                team.billing_metadata
-                    .tier
-                    .warp_ai_policy
-                    .is_some_and(|policy| policy.is_code_suggestions_toggleable)
-            })
-    }
-
-    /// Whether Next Command should be toggleable for the current user, based on the active policies.
-    /// Note that the value may be incorrect if called before the team's billing metadata has been fetched.
-    pub fn is_next_command_enabled(&self) -> bool {
-        self.current_team()
-            // If the user has no team, they can toggle Next Command (no restrictions).
-            .is_none_or(|team| {
-                team.billing_metadata
-                    .tier
-                    .warp_ai_policy
-                    .is_some_and(|policy| policy.is_next_command_enabled)
-            })
-    }
-
-    /// Whether BYO API key is enabled for the current user, based on the active policies.
-    /// Note that the value may be incorrect if called before the team's billing metadata has been fetched.
-    /// For solo users (no workspace), this is controlled by the `SoloUserByok` feature flag.
-    pub fn is_byo_api_key_enabled(&self) -> bool {
-        true
     }
 
     pub fn has_teams(&self) -> bool {
@@ -297,95 +181,6 @@ impl UserWorkspaces {
         ctx.notify();
     }
 
-    pub fn team_created(
-        &mut self,
-        create_team_response: &CreateTeamResponse,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.workspaces.push(create_team_response.workspace.clone());
-        self.set_current_workspace_uid(create_team_response.workspace.uid, ctx);
-        self.notify_and_emit_teams_changed(ctx);
-    }
-
-    pub fn add_invite_link_domain_restrictions(
-        &mut self,
-        team_uid: ServerId,
-        domains: Vec<String>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        // Zap(本地化):域限制路径在本地无远端 team/invite 写入目标 → 发 Success 事件使 UI 不卡住。
-        let _ = (team_uid, domains);
-        ctx.emit(UserWorkspacesEvent::AddDomainRestrictionsSuccess);
-        ctx.notify();
-    }
-
-    pub fn delete_invite_link_domain_restriction(
-        &mut self,
-        team_uid: ServerId,
-        domain_uid: ServerId,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let _ = (team_uid, domain_uid);
-        ctx.emit(UserWorkspacesEvent::DeleteDomainRestrictionSuccess);
-        ctx.notify();
-    }
-
-    pub fn send_email_invites(
-        &mut self,
-        team_uid: ServerId,
-        emails: Vec<String>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let _ = (team_uid, emails);
-        ctx.emit(UserWorkspacesEvent::EmailInviteSent);
-        ctx.notify();
-    }
-
-    pub fn set_is_invite_link_enabled(
-        &mut self,
-        team_uid: ServerId,
-        new_value: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let _ = (team_uid, new_value);
-        ctx.emit(UserWorkspacesEvent::ToggleInviteLinksSuccess);
-        ctx.notify();
-    }
-
-    pub fn reset_invite_links(&mut self, team_uid: ServerId, ctx: &mut ModelContext<Self>) {
-        let _ = team_uid;
-        ctx.emit(UserWorkspacesEvent::ResetInviteLinks);
-        ctx.notify();
-    }
-
-    pub fn set_team_member_role(
-        &mut self,
-        user_uid: UserUid,
-        team_uid: ServerId,
-        role: MembershipRole,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let _ = (user_uid, team_uid, role);
-        ctx.emit(UserWorkspacesEvent::SetTeamMemberRoleSuccess);
-        ctx.notify();
-    }
-
-    pub fn delete_team_invite(
-        &mut self,
-        team_uid: ServerId,
-        invitee_email: String,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let _ = (team_uid, invitee_email);
-        ctx.emit(UserWorkspacesEvent::DeleteTeamInvite);
-        ctx.notify();
-    }
-
-    pub fn refresh_ai_overages(&mut self, _ctx: &mut ModelContext<Self>) {
-        // Zap(本地化,Phase 5):本地无云端 AI overages 查询,no-op。
-        // 调用点 (`blocklist/controller.rs::maybe_refresh_ai_overages`) UI 不发起有意义的更新。
-    }
-
     pub fn is_enterprise_secret_redaction_enabled(&self) -> bool {
         self.current_team()
             .map(|team| team.organization_settings.secret_redaction_settings.enabled)
@@ -403,17 +198,6 @@ impl UserWorkspaces {
             .unwrap_or_default()
     }
 
-    pub fn get_ugc_collection_enablement_setting(&self) -> UgcCollectionEnablementSetting {
-        self.current_team()
-            .map(|team| {
-                team.organization_settings
-                    .ugc_collection_settings
-                    .setting
-                    .clone()
-            })
-            .unwrap_or_default()
-    }
-
     pub fn is_ai_allowed_in_remote_sessions(&self) -> bool {
         // Zap 没有托管组织策略，远程 SSH 会话始终允许使用本地 Agent 能力。
         true
@@ -421,36 +205,6 @@ impl UserWorkspaces {
 
     pub fn get_remote_session_regex_list(&self) -> Vec<Regex> {
         Vec::new()
-    }
-
-    pub fn is_anyone_with_link_sharing_enabled(&self) -> bool {
-        self.current_team()
-            .map(|team| {
-                team.organization_settings
-                    .link_sharing_settings
-                    .anyone_with_link_sharing_enabled
-            })
-            .unwrap_or(false)
-    }
-
-    pub fn is_direct_link_sharing_enabled(&self) -> bool {
-        self.current_team()
-            .map(|team| {
-                team.organization_settings
-                    .link_sharing_settings
-                    .direct_link_sharing_enabled
-            })
-            .unwrap_or(true)
-    }
-
-    /// Returns the team-level agent attribution setting.
-    ///
-    /// Use this to decide whether the user's attribution toggle should be locked
-    /// (`Enable`/`Disable`) or editable (`RespectUserSetting`).
-    pub fn get_agent_attribution_setting(&self) -> AdminEnablementSetting {
-        self.current_team()
-            .map(|team| team.organization_settings.enable_warp_attribution.clone())
-            .unwrap_or_default()
     }
 }
 
