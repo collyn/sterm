@@ -465,8 +465,7 @@ pub fn disableable_message_item_color_overrides(
                     appearance
                         .theme()
                         .surface_overlay_1()
-                        .blend(&appearance.theme().background())
-                        .into(),
+                        .blend(&appearance.theme().background()),
                 )
                 .into_solid(),
         ),

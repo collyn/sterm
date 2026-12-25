@@ -4,6 +4,7 @@ vscode-material-icon-theme (MIT). Dùng: python3 script/sync_material_folder_ico
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 OPEN_PATH = "M14.483 6H4.721a1 1 0 0 0-.949.684L2 12V5h12a1 1 0 0 0-1-1H7.562a1 1 0 0 1-.64-.232l-.644-.536A1 1 0 0 0 5.638 3H2a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h11l2.403-5.606A1 1 0 0 0 14.483 6"
@@ -73,8 +74,10 @@ def main():
     rs.append("        _ => return None,")
     rs.append("    })")
     rs.append("}")
-    with open(os.path.join(root, "app/src/code/material_folder_icons.rs"), "w", encoding="utf-8") as out:
+    rs_path = os.path.join(root, "app/src/code/material_folder_icons.rs")
+    with open(rs_path, "w", encoding="utf-8") as out:
         out.write("\n".join(rs) + "\n")
+    subprocess.run(["rustfmt", rs_path], check=True)
     print(len(mapping), "names,", len(set(mapping.values())), "icons")
 
 

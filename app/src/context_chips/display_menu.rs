@@ -58,9 +58,6 @@ pub trait GenericMenuItem: Debug + 'static {
     /// Icon to display for the menu item (None for no icon)
     fn icon(&self, _app: &AppContext) -> Option<Icon>;
 
-    /// Data associated with this menu item action
-    fn action_data(&self) -> String;
-
     /// Optional element to render on the right side of the menu item
     fn right_side_element(&self, _app: &AppContext) -> Option<Box<dyn Element>> {
         None

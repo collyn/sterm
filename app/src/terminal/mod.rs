@@ -36,7 +36,6 @@ mod blockgrid_renderer;
 mod bootstrap;
 pub mod color;
 mod command_corrections_denylist;
-pub mod dynamic_enum_suggestions;
 pub mod event;
 pub mod event_listener;
 pub mod find;

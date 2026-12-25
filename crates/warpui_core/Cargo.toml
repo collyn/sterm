@@ -19,6 +19,8 @@ settings_value = ["dep:settings_value"]
 test-util = []
 
 [dependencies]
+strum.workspace = true
+num-traits.workspace = true
 anyhow = "1.0"
 async-channel.workspace = true
 async-executor = "1.4.1"
@@ -49,7 +51,6 @@ schemars = { version = "1", optional = true }
 settings_value = { workspace = true, optional = true, features = ["derive"] }
 markdown_parser.workspace = true
 num-derive = "0.4.2"
-num-traits.workspace = true
 num_cpus = "1.0"
 ordered-float = "3.0.0"
 parking_lot.workspace = true
@@ -66,7 +67,6 @@ serde_json.workspace = true
 similar.workspace = true
 smallvec.workspace = true
 string-offset.workspace = true
-strum.workspace = true
 strum_macros.workspace = true
 sum_tree.workspace = true
 tempfile.workspace = true

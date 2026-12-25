@@ -1,4 +1,3 @@
-use anyhow::{anyhow, Result};
 use chrono::{DateTime, FixedOffset, Utc};
 use instant::Instant;
 use serde::{Deserialize, Serialize};
@@ -9,20 +8,6 @@ pub struct ServerTimestamp(DateTime<Utc>);
 impl ServerTimestamp {
     pub fn new(time: DateTime<Utc>) -> Self {
         Self(time)
-    }
-
-    pub fn from_unix_timestamp_micros(ms_since_epoch: i64) -> Result<Self> {
-        let date_time = DateTime::from_timestamp_micros(ms_since_epoch)
-            .ok_or_else(|| anyhow!("Unable to convert microseconds into NaiveDateTime"))?;
-        Ok(ServerTimestamp::new(date_time))
-    }
-
-    pub fn timestamp_micros(&self) -> i64 {
-        self.0.timestamp_micros()
-    }
-
-    pub fn utc(&self) -> DateTime<Utc> {
-        self.0
     }
 }
 

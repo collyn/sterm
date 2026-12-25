@@ -65,8 +65,6 @@ pub struct PromptDisplay {
     pane_is_focused: bool,
 }
 
-const PROMPT_CHIP_DISPLAY_ID: &str = "PromptChipDisplay";
-
 #[derive(Debug, Clone)]
 pub enum PromptDisplayAction {
     SelectGitBranch { value: String },

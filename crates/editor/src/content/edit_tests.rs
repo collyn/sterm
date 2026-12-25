@@ -774,7 +774,12 @@ fn italicize_ranges_splits_runs_at_comment_edges() {
         block_style: BufferBlockStyle::PlainText,
     };
     let block = StyledTextBlock {
-        block: vec![run("let a; // hi\n"), run("b\n"), run("/* c\n"), run("d */\n")],
+        block: vec![
+            run("let a; // hi\n"),
+            run("b\n"),
+            run("/* c\n"),
+            run("d */\n"),
+        ],
         style: BufferBlockStyle::PlainText,
         content_length: CharOffset::from(13 + 2 + 5 + 5),
     };

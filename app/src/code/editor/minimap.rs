@@ -2,8 +2,8 @@
 //! Bấm hoặc kéo trên minimap để cuộn.
 
 use std::cell::Cell;
-use std::rc::Rc;
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use pathfinder_color::ColorU;
@@ -15,8 +15,6 @@ use warpui::{
     AfterLayoutContext, AppContext, Element, Event, EventContext, LayoutContext, PaintContext,
     SizeConstraint,
 };
-
-use crate::code::editor::view::CodeEditorViewAction;
 
 /// Rộng của minimap, tính bằng pixel. Mỗi ký tự chiếm 1 pixel ngang như VS Code.
 pub const MINIMAP_WIDTH: f32 = 96.;
@@ -57,7 +55,9 @@ pub fn build_minimap_data(text: &str, colors: &[(Range<usize>, ColorU)]) -> Mini
                     .filter(|(range, _)| range.start <= at)
                     .map(|(_, color)| *color);
                 match runs.last_mut() {
-                    Some(last) if last.color == color && last.column + last.len == column as u16 => {
+                    Some(last)
+                        if last.color == color && last.column + last.len == column as u16 =>
+                    {
                         last.len += 1;
                     }
                     _ => runs.push(Run {
@@ -184,11 +184,15 @@ impl Element for Minimap {
     fn after_layout(&mut self, _ctx: &mut AfterLayoutContext, _app: &AppContext) {}
 
     fn paint(&mut self, origin: Vector2F, ctx: &mut PaintContext, _app: &AppContext) {
-        self.origin = Some(warpui::elements::Point::from_vec2f(origin, ctx.scene.z_index()));
+        self.origin = Some(warpui::elements::Point::from_vec2f(
+            origin,
+            ctx.scene.z_index(),
+        ));
         let size = self.size.unwrap_or_default();
         let offset = self.content_offset(size.y());
         let first_line = (offset / LINE_HEIGHT).floor() as usize;
-        let last_line = (((offset + size.y()) / LINE_HEIGHT).ceil() as usize).min(self.data.lines.len());
+        let last_line =
+            (((offset + size.y()) / LINE_HEIGHT).ceil() as usize).min(self.data.lines.len());
 
         for line in first_line..last_line {
             let y = line as f32 * LINE_HEIGHT - offset;
@@ -247,8 +251,7 @@ impl Element for Minimap {
         ctx: &mut EventContext,
         _app: &AppContext,
     ) -> bool {
-        let (Some(origin), Some(size), Some(z_index)) =
-            (self.origin, self.size, self.z_index())
+        let (Some(origin), Some(size), Some(z_index)) = (self.origin, self.size, self.z_index())
         else {
             return false;
         };
@@ -285,11 +288,6 @@ impl Element for Minimap {
     fn origin(&self) -> Option<warpui::elements::Point> {
         self.origin
     }
-}
-
-/// Hành động gửi về view khi người dùng bấm hoặc kéo trên minimap.
-pub fn scroll_action(scroll_top: f32) -> CodeEditorViewAction {
-    CodeEditorViewAction::MinimapScrollTo(scroll_top)
 }
 
 #[cfg(test)]

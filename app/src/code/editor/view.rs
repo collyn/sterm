@@ -1,6 +1,7 @@
 #![cfg_attr(target_family = "wasm", allow(dead_code, unused_imports))]
 // Adding this file level gate as some of the code around editability is not used in WASM yet.
 
+use crate::code::editor::minimap::{Minimap, MINIMAP_WIDTH};
 use crate::code::editor::{
     comment_editor::{CommentEditor, CommentEditorEvent},
     comments::PendingComment,
@@ -12,7 +13,7 @@ use crate::code::editor::{
     find::view::{CodeEditorFind as Find, Event as FindViewEvent},
     goto_line::view::{Event as GoToLineEvent, GoToLineView},
     line::EditorLineLocation,
-    model::{CodeEditorModel, CodeEditorModelEvent, HoverableLink, StableEditorLine},
+    model::{CodeEditorModel, CodeEditorModelEvent, StableEditorLine},
     nav_bar::{NavBar, NavBarBehavior, NavBarEvent},
     scroll::{ScrollPosition, ScrollTrigger, ScrollWheelBehavior},
 };
@@ -32,23 +33,17 @@ use ai::diff_validation::DiffDelta;
 use lazy_static::lazy_static;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
-use crate::code::editor::minimap::{Minimap, MINIMAP_WIDTH};
-use warpui::elements::{Align, ConstrainedBox, Empty};
 use std::fmt::Debug;
 use std::rc::Rc;
 use std::{collections::HashMap, ops::Range};
 use std::{collections::HashSet, path::Path};
 use string_offset::CharOffset;
-use vec1::{vec1, Vec1};
+use vec1::vec1;
 use warp_core::platform::SessionPlatform;
 use warp_editor::{
     content::{
-        buffer::{
-            Buffer, BufferEditAction, EditOrigin, InitialBufferState, ToBufferCharOffset as _,
-            ToBufferPoint,
-        },
+        buffer::{Buffer, EditOrigin, InitialBufferState, ToBufferPoint},
         find::SearchConfig,
-        text::IndentUnit,
         version::BufferVersion,
     },
     model::{CoreEditorModel, PlainTextEditorModel},
@@ -66,6 +61,7 @@ use warp_editor::{
     search::{SearchEvent, Searcher, MATCH_FILL, SELECTED_MATCH_FILL},
 };
 use warp_util::content_version::ContentVersion;
+use warpui::elements::{Align, ConstrainedBox, Empty};
 use warpui::{
     elements::{
         new_scrollable::{
@@ -76,9 +72,6 @@ use warpui::{
         ScrollStateHandle, Shrinkable, Stack,
     },
     event::ModifiersState,
-    platform::Cursor,
-    prelude::RectF,
-    text::point::Point,
     units::Pixels,
     AppContext, BlurContext, CursorInfo, Element, Entity, FocusContext, ModelHandle,
     SingletonEntity, View, ViewContext, ViewHandle, WeakViewHandle, WindowId,
@@ -385,10 +378,6 @@ impl CodeEditorView {
         }
     }
 
-    pub fn window_id(&self) -> WindowId {
-        self.window_id
-    }
-
     pub fn set_add_diff_hunk_as_context_button(
         &mut self,
         enabled: bool,
@@ -486,15 +475,6 @@ impl CodeEditorView {
             ctx.focus(find_bar);
         }
         ctx.notify();
-    }
-
-    pub fn changed_lines(&self, app: &AppContext) -> Vec<Range<usize>> {
-        self.model
-            .as_ref(app)
-            .diff()
-            .as_ref(app)
-            .modified_lines()
-            .collect()
     }
 
     pub fn close_find_bar(&mut self, should_focus_editor: bool, ctx: &mut ViewContext<Self>) {
@@ -733,7 +713,9 @@ impl CodeEditorView {
         };
         ctx.spawn(future, move |me, results, ctx| {
             // Bỏ kết quả cũ nếu vùng chọn đã đổi hoặc Find vừa mở.
-            if me.find_bar_open(ctx) || me.selected_text(ctx).map(|t| t.trim().to_string()) != Some(selected) {
+            if me.find_bar_open(ctx)
+                || me.selected_text(ctx).map(|t| t.trim().to_string()) != Some(selected)
+            {
                 return;
             }
             // Chỉ một chỗ (chính đoạn đang chọn) thì khỏi bôi.
@@ -816,56 +798,6 @@ impl CodeEditorView {
         });
     }
 
-    /// Set diagnostic decorations (e.g., error/warning underlines) on the editor.
-    pub fn set_diagnostic_decorations(
-        &self,
-        decorations: Vec<Decoration>,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.model.update(ctx, |model, ctx| {
-            model.render_state().update(ctx, |render, ctx| {
-                render.set_text_decorations(decorations, ctx);
-            });
-        });
-    }
-
-    pub fn character_bounds_in_viewport(
-        &self,
-        offset: CharOffset,
-        app: &AppContext,
-    ) -> Option<RectF> {
-        let render_state = self.model.as_ref(app).render_state().as_ref(app);
-
-        // Get the bounds of the character in viewport coordinates.
-        let bounds = render_state.character_bounds_in_viewport(offset)?;
-
-        // The render_state bounds are relative to the editor content area, but the
-        // CodeEditorView also includes a gutter (line numbers). We need to offset
-        // the bounds by the gutter width when line numbers are shown.
-        let gutter_offset = if self.display_options.show_line_numbers {
-            super::element::GUTTER_WIDTH
-        } else {
-            0.0
-        };
-
-        Some(RectF::new(
-            bounds.origin() + vec2f(gutter_offset, 0.0),
-            bounds.size(),
-        ))
-    }
-
-    /// Returns the current viewport height in pixels, or None if not yet laid out.
-    pub fn viewport_height(&self, app: &AppContext) -> Option<f32> {
-        let render_state = self.model.as_ref(app).render_state().as_ref(app);
-        let height = render_state.viewport().height();
-        // Return None if the viewport hasn't been laid out yet (height is zero)
-        if height.as_f32() > 0.0 {
-            Some(height.as_f32())
-        } else {
-            None
-        }
-    }
-
     #[allow(clippy::single_range_in_vec_init)]
     fn expand_hidden_section(
         &mut self,
@@ -916,14 +848,6 @@ impl CodeEditorView {
     ) -> Self {
         self.display_options.horizontal_scrollbar_appearance = scrollbar_appearance;
         self
-    }
-
-    pub(crate) fn starting_line_number(&self) -> Option<usize> {
-        self.display_options.starting_line_number
-    }
-
-    pub(crate) fn set_starting_line_number(&mut self, starting_line_number: Option<usize>) {
-        self.display_options.starting_line_number = starting_line_number;
     }
 
     fn handle_searcher_event(&mut self, _event: &SearchEvent, ctx: &mut ViewContext<Self>) {
@@ -1328,15 +1252,6 @@ impl CodeEditorView {
         ctx.emit(CodeEditorEvent::Focused);
     }
 
-    pub fn indent_unit(&self, ctx: &AppContext) -> IndentUnit {
-        self.model
-            .as_ref(ctx)
-            .buffer()
-            .as_ref(ctx)
-            .indent_unit_at_plain_text()
-            .unwrap_or_default()
-    }
-
     fn selection_start(
         &mut self,
         offset: CharOffset,
@@ -1398,12 +1313,6 @@ impl CodeEditorView {
         });
     }
 
-    pub fn set_language_with_name(&mut self, name: &str, ctx: &mut ViewContext<Self>) {
-        self.model.update(ctx, |model, ctx| {
-            model.set_language_with_name(name, ctx);
-        });
-    }
-
     fn jump_to_line_column(&self, line: usize, column: Option<usize>, ctx: &mut ViewContext<Self>) {
         self.model.update(ctx, |model, ctx| {
             model.jump_to_line_column(line, column, ctx)
@@ -1432,19 +1341,6 @@ impl CodeEditorView {
         self.model.as_ref(ctx).content_string(ctx)
     }
 
-    pub fn word_range_at_offset(
-        &self,
-        offset: CharOffset,
-        app: &AppContext,
-    ) -> Option<Range<CharOffset>> {
-        self.model.as_ref(app).word_range_at_offset(offset, app)
-    }
-
-    /// Returns the character at the given offset in the buffer, if it exists.
-    pub fn char_at(&self, offset: CharOffset, ctx: &AppContext) -> Option<char> {
-        self.model.as_ref(ctx).char_at(offset, ctx)
-    }
-
     /// Check whether the given version matches the version of the underlying buffer.
     pub fn version_match(&self, version: &ContentVersion, ctx: &AppContext) -> bool {
         self.model
@@ -1461,36 +1357,6 @@ impl CodeEditorView {
 
     pub fn buffer_version(&self, ctx: &AppContext) -> BufferVersion {
         self.model.as_ref(ctx).buffer_version(ctx)
-    }
-
-    /// Append text to the end of the buffer regardless of cursor position.
-    /// This is used for streaming content where we always want to append at the end,
-    /// not at the current cursor position since the user may select text while it's streaming.
-    pub fn append_at_end(&self, text: &str, ctx: &mut ViewContext<Self>) {
-        self.model.update(ctx, |model, ctx| {
-            // Use append_at_end to insert at the end of buffer regardless of cursor position.
-            // This ensures streaming code blocks always append at the end, even when user
-            // has clicked somewhere else in the editor.
-            model.append_at_end(text, ctx);
-        });
-    }
-
-    pub fn system_append_autoscroll_vertical_only(&self, text: &str, ctx: &mut ViewContext<Self>) {
-        self.model.update(ctx, |model, ctx| {
-            model.system_insert_autoscroll_vertical_only(text, ctx);
-        });
-    }
-
-    pub fn truncate(&self, len: usize, ctx: &mut ViewContext<Self>) {
-        self.model.update(ctx, |model, ctx| {
-            model.truncate(len, ctx);
-        });
-    }
-
-    pub fn retrieve_unified_diff(&self, file_name: String, ctx: &mut ViewContext<Self>) {
-        self.model.update(ctx, |model, ctx| {
-            model.retrieve_unified_diff(file_name, ctx);
-        });
     }
 
     /// Identifies which line (current or removed) is at the given content-space
@@ -1528,18 +1394,6 @@ impl CodeEditorView {
 
     pub fn is_editable(&self, app: &AppContext) -> bool {
         self.model.as_ref(app).interaction_state() == InteractionState::Editable
-    }
-
-    pub fn navigate_next_diff_hunk(&self, ctx: &mut ViewContext<Self>) {
-        self.nav_bar.update(ctx, |nav_bar, ctx| {
-            nav_bar.navigate_down(ctx);
-        });
-    }
-
-    pub fn navigate_previous_diff_hunk(&self, ctx: &mut ViewContext<Self>) {
-        self.nav_bar.update(ctx, |nav_bar, ctx| {
-            nav_bar.navigate_up(ctx);
-        });
     }
 
     fn navigate_current_diff_hunk(&self, ctx: &mut ViewContext<Self>) {
@@ -1615,70 +1469,6 @@ impl CodeEditorView {
 
     pub fn syntax_error_count(&self, ctx: &AppContext) -> usize {
         self.model.as_ref(ctx).error_lines().len()
-    }
-
-    pub fn hovered_symbol_range<'a>(
-        &'a self,
-        ctx: &'a AppContext,
-    ) -> Option<&'a Range<CharOffset>> {
-        self.model
-            .as_ref(ctx)
-            .hovered_symbol_range()
-            .map(|link| link.range())
-    }
-
-    pub fn cursor_at(&self, point: Point, ctx: &mut ViewContext<Self>) {
-        let offset = point.to_buffer_char_offset(self.model.as_ref(ctx).content().as_ref(ctx));
-        self.model.update(ctx, |model, ctx| {
-            model.cursor_at(offset, ctx);
-        });
-    }
-
-    pub fn clear_hovered_symbol_range(&mut self, ctx: &mut ViewContext<Self>) -> bool {
-        self.set_hovered_symbol_range(None, ctx)
-    }
-
-    pub fn set_hovered_symbol_range(
-        &mut self,
-        range: Option<HoverableLink>,
-        ctx: &mut ViewContext<Self>,
-    ) -> bool {
-        let cursor_shape = if range.is_some() {
-            Cursor::PointingHand
-        } else {
-            Cursor::IBeam
-        };
-
-        let updated = self
-            .model
-            .update(ctx, |model, _ctx| model.set_hovered_symbol_range(range));
-
-        if updated {
-            ctx.set_cursor_shape(cursor_shape);
-        }
-
-        updated
-    }
-
-    pub fn apply_edits(
-        &mut self,
-        edits: Vec1<(String, Range<CharOffset>)>,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.model.update(ctx, |model, ctx| {
-            let selection_model = model.buffer_selection_model().clone();
-            model.update_content(
-                |mut content, ctx| {
-                    content.apply_edit(
-                        BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
-                        EditOrigin::UserInitiated,
-                        selection_model,
-                        ctx,
-                    );
-                },
-                ctx,
-            );
-        });
     }
 
     /// Splits text based on pascal case, camel case, hyphens, or underscores.
@@ -1832,12 +1622,6 @@ impl CodeEditorView {
             .map(|d| d.to_string())
             .unwrap_or_default();
         result_parts.join(&delimiter)
-    }
-
-    pub fn diff_hunks_changed_lines(&self, app: &AppContext) -> (usize, usize) {
-        let model = self.model.as_ref(app);
-        let diff = model.diff().as_ref(app);
-        diff.diff_status().get_diff_lines()
     }
 
     /// If there's a single selection, returns its starting and ending line numbers.

@@ -121,7 +121,6 @@ const WARP_2_TAB_COLOR_OPACITY: Opacity = 25;
 const WARP_2_HOVERED_TAB_COLOR_OPACITY: Opacity = 50;
 const TAB_CLOSE_BUTTON_OPACITY: Opacity = 60;
 const TAB_CLOSE_BUTTON_WIDTH: f32 = 20.0;
-const MAX_TOOLTIP_LENGTH: usize = 80;
 
 const TAB_INDICATOR_SYNCED_COLOR: u32 = 0x4A93FFFF;
 
@@ -898,14 +897,12 @@ impl<'a> TabComponent<'a> {
 
     /// Icon in front of the title: the explorer icon for a file tab, a terminal glyph otherwise.
     fn render_kind_icon(&self) -> Box<dyn Element> {
-        let color = self
-            .styles
-            .default
-            .font_color
-            .unwrap_or(ColorU::white());
+        let color = self.styles.default.font_color.unwrap_or(ColorU::white());
         let icon = match &self.file_path {
-            Some(path) => crate::code::icon_from_file_path(&path.to_string_lossy(), self.appearance)
-                .unwrap_or_else(|| Icon::File.to_warpui_icon(color.into()).finish()),
+            Some(path) => {
+                crate::code::icon_from_file_path(&path.to_string_lossy(), self.appearance)
+                    .unwrap_or_else(|| Icon::File.to_warpui_icon(color.into()).finish())
+            }
             None if self.is_file_tab => Icon::File.to_warpui_icon(color.into()).finish(),
             None => Icon::Terminal.to_warpui_icon(color.into()).finish(),
         };

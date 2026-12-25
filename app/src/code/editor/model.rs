@@ -4,7 +4,6 @@
 use crate::code::editor::line_iterator::LineIterator;
 use crate::code::editor::line_ops::{self, LineEdit, Sel};
 use crate::code::editor::minimap::{build_minimap_data, MarkColumn, MinimapData, MinimapMark};
-use warpui::clipboard::ClipboardContent;
 use crate::code_review::CodeReviewTelemetryEvent;
 use num_traits::SaturatingSub;
 use rangemap::{RangeMap, RangeSet};
@@ -24,18 +23,18 @@ use warp_editor::content::version::BufferVersion;
 use warp_editor::multiline::{AnyMultilineString, MultilineString, LF};
 use warp_editor::render::model::{AutoScrollMode, LineCount, StyleUpdateAction};
 use warp_editor::selection::TextDirection;
+use warpui::clipboard::ClipboardContent;
 use warpui::units::Pixels;
 
-use crate::util::link_detection::get_word_range_at_offset;
 use crate::{
     appearance::Appearance, editor::InteractionState, notebooks::editor::model::word_unit,
 };
 
 use ai::diff_validation::DiffDelta;
-use settings::Setting as _;
 use itertools::Itertools;
-use languages::{language_by_filename, language_by_name, Language};
+use languages::{language_by_filename, Language};
 use line_ending::LineEnding;
+use settings::Setting as _;
 use string_offset::CharOffset;
 use syntax_tree::{ColorMap, DecorationStateEvent, NameColors, SyntaxTreeState};
 use vec1::{vec1, Vec1};
@@ -69,7 +68,8 @@ use warpui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use super::super::DiffResult;
 use super::comments::{EditorCommentsModel, PendingComment, PendingCommentEvent};
 use super::diff::{
-    add_inline_overlay_color, gutter_add_color, gutter_modified_color, gutter_remove_color, ChangeMarkKind, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
+    add_inline_overlay_color, gutter_add_color, gutter_modified_color, gutter_remove_color,
+    ChangeMarkKind, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
 };
 use super::line::EditorLineLocation;
 use crate::code_review::comments::{CommentId, CommentOrigin, LineDiffContent};
@@ -133,18 +133,6 @@ pub struct HoverableLink {
 }
 
 impl HoverableLink {
-    pub fn new(range: Range<CharOffset>) -> Self {
-        Self {
-            range,
-            on_click: None,
-        }
-    }
-
-    pub fn with_on_click(mut self, on_click: Box<dyn Fn(&mut AppContext)>) -> Self {
-        self.on_click = Some(on_click);
-        self
-    }
-
     pub fn range(&self) -> &Range<CharOffset> {
         &self.range
     }
@@ -489,14 +477,6 @@ impl CodeEditorModel {
 
     pub fn hovered_symbol_range(&self) -> Option<&HoverableLink> {
         self.hovered_symbol_range.as_ref()
-    }
-
-    pub fn set_hovered_symbol_range(&mut self, range: Option<HoverableLink>) -> bool {
-        if self.hovered_symbol_range.is_none() && range.is_none() {
-            return false;
-        }
-        self.hovered_symbol_range = range;
-        true
     }
 
     pub fn maybe_click_on_hovered_link(&self, offset: &CharOffset, ctx: &mut ModelContext<Self>) {
@@ -856,11 +836,6 @@ impl CodeEditorModel {
         &self.content
     }
 
-    /// Returns the character at the given offset in the buffer, if it exists.
-    pub fn char_at(&self, offset: CharOffset, ctx: &AppContext) -> Option<char> {
-        self.content.as_ref(ctx).char_at(offset)
-    }
-
     pub fn buffer_selection_model(&self) -> &ModelHandle<BufferSelectionModel> {
         &self.selection_model
     }
@@ -1111,13 +1086,6 @@ impl CodeEditorModel {
         }
     }
 
-    pub fn set_language_with_name(&mut self, name: &str, ctx: &mut ModelContext<Self>) {
-        let language = language_by_name(name);
-        if let Some(language) = language {
-            self.set_language(language, ctx);
-        }
-    }
-
     fn set_language(&mut self, language: Arc<Language>, ctx: &mut ModelContext<Self>) {
         let unit = language.indent_unit;
         self.content.update(ctx, |buffer, _ctx| {
@@ -1189,17 +1157,17 @@ impl CodeEditorModel {
         let name_colors = (*crate::util::file::external_editor::EditorSettings::as_ref(ctx)
             .color_identifiers_by_name
             .value())
-            .then_some(if is_dark {
-                NameColors {
-                    saturation: 65.,
-                    lightness: 65.,
-                }
-            } else {
-                NameColors {
-                    saturation: 100.,
-                    lightness: 35.,
-                }
-            });
+        .then_some(if is_dark {
+            NameColors {
+                saturation: 65.,
+                lightness: 65.,
+            }
+        } else {
+            NameColors {
+                saturation: 100.,
+                lightness: 35.,
+            }
+        });
         let rgb = |hex: u32| warpui::color::ColorU::from_u32((hex << 8) | 0xff);
 
         // VS Code Dark Modern and Light Modern token colors.
@@ -1441,8 +1409,9 @@ impl CodeEditorModel {
             )
             .cloned()
             .collect();
-        self.render_state
-            .update(ctx, |render_state, _| render_state.set_italic_ranges(new_ranges));
+        self.render_state.update(ctx, |render_state, _| {
+            render_state.set_italic_ranges(new_ranges)
+        });
 
         let content = self.content.as_ref(ctx);
         let buffer_version = content.buffer_version();
@@ -1666,7 +1635,11 @@ impl CodeEditorModel {
             // Dòng lỗi cú pháp tô đỏ nhạt, nằm sau để đè lên màu dòng hiện tại.
             let error_overlay = Fill::Solid(pathfinder_color::ColorU::new(244, 71, 71, 46));
             lines.extend(self.error_lines.iter().map(|&line| {
-                LineDecoration::new(LineCount::from(line), LineCount::from(line + 1), error_overlay)
+                LineDecoration::new(
+                    LineCount::from(line),
+                    LineCount::from(line + 1),
+                    error_overlay,
+                )
             }));
             lines
         });
@@ -1743,14 +1716,6 @@ impl CodeEditorModel {
     // TODO(CLD-1593)
     pub fn backward_word(&mut self, select: bool, ctx: &mut ModelContext<Self>) {
         self.backward_word_with_unit(select, word_unit(ctx), ctx)
-    }
-
-    pub fn word_range_at_offset(
-        &self,
-        offset: CharOffset,
-        app: &AppContext,
-    ) -> Option<Range<CharOffset>> {
-        get_word_range_at_offset(self.content().as_ref(app), offset, None)
     }
 
     pub fn run_search(
@@ -1916,30 +1881,6 @@ impl CodeEditorModel {
         // We only want to read the plain text contents for code editor.
         let content = ctx.clipboard().read();
         self.insert(content.plain_text.as_str(), EditOrigin::UserInitiated, ctx);
-    }
-
-    /// Append text to the end of the buffer regardless of cursor position.
-    /// This is used for streaming content where we always want to append at the end,
-    /// not at the current cursor position.
-    pub fn append_at_end(&mut self, text: &str, ctx: &mut ModelContext<Self>) {
-        let buffer = self.content().as_ref(ctx);
-        let max_offset = buffer.max_charoffset();
-
-        let edits = vec1![(text.to_string(), max_offset..max_offset)];
-
-        let selection_model = self.selection_model.clone();
-        self.update_content(
-            |mut content, ctx| {
-                content.apply_edit(
-                    BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
-                    EditOrigin::SystemEdit,
-                    selection_model,
-                    ctx,
-                );
-            },
-            ctx,
-        );
-        self.validate(ctx);
     }
 
     pub fn toggle_comments(&mut self, ctx: &mut ModelContext<Self>) {

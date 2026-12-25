@@ -74,7 +74,7 @@ impl ChangedFile {
 
     /// Letter shown on the right of a row, as in VS Code (`M`, `A`, `D`, `U`, ...).
     fn letter(&self, group: Group) -> char {
-        let code = match group {
+        match group {
             Group::Staged => self.index,
             Group::Changes => {
                 if self.index == '?' {
@@ -82,8 +82,7 @@ impl ChangedFile {
                 }
                 self.worktree
             }
-        };
-        code
+        }
     }
 }
 
@@ -217,7 +216,7 @@ pub fn parse_name_status(output: &str) -> Vec<(char, String)> {
         .filter_map(|line| {
             let mut fields = line.split('\t');
             let status = fields.next()?.chars().next()?;
-            let path = fields.last()?.to_string();
+            let path = fields.next_back()?.to_string();
             Some((status, path))
         })
         .collect();

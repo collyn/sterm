@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::ops::Range;
 use string_offset::ByteOffset;
-use urlocator::{UrlLocation, UrlLocator};
 
 use crate::terminal::model::grid::grid_handler::FILE_LINK_SEPARATORS;
 use crate::terminal::ShellLaunchData;
@@ -23,37 +22,6 @@ pub(crate) enum DetectedLinkType {
         absolute_path: PathBuf,
         line_and_column_num: Option<warp_util::path::LineAndColumnArg>,
     },
-}
-
-/// Returns the char ranges of detected URLs in the given text.
-fn detect_urls(text: &str) -> Vec<Range<usize>> {
-    let mut locator = UrlLocator::new();
-    let mut url_ranges = vec![];
-    let (mut start, mut end) = (None, None);
-    for (i, c) in text.chars().enumerate() {
-        // Reference to https://docs.rs/urlocator/latest/urlocator/#example-url-boundaries
-        // We know we have fully parsed an url when the locator advances from the `UrlLocation::Url`
-        // to the `UrlLocation::Reset` stage.
-        match locator.advance(c) {
-            UrlLocation::Url(length, end_offset) => {
-                end = Some(1 + i - end_offset as usize);
-                start = Some(end.unwrap() - length as usize);
-            }
-            UrlLocation::Reset => {
-                if let Some((start, end)) = start.zip(end) {
-                    url_ranges.push(start..end)
-                }
-                start = None;
-                end = None;
-            }
-            _ => (),
-        }
-    }
-    // If the last character completes a valid URL, add it.
-    if let Some((start, end)) = start.zip(end) {
-        url_ranges.push(start..end)
-    }
-    url_ranges
 }
 
 #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]

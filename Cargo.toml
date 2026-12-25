@@ -35,17 +35,13 @@ asset_macro = { path = "crates/asset_macro" }
 channel_versions = { path = "crates/channel_versions", default-features = false }
 command = { path = "crates/command" }
 command-signatures-v2 = { path = "crates/command-signatures-v2" }
-field_mask = { path = "crates/field_mask" }
 fuzzy_match = { path = "crates/fuzzy_match" }
 handlebars = { path = "crates/handlebars" }
 http_client = { path = "crates/http_client" }
 http_server = { path = "crates/http_server" }
-integration = { path = "crates/integration" }
 ipc = { path = "crates/ipc" }
-jsonrpc = { path = "crates/jsonrpc" }
 languages = { path = "crates/languages" }
 markdown_parser = { path = "crates/markdown_parser" }
-node_runtime = { path = "crates/node_runtime" }
 persistence = { path = "crates/persistence" }
 prevent_sleep = { path = "crates/prevent_sleep" }
 repo_metadata = { path = "crates/repo_metadata" }
@@ -87,7 +83,6 @@ anyhow = "1.0"
 arboard = { version = "3.6.1", default-features = false }
 arrayvec = "0.7.4"
 async-broadcast = "0.7.2"
-ashpd = { version = "0.11", default-features = false, features = ["async-std"] }
 async-channel = "2.3.1"
 async-compat = "0.2.5"
 async-io = "2.4.0"
@@ -96,7 +91,6 @@ async-stream = "0.3.5"
 async-task = "4.2.0"
 async-trait = "0.1.89"
 async-fs = "2.1.2"
-backtrace = "0.3.76"
 base64 = "0.22"
 bincode = "1.3.3"
 bitflags = { version = "2.4.0", features = ["serde"] }
@@ -114,7 +108,6 @@ chrono = { version = "0.4.38", features = ["serde"] }
 clap = { version = "4.5", features = ["derive"] }
 cocoa = "=0.26.0"
 ctrlc = "3.4.7"
-crc = "3.4.0"
 dashmap = "6.1.0"
 derive_more = "0.99.17"
 diesel = { version = "2.3.8", default-features = false }
@@ -130,7 +123,6 @@ futures = { version = "0.3", features = ["executor", "thread-pool"] }
 futures-lite = "1.13.0"
 futures-util = { version = "0.3", default-features = false }
 get-size = { version = "0.1.4", features = ["derive"] }
-globset = "0.4.18"
 gloo = { version = "0.11.0", default-features = false, features = [
   "events",
   "futures",
@@ -142,7 +134,6 @@ hyper = "1.6.0"
 html5ever = "0.35.0"
 # Zap BYOP webfetch:HTML→Markdown(纯 Rust 端口的 Turndown 实现,
 # 对应 opencode webfetch.ts 用的 turndown JS 库)。
-htmd = "0.2"
 http = "1.1.0"
 image = { version = "0.25.9", default-features = false, features = [
   "rayon",
@@ -154,28 +145,11 @@ image = { version = "0.25.9", default-features = false, features = [
 ] }
 instant = { version = "0.1.12", features = ["wasm-bindgen"] }
 itertools = "0.14.0"
-jaq-json = { version = "2.0", features = ["serde"] }
 # Disabling the default `formats` feature is intended to avoid pulling in
 # CBOR/TOML/XML/YAML support, but `jaq-all` currently depends on `jaq-fmts`
 # with its default features enabled, which re-enables all those parsers transitively.
 # The long-term fix is https://github.com/01mf02/jaq/issues/431.
 jsonschema = { version = "0.45", default-features = false }
-keyring = { version = "3.6", features = [
-    "apple-native",
-    "windows-native",
-    "sync-secret-service",
-    "linux-native",
-    "linux-native-sync-persistent",
-    "crypto-rust",
-    # vendored:让 dbus-secret-service → dbus → libdbus-sys 从 C 源码编译 dbus,
-    # 不再依赖系统 `libdbus-1-dev` + pkg-config。这样:
-    #   1. 把 warp 交叉编译到 x86_64-unknown-linux-musl(dev 自动上传 remote-server、
-    #      release CI 的 musl CLI 产物)时,libdbus-sys 不会因 pkg-config 不支持
-    #      cross 而失败;
-    #   2. 普通 Linux 构建也不再需要预装 dbus 开发包。
-    # 代价是每次 clean build 多编译一个小 C 库(可缓存),换来构建自洽。
-    "vendored",
-] }
 lasso = { version = "0.7.3", features = ["multi-threaded"] }
 lazy_static = "1.4.0"
 libc = "0.2.81"
@@ -198,9 +172,6 @@ url = "2.5.4"
 urlocator = "0.1.4"
 objc = "0.2"
 objc2 = "0.6.3"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSScreen", "objc2-core-foundation"] }
-objc2-core-foundation = "0.3.2"
-objc2-core-graphics = "0.3.2"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std"] }
 once_cell = "1.20.2"
 ordered-float = { version = "3.0.0", features = ["serde"] }
@@ -211,8 +182,6 @@ pin-project = "1.0.10"
 pprof = "0.15.0"
 prost = "0.14.3"
 prost-build = "0.14.3"
-prost-reflect = "0.16.3"
-prost-types = "0.14.3"
 rand = "0.8.6"
 rangemap = "1.3.0"
 reqwest = { version = "0.12.28", default-features = false, features = [
@@ -235,7 +204,6 @@ i18n-embed = { version = "0.15", features = ["fluent-system", "desktop-requester
 i18n-embed-fl = "0.9"
 fluent = "0.16"
 unic-langid = { version = "0.9", features = ["macros"] }
-sys-locale = "0.3"
 rustc-hash = "2.1.1"
 rustls = "0.23.39"
 schemars = { version = "1", features = ["chrono04"] }
@@ -316,7 +284,6 @@ vec1 = { version = "1.8.0", features = ["serde"] }
 version-compare = "0.1"
 vte = { git = "https://github.com/warpdotdev/vte.git", rev = "4b399c87b63ba88f45709edaa6383fc519f6c900", default-features = false }
 walkdir = "2"
-warp-workflows = { git = "https://github.com/warpdotdev/workflows", rev = "793a98ddda6ef19682aed66364faebd2829f0e01" }
 wasm-bindgen = "0.2.89"
 wasm-bindgen-futures = "0.4.42"
 web-sys = { version = "0.3.69", features = [
@@ -358,7 +325,6 @@ regex = "1.11.1"
 rquickjs = { version = "0.3.1" }
 dirs = "6.0.0"
 rayon = "1.10.0"
-aes-gcm = "0.10"
 sha2 = "0.10"
 shell-escape = "0.1.5"
 shellexpand = "3.1.1"
@@ -389,7 +355,6 @@ winreg = "0.55.0"
 typed-path = "0.10.0"
 streaming-iterator = "0.1.0"
 derivative = "2.2.0"
-parquet = { version = "55.0.0", features = ["arrow"] }
 
 [profile.release]
 # 使用 line-tables-only(debug = 1),而不是完整 debuginfo(debug = 2 / `true`)。

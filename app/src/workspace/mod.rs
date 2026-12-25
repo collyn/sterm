@@ -820,8 +820,6 @@ pub fn init(app: &mut AppContext) {
 
     // 去中心化分支:"Log out" 命令已删除。
 
-    if cfg!(not(target_family = "wasm")) {}
-
     // CLI install/uninstall actions (macOS only)
     #[cfg(target_os = "macos")]
     {

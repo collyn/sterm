@@ -248,7 +248,10 @@ impl WarpThemeConfig {
     }
 
     pub fn theme(&self, name: &ThemeKind) -> WarpTheme {
-        self.theme_map.get(name).cloned().unwrap_or_else(dark_modern)
+        self.theme_map
+            .get(name)
+            .cloned()
+            .unwrap_or_else(dark_modern)
     }
 }
 

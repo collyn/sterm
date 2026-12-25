@@ -5,15 +5,11 @@ pub(crate) mod gemini;
 pub(crate) mod opencode;
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
-use std::fmt;
-use std::io;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
 
 use crate::features::FeatureFlag;
-use crate::terminal::model::session::LocalCommandExecutor;
 use crate::terminal::shell::ShellType;
 use crate::terminal::CLIAgent;
 use claude::ClaudeCodePluginManager;
@@ -51,32 +47,6 @@ pub(crate) struct PluginInstructions {
     pub post_install_notes: Vec<&'static str>,
 }
 
-/// Error returned when plugin installation fails.
-/// Carries both a short user-facing message (for the toast) and a detailed
-/// command log (for the log file the user can inspect).
-pub(crate) struct PluginInstallError {
-    /// Short description shown in the toast notification.
-    pub message: String,
-    /// Detailed log of every command/step that was attempted.
-    pub log: String,
-}
-
-impl fmt::Display for PluginInstallError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl From<io::Error> for PluginInstallError {
-    fn from(err: io::Error) -> Self {
-        let msg = err.to_string();
-        Self {
-            message: msg.clone(),
-            log: msg,
-        }
-    }
-}
-
 /// Compares two `X.Y.Z` version strings.
 /// Returns `Ordering::Less` if `a < b`, etc.
 /// Unparseable components are treated as 0.
@@ -89,52 +59,6 @@ pub(crate) fn compare_versions(a: &str, b: &str) -> Ordering {
         [major, minor, patch]
     };
     parse(a).cmp(&parse(b))
-}
-
-/// Runs a CLI subcommand through [`LocalCommandExecutor`], appending the
-/// command and its output to `log`.
-pub(crate) async fn run_cli_command_logged(
-    cli_name: &str,
-    args: &[&str],
-    executor: &LocalCommandExecutor,
-    env_vars: Option<HashMap<String, String>>,
-    log: &mut String,
-) -> Result<(), PluginInstallError> {
-    let display_cmd = format!("{cli_name} {}", args.join(" "));
-    log.push_str(&format!("$ {display_cmd}\n"));
-    let result = executor
-        .execute_local_command_in_login_shell(&display_cmd, None, env_vars)
-        .await;
-    match result {
-        Ok(output) => {
-            let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-            let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-            for stream in [&stdout, &stderr] {
-                if stream.is_empty() {
-                    continue;
-                }
-                log.push_str(stream);
-                if !stream.ends_with('\n') {
-                    log.push('\n');
-                }
-            }
-            if output.success() {
-                log.push('\n');
-                return Ok(());
-            }
-            Err(PluginInstallError {
-                message: format!("'{display_cmd}' failed"),
-                log: log.to_owned(),
-            })
-        }
-        Err(err) => {
-            log.push_str(&format!("error: {err}\n"));
-            Err(PluginInstallError {
-                message: format!("failed to run '{display_cmd}'"),
-                log: log.clone(),
-            })
-        }
-    }
 }
 
 /// Manages the Zap notification plugin for a specific CLI agent.
@@ -154,40 +78,6 @@ pub(crate) trait CliAgentPluginManager: Send + Sync {
     /// Default returns `false` (no filesystem check).
     fn is_installed(&self) -> bool {
         false
-    }
-
-    /// Whether the on-disk plugin version is below the minimum required.
-    /// Default returns `false` (no filesystem check).
-    fn needs_update(&self) -> bool {
-        false
-    }
-
-    /// Install the Zap notification plugin.
-    /// Default returns an error — only agents with `can_auto_install() == true` should override.
-    async fn install(&self) -> Result<(), PluginInstallError> {
-        Err(PluginInstallError {
-            message: "Auto-install not supported for this agent".to_owned(),
-            log: String::new(),
-        })
-    }
-
-    /// Update the Zap notification plugin to the latest version.
-    /// Default returns an error — only agents with `can_auto_install() == true` should override.
-    async fn update(&self) -> Result<(), PluginInstallError> {
-        Err(PluginInstallError {
-            message: "Auto-update not supported for this agent".to_owned(),
-            log: String::new(),
-        })
-    }
-
-    /// Toast message shown after a successful auto-install.
-    fn install_success_message(&self) -> &'static str {
-        "Zap plugin installed. Please restart the session to activate."
-    }
-
-    /// Toast message shown after a successful auto-update.
-    fn update_success_message(&self) -> &'static str {
-        "Zap plugin updated. Please restart the session to activate."
     }
 
     /// Manual installation instructions for the modal UI.

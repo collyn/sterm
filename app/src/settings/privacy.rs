@@ -1,7 +1,6 @@
 use std::fmt::Display;
 use std::sync::Arc;
 
-use anyhow::Result;
 use regex::Regex;
 use warp_core::features::FeatureFlag;
 use warp_core::user_preferences::GetUserPreferences as _;
@@ -9,8 +8,6 @@ use warpui::{AppContext, Entity, ModelContext, SingletonEntity, UpdateModel};
 
 use crate::auth::AuthState;
 use crate::auth::AuthStateProvider;
-use crate::auth::SyncedUserSettings;
-use crate::report_error;
 // Zap Wave 3-1:`AuthClient` trait + `MockAuthClient` 随 server_api/auth.rs
 // 整件物理删,`SyncedUserSettings` 迁到 `crate::auth`。
 // Zap Wave 3-1:`ServerApiProvider` 不再被本文件使用 ——
@@ -358,64 +355,6 @@ impl PrivacySettings {
         // 整 trait 物理删。Zap 本地化后隱私设置仅本地保存,入口 no-op。
     }
 
-    /// Initializes state from the [`SyncedUserSettings`] fetched from the server, if any.
-    /// If there are no settings from the server, updates the server settings with local settings.
-    /// TODO: Make this a server-side db transaction.
-    fn initialize_from_fetched_settings_or_update_settings(
-        &mut self,
-        fetched_settings: Result<Option<SyncedUserSettings>>,
-        ctx: &mut ModelContext<PrivacySettings>,
-    ) {
-        match fetched_settings {
-            Ok(Some(fetched_settings)) => {
-                // Until the login experience stops hiding the telemetry settings,
-                // we assume that locally enabled telemetry is unintentional.
-                // As such, where settings differ, we respect whichever setting that is disabled.
-                self.overwrite_local_settings_if_cloud_disabled(fetched_settings, ctx);
-                // If any local setting is disabled, we have to update the server.
-                if !self.is_telemetry_enabled || !self.is_crash_reporting_enabled {
-                    self.update_server_with_local_settings(ctx);
-                }
-            }
-            Ok(None) => {
-                // This indicates the user had not logged in before.
-                log::info!("User has no synced privacy settings.");
-                self.update_server_with_local_settings(ctx);
-            }
-            Err(err) => {
-                report_error!(err.context("Failed to fetch user settings."));
-            }
-        }
-
-        self.initialize_default_regexes_once(ctx);
-    }
-
-    fn overwrite_local_settings_if_cloud_disabled(
-        &mut self,
-        fetched_settings: SyncedUserSettings,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        // For now, only overwrite the user's locally stored setting if the cloud version
-        // has is_crash_reporting disabled. Until we implement a more reliable retry
-        // mechanism for update settings requests, in addition to possibly a UI for the
-        // user to resolve the conflicting settings themselves, default to "safe" behavior.
-        // Namely, we want to avoid incidentally overwriting is_crash_reporting_enabled to
-        // `true`.
-        if self.is_crash_reporting_enabled && !fetched_settings.is_crash_reporting_enabled {
-            self.set_is_crash_reporting_enabled(fetched_settings.is_crash_reporting_enabled, ctx);
-        }
-
-        // For now, only overwrite the user's locally stored setting if the cloud version
-        // has is_telemetry_enabled disabled. Until we implement a more reliable retry
-        // mechanism for update settings requests, in addition to possibly a UI for the
-        // user to resolve the conflicting settings themselves, default to "safe" behavior.
-        // Namely, we want to avoid incidentally overwriting is_telemetry_enabled to
-        // `true`.
-        if self.is_telemetry_enabled && !fetched_settings.is_telemetry_enabled {
-            self.set_is_telemetry_enabled(fetched_settings.is_telemetry_enabled, ctx);
-        }
-    }
-
     /// Constructor for tests only.
     #[cfg(test)]
     pub fn mock(_ctx: &mut ModelContext<Self>) -> Self {
@@ -587,10 +526,6 @@ impl PrivacySettings {
             }
         }
     }
-
-    /// openWarp 闭源遥测剥离 P3:隐私设置不再同步到上游云端 settings。
-    /// 剥离后纯本地落盘(调用方仍会写 settings.toml + warp_drive 本地缓存),无外发。
-    fn update_server_with_local_settings(&self, _ctx: &mut ModelContext<Self>) {}
 }
 
 /// Events emitted when PrivacySettings is updated.

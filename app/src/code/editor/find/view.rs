@@ -272,22 +272,6 @@ impl CodeEditorFind {
         });
     }
 
-    /// Returns true if the find input is currently editable.
-    pub fn is_find_input_editable(&self, app: &AppContext) -> bool {
-        self.find_editor.as_ref(app).can_edit(app)
-    }
-
-    /// Enable or disable the find input editor's interactivity.
-    pub fn set_find_input_editable(&self, ctx: &mut ViewContext<Self>, is_editable: bool) {
-        self.find_editor.update(ctx, |editor, ctx| {
-            let state = if is_editable {
-                InteractionState::Editable
-            } else {
-                InteractionState::Disabled
-            };
-            editor.set_interaction_state(state, ctx);
-        });
-    }
     fn handle_find_editor_event(&mut self, event: &EditorEvent, ctx: &mut ViewContext<Self>) {
         match event {
             EditorEvent::Edited(_) => {

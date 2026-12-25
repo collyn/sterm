@@ -1,7 +1,6 @@
 use std::ffi::OsString;
 use std::path::Path;
 use std::str::FromStr;
-use std::sync::mpsc::SyncSender;
 use std::sync::{Mutex, Once, OnceLock};
 use std::{
     collections::{HashMap, VecDeque},
@@ -74,7 +73,7 @@ use crate::{
     },
     workspaces::user_profiles::UserProfileWithUID,
 };
-use crate::{report_error, report_if_error, safe_info, send_telemetry_from_app_ctx};
+use crate::{report_error, safe_info, send_telemetry_from_app_ctx};
 
 diesel::define_sql_function! {
     fn json_extract(target: diesel::sql_types::Text, path: diesel::sql_types::Text) -> diesel::sql_types::Text;
@@ -86,6 +85,7 @@ const CHANNEL_SIZE: usize = 1024;
 const COMMANDS_COUNT_LIMIT: i64 = 10000;
 
 const WARP_SQLITE_FILE_NAME: &str = "warp.sqlite";
+#[cfg(target_os = "macos")]
 const ZAP_APP_GROUP_SQLITE_MIGRATION_MARKER: &str = ".zap-app-group-sqlite-migrated";
 #[cfg(target_os = "macos")]
 const WARP_APP_GROUP_ID: &str = "2BBY89MBSN.dev.warp";
@@ -279,12 +279,6 @@ pub fn initialize(ctx: &mut AppContext) -> (Option<PersistedData>, Option<Writer
             (None, None)
         }
     }
-}
-
-/// Returns a read-only connection to the sqlite database.
-/// We want only one write connection to exist and use event processing to write any data needed.
-pub fn establish_ro_connection(database_url: &str) -> Result<SqliteConnection> {
-    establish_connection(database_url, true)
 }
 
 fn establish_connection(database_url: &str, read_only: bool) -> Result<SqliteConnection> {
@@ -600,23 +594,6 @@ pub fn database_file_path() -> PathBuf {
     warp_core::paths::secure_state_dir()
         .unwrap_or_else(warp_core::paths::state_dir)
         .join(WARP_SQLITE_FILE_NAME)
-}
-
-pub(super) fn remove(sender: SyncSender<ModelEvent>) {
-    // Instruct the writer thread to remove the database and pause processing
-    // events.
-    // Ideally, we'd drop any other events in the channel, but it's not worth the complexity right
-    // now. Having the writer thread remove the database file prevents race conditions if the
-    // thread is in the middle of another update.
-    report_if_error!(sender
-        .send(ModelEvent::PauseAndRemoveDatabase)
-        .context("Error requesting database deletion"));
-}
-
-pub(super) fn reconstruct(sender: SyncSender<ModelEvent>) {
-    report_if_error!(sender
-        .send(ModelEvent::ReconstructAndResume)
-        .context("Error resuming SQLite thread"));
 }
 
 fn reconstruct_database(path: &Path) -> Result<SqliteConnection> {

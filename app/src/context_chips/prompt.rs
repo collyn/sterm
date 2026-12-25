@@ -55,10 +55,6 @@ impl PromptChip {
     fn new(chip: ContextChipKind, config: ChipConfig) -> Self {
         Self { chip, config }
     }
-
-    pub fn chip(&self) -> &ContextChipKind {
-        &self.chip
-    }
 }
 
 /// Deserialize prompt chips, silently dropping any with unrecognized chip kinds.
@@ -300,13 +296,6 @@ impl Prompt {
             self.config = Self::from_user_settings(ctx);
             ctx.emit(PromptEvent::Changed);
         }
-    }
-
-    /// Updates the in-memory prompt configuration to reflect an AI input model change.
-    fn handle_ai_input_model_change(&mut self, ctx: &mut ModelContext<Self>) {
-        log::debug!("Loading new prompt configuration due to AI input model change");
-        self.config = Self::from_user_settings(ctx);
-        ctx.emit(PromptEvent::Changed);
     }
 }
 

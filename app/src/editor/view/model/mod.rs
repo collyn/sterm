@@ -6,9 +6,8 @@ use self::buffer::Peer;
 
 pub use {
     buffer::{
-        Anchor, AnchorBias, Chars, EditOrigin, Operation as CrdtOperation, PeerSelectionData,
-        ReplicaId, SubwordBoundaries, TextRun, TextStyleOperation, ToBufferOffset, ToCharOffset,
-        ToPoint,
+        Anchor, Chars, EditOrigin, Operation as CrdtOperation, PeerSelectionData, ReplicaId,
+        SubwordBoundaries, TextRun, TextStyleOperation, ToBufferOffset, ToCharOffset, ToPoint,
     },
     display_map::{Bias, DisplayMap, DisplayPoint, MovementResult, ToDisplayPoint},
     selections::{
@@ -19,7 +18,6 @@ pub use {
 };
 
 use std::{
-    cmp::{self},
     collections::{HashMap, HashSet},
     ops::Range,
     rc::Rc,
@@ -41,17 +39,7 @@ use buffer::{Buffer, Text};
 
 use super::{movement, PlainTextEditorViewAction, SelectionInsertion, ValidInputType};
 
-/// Direction in which a cursor moves along the buffer.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Direction {
-    Backward,
-    Forward,
-}
-
-use itertools::{
-    FoldWhile::{Continue, Done},
-    Itertools,
-};
+use itertools::Itertools;
 use lazy_static::lazy_static;
 
 lazy_static! {
@@ -237,21 +225,6 @@ where
         Edits {
             change_selections_callback: Some(change_selection),
             before_buffer_edit_callback: self.before_buffer_edit_callback,
-            update_buffer: self.update_buffer,
-            post_buffer_edit_change_selections_callback: self
-                .post_buffer_edit_change_selections_callback,
-        }
-    }
-
-    /// An intermediate callback between `change_selections` and `update_buffer`.
-    /// The model provided by the callback is _not_ mutable.
-    pub fn with_before_buffer_edit<T>(self, before_buffer_edit: T) -> Edits<C, T, U, G>
-    where
-        T: FnOnce(&EditorModel, &mut ModelContext<EditorModel>),
-    {
-        Edits {
-            change_selections_callback: self.change_selections_callback,
-            before_buffer_edit_callback: Some(before_buffer_edit),
             update_buffer: self.update_buffer,
             post_buffer_edit_change_selections_callback: self
                 .post_buffer_edit_change_selections_callback,
@@ -1340,21 +1313,6 @@ impl EditorModel {
             .selection_insertion_index(start, self.buffer(app))
     }
 
-    /// Set all selection ranges back to a single cursor originating at the start anchor.
-    pub fn deselect(&mut self, ctx: &mut ModelContext<Self>) {
-        let mut new_selections = self.selections(ctx).clone();
-        let buffer = self.buffer(ctx);
-        for selection in new_selections.iter_mut() {
-            let Ok(anchor) = buffer.anchor_at(selection.start(), AnchorBias::Left) else {
-                continue;
-            };
-            selection.set_selection(Selection::single_cursor(anchor));
-            selection.goal_start_column = None;
-            selection.goal_end_column = None;
-        }
-        self.change_selections(new_selections, ctx);
-    }
-
     /// Helper method for moving the cursor within the input box / editor.
     /// @param keep_selection - If true, the movement will also select the text spanned by the
     /// movement.
@@ -1381,25 +1339,6 @@ impl EditorModel {
             selection.goal_end_column = None;
         }
         self.change_selections(new_selections, ctx);
-    }
-
-    /// Move each cursor to the column with the left-most non-whitespace character.
-    pub fn cursor_line_start_non_whitespace(
-        &mut self,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.move_cursor(
-            keep_selection,
-            |buffer, selection| {
-                let start = selection.head().to_point(buffer).unwrap();
-                let line = buffer.line(start.row).unwrap();
-                let non_whitespace =
-                    line.chars().position(|c| !c.is_whitespace()).unwrap_or(0) as u32;
-                Point::new(start.row, non_whitespace)
-            },
-            ctx,
-        );
     }
 
     pub fn cursor_line_start(&mut self, keep_selection: bool, ctx: &mut ModelContext<Self>) {
@@ -1483,318 +1422,6 @@ impl EditorModel {
         if include_newline {
             self.include_newline_in_selection(ctx);
         }
-    }
-
-    /// Like [`Self::extend_selection_linewise`] except this accounts for the case where visual mode
-    /// allows the block cursor to be on top of the newline at the end of a line.
-    fn extend_selection_linewise_visual_mode(
-        &mut self,
-        include_newline: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.selection_line_start(ctx);
-
-        // Specialized "line end" logic here
-        self.move_cursor(
-            /* keep_selection */ true,
-            |buffer, selection| {
-                let end = selection.end().to_point(buffer).unwrap();
-                // If the selection ends on column 0, that's actually because the block cursor was
-                // on the newline of the above line. In that case, treat it as already on the line
-                // end.
-                if end.column == 0 {
-                    end
-                } else {
-                    Point::new(end.row, buffer.line_len(end.row).unwrap())
-                }
-            },
-            ctx,
-        );
-
-        if include_newline {
-            self.include_newline_in_selection(ctx);
-        }
-    }
-
-    /// Implements moving left/right using buffer offsets instead of the DisplayMap.
-    ///
-    /// This is necessary for two reasons:
-    ///
-    /// 1. The `DisplayMap` doesn't get updated until the current event handler
-    /// has finished running.
-    /// This means we can't call any function that relies on the `DisplayMap`
-    /// in an event handler if the buffer has been edited because it will be
-    /// out of date.
-    ///
-    /// 2. Functions that move the cursor, such as move_up and move_left, rely
-    /// on the `DisplayMap` to translate buffer offsets into `DisplayPoints`.
-    /// This means those movement functions don't work in unit tests,
-    /// unless the window is forcibly painted first.
-    ///
-    /// Why stop at a line boundary? In Vim mode, moving sideways using h/l
-    /// and the left/right arrow keys only navigates within a line, instead
-    /// of wrapping around to the line above or below.
-    pub fn move_cursors_by_offset(
-        &mut self,
-        char_count: u32,
-        direction: &Direction,
-        keep_selection: bool,
-        stop_at_line_boundary: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.move_cursor(
-            keep_selection,
-            |buffer, selection| {
-                let head = selection
-                    .head()
-                    .to_char_offset(buffer)
-                    .expect("Selection head must be valid CharOffset");
-
-                let offset_change = if stop_at_line_boundary {
-                    let head_point = head
-                        .to_point(buffer)
-                        .expect("Selection head must be valid Point");
-                    match direction {
-                        // When moving left, there are <current column> characters
-                        // between the current position and the start of the line.
-                        // Respect the line boundary by moving at most that number
-                        // of characters.
-                        Direction::Backward => u32::min(head_point.column, char_count),
-                        Direction::Forward => {
-                            let line_len = buffer
-                                .line_len(head_point.row)
-                                .expect("Selection head row should have a length");
-                            // When moving right, there are (line_len - <current column>)
-                            // characters between the current position and the end of the
-                            // line. Respect the line boundary by moving at most that
-                            // number of characters.
-                            u32::min(line_len.saturating_sub(head_point.column), char_count)
-                        }
-                    }
-                } else {
-                    char_count
-                };
-
-                match direction {
-                    Direction::Backward => head.saturating_sub(&(offset_change as usize).into()),
-                    Direction::Forward => {
-                        let max_offset = buffer
-                            .max_point()
-                            .to_char_offset(buffer)
-                            .expect("Buffer::max_point must be valid CharOffset");
-                        cmp::min(max_offset, head + offset_change as usize)
-                    }
-                }
-            },
-            ctx,
-        );
-    }
-
-    /// Implements moving left/right using buffer offsets, skipping past newlines.
-    /// See `move_cursors_by_offset` for an explanation of why we use buffer offsets
-    /// instead of the DisplayMap.
-    ///
-    /// This behavior is used by space/backspace navigation in Vim mode.
-    pub fn move_cursor_ignoring_newlines(
-        &mut self,
-        char_count: u32,
-        direction: &Direction,
-        keep_selection: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.move_cursor(
-            keep_selection,
-            |buffer, selection| {
-                let head = selection
-                    .head()
-                    .to_char_offset(buffer)
-                    .expect("Selection head must be valid CharOffset");
-
-                match direction {
-                    Direction::Backward => {
-                        let offset_change = buffer
-                            .chars_rev_at(head)
-                            .expect("Buffer must have characters at the current head.")
-                            .enumerate()
-                            .fold_while(0, |chars_so_far, (rev_index, c)| {
-                                if chars_so_far < char_count {
-                                    if c == '\n' {
-                                        Continue(chars_so_far)
-                                    } else {
-                                        Continue(chars_so_far + 1)
-                                    }
-                                } else {
-                                    Done(rev_index as u32)
-                                }
-                            })
-                            .into_inner();
-                        head.saturating_sub(&(offset_change as usize).into())
-                    }
-                    Direction::Forward => {
-                        let offset_change = buffer
-                            .chars_at(head)
-                            .expect("Buffer must have characters at the current selection head.")
-                            .enumerate()
-                            .fold_while(0, |chars_so_far, (index, c)| {
-                                if chars_so_far < char_count {
-                                    if c == '\n' {
-                                        Continue(chars_so_far)
-                                    } else {
-                                        Continue(chars_so_far + 1)
-                                    }
-                                } else {
-                                    Done(index as u32)
-                                }
-                            })
-                            .into_inner();
-                        let max_offset = buffer
-                            .max_point()
-                            .to_char_offset(buffer)
-                            .expect("Buffer::max_point must be valid CharOffset");
-                        cmp::min(max_offset, head + offset_change as usize)
-                    }
-                }
-            },
-            ctx,
-        );
-    }
-
-    /// Implements moving up using buffer offsets instead of the DisplayMap.
-    ///
-    /// This is necessary for two reasons:
-    ///
-    /// 1. The `DisplayMap` doesn't get updated until the current event handler
-    /// has finished running.
-    /// This means we can't call any function that relies on the `DisplayMap`
-    /// in an event handler if the buffer has been edited because it will be
-    /// out of date.
-    ///
-    /// 2. Functions that move the cursor, such as move_up and move_left, rely
-    /// on the `DisplayMap` to translate buffer offsets into `DisplayPoints`.
-    /// This means those movement functions don't work in unit tests,
-    /// unless the window is forcibly painted first.
-    pub fn move_up_by_offset(&mut self, count: u32, ctx: &mut ModelContext<Self>) {
-        let buffer = self.buffer(ctx);
-        let mut new_selections = self.selections(ctx).clone();
-        for selection in new_selections.iter_mut() {
-            let mut point = selection
-                .head()
-                .to_point(buffer)
-                .expect("Selection head must be a valid Point");
-            point.row = point.row.saturating_sub(count);
-            let goal_column = match selection.goal_end_column {
-                Some(goal_column) => cmp::max(goal_column, point.column),
-                None => point.column,
-            };
-            point.column = u32::min(
-                goal_column,
-                buffer.line_len(point.row).unwrap_or(point.column),
-            );
-            let Ok(cursor) = buffer.anchor_at(point, AnchorBias::Left) else {
-                continue;
-            };
-            selection.set_selection(Selection::single_cursor(cursor));
-            selection.goal_start_column = Some(goal_column);
-            selection.goal_end_column = Some(goal_column);
-        }
-        self.change_selections(new_selections, ctx);
-    }
-
-    /// Implements moving down using buffer offsets instead of the DisplayMap.
-    ///
-    /// This is necessary for two reasons:
-    ///
-    /// 1. The `DisplayMap` doesn't get updated until the current event handler
-    /// has finished running.
-    /// This means we can't call any function that relies on the `DisplayMap`
-    /// in an event handler if the buffer has been edited because it will be
-    /// out of date.
-    ///
-    /// 2. Functions that move the cursor, such as move_up and move_left, rely
-    /// on the `DisplayMap` to translate buffer offsets into `DisplayPoints`.
-    /// This means those movement functions don't work in unit tests,
-    /// unless the window is forcibly painted first.
-    pub fn move_down_by_offset(&mut self, count: u32, ctx: &mut ModelContext<Self>) {
-        let buffer = self.buffer(ctx);
-        let max_point = buffer.max_point();
-        let mut new_selections = self.selections(ctx).clone();
-        for selection in new_selections.iter_mut() {
-            let mut point = selection
-                .head()
-                .to_point(buffer)
-                .expect("Selection head must be a valid Point");
-            point.row = cmp::min(point.row + count, max_point.row);
-            let goal_column = match selection.goal_end_column {
-                Some(goal_column) => cmp::max(goal_column, point.column),
-                None => point.column,
-            };
-            point.column = cmp::min(
-                goal_column,
-                buffer.line_len(point.row).unwrap_or(point.column),
-            );
-            let Ok(cursor) = buffer.anchor_at(point, AnchorBias::Left) else {
-                continue;
-            };
-            selection.set_selection(Selection::single_cursor(cursor));
-            selection.goal_start_column = Some(goal_column);
-            selection.goal_end_column = Some(goal_column);
-        }
-        self.change_selections(new_selections, ctx);
-    }
-
-    /// Toggle case for the selected region.
-    /// This function currently only supports a single selection.
-    pub fn toggle_selection_case(&mut self, ctx: &mut ModelContext<Self>) {
-        let buffer = self.buffer(ctx);
-        // Currently, this only supports a single selection.
-        let selection = self.first_selection(ctx);
-        let selection_len = {
-            let offsets = selection.to_offset(buffer);
-            offsets
-                .start
-                .as_usize()
-                .saturating_sub(offsets.end.as_usize())
-        };
-        let new_chars = buffer
-            .chars_at(selection.start().to_owned())
-            .expect("buffer should have characters at the Selection start")
-            .take(selection_len)
-            .map(|char_at_cursor| match char_at_cursor {
-                c if c.is_lowercase() => c.to_uppercase().next().unwrap_or(c),
-                c if c.is_uppercase() => c.to_lowercase().next().unwrap_or(c),
-                c => c,
-            })
-            .collect::<String>();
-
-        self.insert_internal(new_chars.as_str(), None, SelectionInsertion::No, ctx);
-    }
-
-    /// Uppercase all characters in the selected region.
-    /// This function currently only supports a single selection.
-    pub fn selection_to_uppercase(&mut self, ctx: &mut ModelContext<Self>) {
-        let buffer = self.buffer(ctx);
-        // Currently, this only supports a single selection.
-        let selection = self.first_selection(ctx);
-        let uppercased = buffer
-            .text_for_range(selection.range(buffer))
-            .expect("buffer should have text in the selection")
-            .to_uppercase();
-
-        self.insert_internal(uppercased.as_str(), None, SelectionInsertion::No, ctx);
-    }
-
-    /// Lowercase all characters in the selected region.
-    /// This function currently only supports a single selection.
-    pub fn selection_to_lowercase(&mut self, ctx: &mut ModelContext<Self>) {
-        let buffer = self.buffer(ctx);
-        // Currently, this only supports a single selection.
-        let selection = self.first_selection(ctx);
-        let lowercased = buffer
-            .text_for_range(selection.range(buffer))
-            .expect("buffer should have text in the selection")
-            .to_lowercase();
-
-        self.insert_internal(lowercased.as_str(), None, SelectionInsertion::No, ctx);
     }
 
     /// Clear any selected regions, leaving the cursor at the end of the first selection

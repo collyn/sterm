@@ -15,39 +15,11 @@ pub struct CTAButton<S: Slide> {
 }
 
 impl<S: Slide> CTAButton<S> {
-    // Constructor methods
-    pub fn next_slide(next: S, label: impl Into<String>) -> Self {
-        Self {
-            label: label.into(),
-            action: CTAButtonAction::NextSlide(next),
-            telemetry_event: None,
-        }
-    }
-
-    pub fn close(label: impl Into<String>) -> Self {
-        Self {
-            label: label.into(),
-            action: CTAButtonAction::Close,
-            telemetry_event: None,
-        }
-    }
-
     #[allow(dead_code)]
     pub fn open_url(label: impl Into<String>, url: impl Into<String>) -> Self {
         Self {
             label: label.into(),
             action: CTAButtonAction::OpenUrl(url.into()),
-            telemetry_event: None,
-        }
-    }
-
-    pub fn custom<F>(label: impl Into<String>, callback: F) -> Self
-    where
-        F: Fn(&mut ViewContext<super::LaunchModal<S>>) + 'static,
-    {
-        Self {
-            label: label.into(),
-            action: CTAButtonAction::Custom(Rc::new(callback)),
             telemetry_event: None,
         }
     }

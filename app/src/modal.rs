@@ -36,56 +36,6 @@ pub struct Modal<T> {
     offset_positioning: OffsetPositioning,
 }
 
-#[derive(Clone, Debug, Default)]
-pub enum ModalState {
-    Open,
-    #[default]
-    Closed,
-}
-
-/// Helper struct that holds the view handle and the state of the "handled" modal.
-/// It's supposed to be used within places like Input or Workspace, where there are multiple
-/// internal views for which we want the owner to decide whether it's open or closed  (instead of
-/// multiplying the amount of members by adding extra booleans to hold that state).
-pub struct ModalViewState<T> {
-    pub view: ViewHandle<T>,
-    state: ModalState,
-}
-
-impl<T: View> ModalViewState<T> {
-    pub fn new(view: ViewHandle<T>) -> Self {
-        Self {
-            view,
-            state: Default::default(),
-        }
-    }
-
-    pub fn is_open(&self) -> bool {
-        matches!(self.state, ModalState::Open)
-    }
-
-    pub fn open(&mut self) {
-        self.state = ModalState::Open;
-    }
-
-    pub fn close(&mut self) {
-        self.state = ModalState::Closed;
-    }
-
-    pub fn render(&self) -> Box<dyn Element> {
-        ChildView::new(&self.view).finish()
-    }
-}
-
-impl<T> Clone for ModalViewState<T> {
-    fn clone(&self) -> Self {
-        Self {
-            view: self.view.clone(),
-            state: self.state.clone(),
-        }
-    }
-}
-
 #[derive(Debug)]
 pub enum ModalAction {
     Close,
@@ -194,22 +144,6 @@ impl<T: View> Modal<T> {
     pub fn with_background_opacity(mut self, opacity: u8) -> Self {
         self.background_opacity = opacity;
         self
-    }
-
-    pub fn set_title(&mut self, title: Option<String>) {
-        self.title = title;
-    }
-
-    pub fn set_header_icon(&mut self, icon: Option<icons::Icon>) {
-        self.header_icon = icon;
-    }
-
-    pub fn set_header_icon_color(&mut self, color: Option<Fill>) {
-        self.header_icon_color = color;
-    }
-
-    pub fn set_offset_positioning(&mut self, offset_positioning: OffsetPositioning) {
-        self.offset_positioning = offset_positioning;
     }
 
     fn handle_appearance_update(
