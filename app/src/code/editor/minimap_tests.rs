@@ -10,8 +10,16 @@ fn whitespace_is_skipped_and_runs_are_split_by_it() {
     assert_eq!(
         data.lines,
         vec![vec![
-            Run { column: 0, len: 2, color: None },
-            Run { column: 4, len: 2, color: None },
+            Run {
+                column: 0,
+                len: 2,
+                color: None
+            },
+            Run {
+                column: 4,
+                len: 2,
+                color: None
+            },
         ]]
     );
 }
@@ -24,15 +32,31 @@ fn colored_ranges_split_runs_and_apply_across_lines() {
     assert_eq!(
         data.lines[0],
         vec![
-            Run { column: 0, len: 1, color: None },
-            Run { column: 1, len: 1, color: Some(red()) },
+            Run {
+                column: 0,
+                len: 1,
+                color: None
+            },
+            Run {
+                column: 1,
+                len: 1,
+                color: Some(red())
+            },
         ]
     );
     assert_eq!(
         data.lines[1],
         vec![
-            Run { column: 0, len: 1, color: Some(red()) },
-            Run { column: 1, len: 1, color: None },
+            Run {
+                column: 0,
+                len: 1,
+                color: Some(red())
+            },
+            Run {
+                column: 1,
+                len: 1,
+                color: None
+            },
         ]
     );
 }
@@ -41,7 +65,14 @@ fn colored_ranges_split_runs_and_apply_across_lines() {
 fn columns_past_the_limit_are_dropped() {
     let text = "x".repeat(200);
     let data = build_minimap_data(&text, &[]);
-    assert_eq!(data.lines[0], vec![Run { column: 0, len: MAX_COLUMNS as u16, color: None }]);
+    assert_eq!(
+        data.lines[0],
+        vec![Run {
+            column: 0,
+            len: MAX_COLUMNS as u16,
+            color: None
+        }]
+    );
 }
 
 #[test]
@@ -52,9 +83,18 @@ fn empty_lines_are_kept_so_line_numbers_line_up() {
 }
 
 fn minimap(lines: usize, scroll_top: f32) -> Minimap {
-    let data = MinimapData { lines: vec![Vec::new(); lines] };
+    let data = MinimapData {
+        lines: vec![Vec::new(); lines],
+    };
     // 100 dòng code cao 20px mỗi dòng, khung nhìn 400px.
-    Minimap::new(Arc::new(data), red(), red(), scroll_top, lines as f32 * 20., 400.)
+    Minimap::new(
+        Arc::new(data),
+        red(),
+        red(),
+        scroll_top,
+        lines as f32 * 20.,
+        400.,
+    )
 }
 
 #[test]

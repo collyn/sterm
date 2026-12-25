@@ -17,8 +17,9 @@ use crate::{
     },
     util::file::external_editor::{
         settings::{
-            EditorChoice, EditorLayout, OpenCodePanelsFileEditor, OpenFileEditor, OpenFileLayout,
-            ColorIdentifiersByName, FontLigatures, PreferMarkdownViewer, PreferTabbedEditorView,
+            ColorIdentifiersByName, EditorChoice, EditorLayout, FontLigatures,
+            OpenCodePanelsFileEditor, OpenFileEditor, OpenFileLayout, PreferMarkdownViewer,
+            PreferTabbedEditorView,
         },
         EditorSettings, SUPPORTED_EDITORS,
     },
@@ -243,7 +244,9 @@ impl ExternalEditorView {
 
     fn toggle_color_identifiers_by_name(&mut self, ctx: &mut ViewContext<Self>) {
         EditorSettings::handle(ctx).update(ctx, |settings, ctx| {
-            report_if_error!(settings.color_identifiers_by_name.toggle_and_save_value(ctx));
+            report_if_error!(settings
+                .color_identifiers_by_name
+                .toggle_and_save_value(ctx));
         });
     }
 
@@ -413,7 +416,11 @@ impl View for ExternalEditorView {
             appearance
                 .ui_builder()
                 .switch(self.color_by_name_switch.clone())
-                .check(*EditorSettings::as_ref(app).color_identifiers_by_name.value())
+                .check(
+                    *EditorSettings::as_ref(app)
+                        .color_identifiers_by_name
+                        .value(),
+                )
                 .build()
                 .on_click(|ctx, _, _| {
                     ctx.dispatch_typed_action(ExternalEditorAction::ToggleColorIdentifiersByName);

@@ -4,7 +4,6 @@
 use crate::code::editor::line_iterator::LineIterator;
 use crate::code::editor::line_ops::{self, LineEdit, Sel};
 use crate::code::editor::minimap::{build_minimap_data, MarkColumn, MinimapData, MinimapMark};
-use warpui::clipboard::ClipboardContent;
 use crate::code_review::CodeReviewTelemetryEvent;
 use num_traits::SaturatingSub;
 use rangemap::{RangeMap, RangeSet};
@@ -24,6 +23,7 @@ use warp_editor::content::version::BufferVersion;
 use warp_editor::multiline::{AnyMultilineString, MultilineString, LF};
 use warp_editor::render::model::{AutoScrollMode, LineCount, StyleUpdateAction};
 use warp_editor::selection::TextDirection;
+use warpui::clipboard::ClipboardContent;
 use warpui::units::Pixels;
 
 use crate::util::link_detection::get_word_range_at_offset;
@@ -32,10 +32,10 @@ use crate::{
 };
 
 use ai::diff_validation::DiffDelta;
-use settings::Setting as _;
 use itertools::Itertools;
 use languages::{language_by_filename, language_by_name, Language};
 use line_ending::LineEnding;
+use settings::Setting as _;
 use string_offset::CharOffset;
 use syntax_tree::{ColorMap, DecorationStateEvent, NameColors, SyntaxTreeState};
 use vec1::{vec1, Vec1};
@@ -69,7 +69,8 @@ use warpui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use super::super::DiffResult;
 use super::comments::{EditorCommentsModel, PendingComment, PendingCommentEvent};
 use super::diff::{
-    add_inline_overlay_color, gutter_add_color, gutter_modified_color, gutter_remove_color, ChangeMarkKind, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
+    add_inline_overlay_color, gutter_add_color, gutter_modified_color, gutter_remove_color,
+    ChangeMarkKind, DiffModel, DiffModelEvent, DiffStatus, RenderableDiffHunk,
 };
 use super::line::EditorLineLocation;
 use crate::code_review::comments::{CommentId, CommentOrigin, LineDiffContent};
@@ -1189,17 +1190,17 @@ impl CodeEditorModel {
         let name_colors = (*crate::util::file::external_editor::EditorSettings::as_ref(ctx)
             .color_identifiers_by_name
             .value())
-            .then_some(if is_dark {
-                NameColors {
-                    saturation: 65.,
-                    lightness: 65.,
-                }
-            } else {
-                NameColors {
-                    saturation: 100.,
-                    lightness: 35.,
-                }
-            });
+        .then_some(if is_dark {
+            NameColors {
+                saturation: 65.,
+                lightness: 65.,
+            }
+        } else {
+            NameColors {
+                saturation: 100.,
+                lightness: 35.,
+            }
+        });
         let rgb = |hex: u32| warpui::color::ColorU::from_u32((hex << 8) | 0xff);
 
         // VS Code Dark Modern and Light Modern token colors.
@@ -1441,8 +1442,9 @@ impl CodeEditorModel {
             )
             .cloned()
             .collect();
-        self.render_state
-            .update(ctx, |render_state, _| render_state.set_italic_ranges(new_ranges));
+        self.render_state.update(ctx, |render_state, _| {
+            render_state.set_italic_ranges(new_ranges)
+        });
 
         let content = self.content.as_ref(ctx);
         let buffer_version = content.buffer_version();
@@ -1666,7 +1668,11 @@ impl CodeEditorModel {
             // Dòng lỗi cú pháp tô đỏ nhạt, nằm sau để đè lên màu dòng hiện tại.
             let error_overlay = Fill::Solid(pathfinder_color::ColorU::new(244, 71, 71, 46));
             lines.extend(self.error_lines.iter().map(|&line| {
-                LineDecoration::new(LineCount::from(line), LineCount::from(line + 1), error_overlay)
+                LineDecoration::new(
+                    LineCount::from(line),
+                    LineCount::from(line + 1),
+                    error_overlay,
+                )
             }));
             lines
         });

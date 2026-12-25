@@ -7,10 +7,9 @@ use crate::code::editor::{
     view::{CodeEditorEvent, CodeEditorView},
 };
 use crate::{
-    code_review::comments::CommentId,
-    code_review::telemetry_event::CodeReviewTelemetryEvent, editor::InteractionState,
-    features::FeatureFlag, notebooks::editor::model::word_unit, send_telemetry_from_ctx,
-    util::bindings::CustomAction,
+    code_review::comments::CommentId, code_review::telemetry_event::CodeReviewTelemetryEvent,
+    editor::InteractionState, features::FeatureFlag, notebooks::editor::model::word_unit,
+    send_telemetry_from_ctx, util::bindings::CustomAction,
 };
 use lazy_static::lazy_static;
 use rangemap::RangeSet;
@@ -1061,19 +1060,33 @@ impl TypedActionView for CodeEditorView {
                 model.indent(true, ctx);
             }),
 
-            IndentLines => self.model.update(ctx, |model, ctx| model.indent(false, ctx)),
+            IndentLines => self
+                .model
+                .update(ctx, |model, ctx| model.indent(false, ctx)),
             OutdentLines => self.model.update(ctx, |model, ctx| model.indent(true, ctx)),
             JoinLines => self.model.update(ctx, |model, ctx| model.join_lines(ctx)),
             JumpToMatchingBracket => self
                 .model
                 .update(ctx, |model, ctx| model.jump_to_matching_bracket(ctx)),
-            MoveLinesUp => self.model.update(ctx, |model, ctx| model.move_lines(false, ctx)),
-            MoveLinesDown => self.model.update(ctx, |model, ctx| model.move_lines(true, ctx)),
-            CopyLinesUp => self.model.update(ctx, |model, ctx| model.copy_lines(false, ctx)),
-            CopyLinesDown => self.model.update(ctx, |model, ctx| model.copy_lines(true, ctx)),
+            MoveLinesUp => self
+                .model
+                .update(ctx, |model, ctx| model.move_lines(false, ctx)),
+            MoveLinesDown => self
+                .model
+                .update(ctx, |model, ctx| model.move_lines(true, ctx)),
+            CopyLinesUp => self
+                .model
+                .update(ctx, |model, ctx| model.copy_lines(false, ctx)),
+            CopyLinesDown => self
+                .model
+                .update(ctx, |model, ctx| model.copy_lines(true, ctx)),
             DeleteLines => self.model.update(ctx, |model, ctx| model.delete_lines(ctx)),
-            InsertLineBelow => self.model.update(ctx, |model, ctx| model.insert_line(true, ctx)),
-            InsertLineAbove => self.model.update(ctx, |model, ctx| model.insert_line(false, ctx)),
+            InsertLineBelow => self
+                .model
+                .update(ctx, |model, ctx| model.insert_line(true, ctx)),
+            InsertLineAbove => self
+                .model
+                .update(ctx, |model, ctx| model.insert_line(false, ctx)),
             SelectCurrentLine => self
                 .model
                 .update(ctx, |model, ctx| model.select_current_line(ctx)),

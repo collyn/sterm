@@ -57,7 +57,11 @@ fn line_of(starts: &[usize], offset: usize) -> usize {
 /// Dải dòng (gồm cả hai đầu) mà các vùng chọn chạm tới. Vùng chọn không rỗng kết thúc ở cột 0 của
 /// một dòng thì không tính dòng đó, như VS Code.
 fn selected_line_span(starts: &[usize], sels: &[Sel]) -> (usize, usize) {
-    let first = sels.iter().map(|s| line_of(starts, s.start())).min().unwrap_or(0);
+    let first = sels
+        .iter()
+        .map(|s| line_of(starts, s.start()))
+        .min()
+        .unwrap_or(0);
     let last = sels
         .iter()
         .map(|s| {
@@ -226,16 +230,20 @@ pub fn select_line(text: &str, sels: &[Sel]) -> Vec<Sel> {
     let (first, last) = selected_line_span(&starts, sels);
     let start = starts[first];
     let already = sels.iter().any(|s| s.start() == start && !s.is_empty());
-    let last_line = if already && last + 1 < starts.len() && sels.iter().any(|s| s.end() == starts[last + 1]) {
-        last + 1
-    } else {
-        last
-    };
+    let last_line =
+        if already && last + 1 < starts.len() && sels.iter().any(|s| s.end() == starts[last + 1]) {
+            last + 1
+        } else {
+            last
+        };
     let end = match starts.get(last_line + 1) {
         Some(next) => *next,
         None => chars.len(),
     };
-    vec![Sel { head: end, tail: start }]
+    vec![Sel {
+        head: end,
+        tail: start,
+    }]
 }
 
 /// Văn bản của dòng chứa con trỏ, kèm ký tự xuống dòng. Dùng cho Ctrl+C / Ctrl+X khi không chọn gì.
@@ -352,7 +360,11 @@ pub fn join_lines(text: &str, sels: &[Sel]) -> Option<LineEdit> {
             .skip_while(|c| **c == ' ' || **c == '\t')
             .collect();
         cursor = joined.chars().count();
-        if !body.is_empty() && !joined.is_empty() && !joined.ends_with(' ') && !joined.ends_with('\t') {
+        if !body.is_empty()
+            && !joined.is_empty()
+            && !joined.ends_with(' ')
+            && !joined.ends_with('\t')
+        {
             joined.push(' ');
         }
         joined.push_str(&body);
@@ -383,7 +395,9 @@ pub fn matching_bracket(text: &str, at: usize) -> Option<usize> {
     let candidates = [Some(at), at.checked_sub(1)];
     for index in candidates.into_iter().flatten() {
         let Some(c) = chars.get(index) else { continue };
-        let Some((target, same, forward)) = bracket_pair(*c) else { continue };
+        let Some((target, same, forward)) = bracket_pair(*c) else {
+            continue;
+        };
         let mut depth = 0usize;
         if forward {
             for (i, ch) in chars.iter().enumerate().skip(index + 1) {

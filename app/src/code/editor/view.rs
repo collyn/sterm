@@ -1,6 +1,7 @@
 #![cfg_attr(target_family = "wasm", allow(dead_code, unused_imports))]
 // Adding this file level gate as some of the code around editability is not used in WASM yet.
 
+use crate::code::editor::minimap::{Minimap, MINIMAP_WIDTH};
 use crate::code::editor::{
     comment_editor::{CommentEditor, CommentEditorEvent},
     comments::PendingComment,
@@ -32,8 +33,6 @@ use ai::diff_validation::DiffDelta;
 use lazy_static::lazy_static;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
-use crate::code::editor::minimap::{Minimap, MINIMAP_WIDTH};
-use warpui::elements::{Align, ConstrainedBox, Empty};
 use std::fmt::Debug;
 use std::rc::Rc;
 use std::{collections::HashMap, ops::Range};
@@ -66,6 +65,7 @@ use warp_editor::{
     search::{SearchEvent, Searcher, MATCH_FILL, SELECTED_MATCH_FILL},
 };
 use warp_util::content_version::ContentVersion;
+use warpui::elements::{Align, ConstrainedBox, Empty};
 use warpui::{
     elements::{
         new_scrollable::{
@@ -733,7 +733,9 @@ impl CodeEditorView {
         };
         ctx.spawn(future, move |me, results, ctx| {
             // Bỏ kết quả cũ nếu vùng chọn đã đổi hoặc Find vừa mở.
-            if me.find_bar_open(ctx) || me.selected_text(ctx).map(|t| t.trim().to_string()) != Some(selected) {
+            if me.find_bar_open(ctx)
+                || me.selected_text(ctx).map(|t| t.trim().to_string()) != Some(selected)
+            {
                 return;
             }
             // Chỉ một chỗ (chính đoạn đang chọn) thì khỏi bôi.

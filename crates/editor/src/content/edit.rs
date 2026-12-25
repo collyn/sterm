@@ -831,7 +831,10 @@ fn italicize_ranges(
     let block_end = start_offset + block.content_length;
     // First range that ends after the block starts.
     let first = italic_ranges.partition_point(|range| range.end <= start_offset);
-    if italic_ranges.get(first).is_none_or(|range| range.start >= block_end) {
+    if italic_ranges
+        .get(first)
+        .is_none_or(|range| range.start >= block_end)
+    {
         return block;
     }
 
@@ -850,8 +853,16 @@ fn italicize_ranges(
             if range.start >= offset {
                 break;
             }
-            let start = range.start.saturating_sub(&run_start).as_usize().min(chars.len());
-            let end = range.end.saturating_sub(&run_start).as_usize().min(chars.len());
+            let start = range
+                .start
+                .saturating_sub(&run_start)
+                .as_usize()
+                .min(chars.len());
+            let end = range
+                .end
+                .saturating_sub(&run_start)
+                .as_usize()
+                .min(chars.len());
             if start > cursor {
                 pieces.push((cursor..start, false));
             }

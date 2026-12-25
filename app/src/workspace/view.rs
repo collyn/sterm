@@ -239,9 +239,8 @@ use warpui::clipboard::ClipboardContent;
 #[cfg(target_family = "wasm")]
 use warpui::elements::Percentage;
 use warpui::elements::{
-    resizable_state_handle, CacheOption, DragBarSide, DispatchEventResult, Resizable,
-    ResizableStateHandle, DraggableState, DropTarget, EventHandler, Image,
-    MouseInBehavior, Rect,
+    resizable_state_handle, CacheOption, DispatchEventResult, DragBarSide, DraggableState,
+    DropTarget, EventHandler, Image, MouseInBehavior, Rect, Resizable, ResizableStateHandle,
 };
 use warpui::ui_components::button::Button;
 use warpui::windowing::{StateEvent, WindowManager};
@@ -10243,7 +10242,11 @@ impl Workspace {
         app: &AppContext,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
-        let is_file_tab = !self.active_tab_pane_group().as_ref(app).focused_pane_id(app).is_terminal_pane();
+        let is_file_tab = !self
+            .active_tab_pane_group()
+            .as_ref(app)
+            .focused_pane_id(app)
+            .is_terminal_pane();
         if !is_file_tab {
             return content;
         }
@@ -10263,15 +10266,15 @@ impl Workspace {
             .with_border(Border::top(1.).with_border_fill(appearance.theme().outline()))
             .finish();
         let terminal = Resizable::new(self.bottom_terminal_height.clone(), terminal)
-        .with_dragbar_side(DragBarSide::Top)
-        .on_resize(|ctx, _| ctx.notify())
-        .with_bounds_callback(Box::new(|window_size| {
-            (
-                BOTTOM_TERMINAL_MIN_HEIGHT,
-                (window_size.y() * 0.8).max(BOTTOM_TERMINAL_MIN_HEIGHT),
-            )
-        }))
-        .finish();
+            .with_dragbar_side(DragBarSide::Top)
+            .on_resize(|ctx, _| ctx.notify())
+            .with_bounds_callback(Box::new(|window_size| {
+                (
+                    BOTTOM_TERMINAL_MIN_HEIGHT,
+                    (window_size.y() * 0.8).max(BOTTOM_TERMINAL_MIN_HEIGHT),
+                )
+            }))
+            .finish();
         Flex::column()
             .with_child(Shrinkable::new(1., content).finish())
             .with_child(terminal)

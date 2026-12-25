@@ -427,7 +427,11 @@ fn watcher_skips_generated_directories_and_their_descendants() {
     ] {
         std::fs::create_dir_all(root.join(dir)).unwrap();
     }
-    std::fs::write(root.join("target/CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55").unwrap();
+    std::fs::write(
+        root.join("target/CACHEDIR.TAG"),
+        "Signature: 8a477f597d28d172789f06886806bc55",
+    )
+    .unwrap();
     std::fs::write(root.join("custom-target/.rustc_info.json"), "{}").unwrap();
 
     assert!(should_watch_path(&root, None, &root));
@@ -440,7 +444,10 @@ fn watcher_skips_generated_directories_and_their_descendants() {
         "custom-target/release/build",
         ".git/objects",
     ] {
-        assert!(!should_watch_path(&root, None, &root.join(skipped)), "{skipped}");
+        assert!(
+            !should_watch_path(&root, None, &root.join(skipped)),
+            "{skipped}"
+        );
     }
     // A build-output directory registered as a root is not watched at all.
     let target = root.join("target");
@@ -456,7 +463,10 @@ fn watcher_scope_limits_a_root_to_its_subtree() {
     assert!(should_watch_path(root, Some(&scope), &scope));
     assert!(should_watch_path(root, Some(&scope), &scope.join("deploy")));
     for skipped in ["tmp", "tmp/session/tasks", "projects", "plugins/cache"] {
-        assert!(!should_watch_path(root, Some(&scope), &root.join(skipped)), "{skipped}");
+        assert!(
+            !should_watch_path(root, Some(&scope), &root.join(skipped)),
+            "{skipped}"
+        );
     }
 }
 
@@ -464,7 +474,10 @@ fn watcher_scope_limits_a_root_to_its_subtree() {
 fn only_home_dot_directories_get_a_skills_scope() {
     use super::watch_scope_for_root;
     let home = dirs::home_dir().unwrap();
-    assert_eq!(watch_scope_for_root(&home.join(".claude")), Some(home.join(".claude/skills")));
+    assert_eq!(
+        watch_scope_for_root(&home.join(".claude")),
+        Some(home.join(".claude/skills"))
+    );
     assert_eq!(watch_scope_for_root(&home.join("Projects")), None);
     assert_eq!(watch_scope_for_root(&home.join("Projects/.hidden")), None);
 }

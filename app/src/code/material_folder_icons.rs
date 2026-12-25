@@ -943,274 +943,1078 @@ pub fn get_folder_icon(folder_name: &str) -> Option<(&'static str, &'static str)
         _ => return None,
     };
     Some(match name {
-        "folder-admin" => ("bundled/svg/material/folder-admin.svg", "bundled/svg/material/folder-admin-open.svg"),
-        "folder-android" => ("bundled/svg/material/folder-android.svg", "bundled/svg/material/folder-android-open.svg"),
-        "folder-angular" => ("bundled/svg/material/folder-angular.svg", "bundled/svg/material/folder-angular-open.svg"),
-        "folder-animation" => ("bundled/svg/material/folder-animation.svg", "bundled/svg/material/folder-animation-open.svg"),
-        "folder-ansible" => ("bundled/svg/material/folder-ansible.svg", "bundled/svg/material/folder-ansible-open.svg"),
-        "folder-api" => ("bundled/svg/material/folder-api.svg", "bundled/svg/material/folder-api-open.svg"),
-        "folder-apollo" => ("bundled/svg/material/folder-apollo.svg", "bundled/svg/material/folder-apollo-open.svg"),
-        "folder-app" => ("bundled/svg/material/folder-app.svg", "bundled/svg/material/folder-app-open.svg"),
-        "folder-appwrite" => ("bundled/svg/material/folder-appwrite.svg", "bundled/svg/material/folder-appwrite-open.svg"),
-        "folder-archive" => ("bundled/svg/material/folder-archive.svg", "bundled/svg/material/folder-archive-open.svg"),
-        "folder-assembly" => ("bundled/svg/material/folder-assembly.svg", "bundled/svg/material/folder-assembly-open.svg"),
-        "folder-astro" => ("bundled/svg/material/folder-astro.svg", "bundled/svg/material/folder-astro-open.svg"),
-        "folder-atom" => ("bundled/svg/material/folder-atom.svg", "bundled/svg/material/folder-atom-open.svg"),
-        "folder-attachment" => ("bundled/svg/material/folder-attachment.svg", "bundled/svg/material/folder-attachment-open.svg"),
-        "folder-audio" => ("bundled/svg/material/folder-audio.svg", "bundled/svg/material/folder-audio-open.svg"),
-        "folder-aurelia" => ("bundled/svg/material/folder-aurelia.svg", "bundled/svg/material/folder-aurelia-open.svg"),
-        "folder-aws" => ("bundled/svg/material/folder-aws.svg", "bundled/svg/material/folder-aws-open.svg"),
-        "folder-azure-pipelines" => ("bundled/svg/material/folder-azure-pipelines.svg", "bundled/svg/material/folder-azure-pipelines-open.svg"),
-        "folder-backup" => ("bundled/svg/material/folder-backup.svg", "bundled/svg/material/folder-backup-open.svg"),
-        "folder-base" => ("bundled/svg/material/folder-base.svg", "bundled/svg/material/folder-base-open.svg"),
-        "folder-batch" => ("bundled/svg/material/folder-batch.svg", "bundled/svg/material/folder-batch-open.svg"),
-        "folder-benchmark" => ("bundled/svg/material/folder-benchmark.svg", "bundled/svg/material/folder-benchmark-open.svg"),
-        "folder-bibliography" => ("bundled/svg/material/folder-bibliography.svg", "bundled/svg/material/folder-bibliography-open.svg"),
-        "folder-bicep" => ("bundled/svg/material/folder-bicep.svg", "bundled/svg/material/folder-bicep-open.svg"),
-        "folder-blender" => ("bundled/svg/material/folder-blender.svg", "bundled/svg/material/folder-blender-open.svg"),
-        "folder-bloc" => ("bundled/svg/material/folder-bloc.svg", "bundled/svg/material/folder-bloc-open.svg"),
-        "folder-bluetooth" => ("bundled/svg/material/folder-bluetooth.svg", "bundled/svg/material/folder-bluetooth-open.svg"),
-        "folder-bower" => ("bundled/svg/material/folder-bower.svg", "bundled/svg/material/folder-bower-open.svg"),
-        "folder-bruno" => ("bundled/svg/material/folder-bruno.svg", "bundled/svg/material/folder-bruno-open.svg"),
-        "folder-buildkite" => ("bundled/svg/material/folder-buildkite.svg", "bundled/svg/material/folder-buildkite-open.svg"),
-        "folder-cart" => ("bundled/svg/material/folder-cart.svg", "bundled/svg/material/folder-cart-open.svg"),
-        "folder-changesets" => ("bundled/svg/material/folder-changesets.svg", "bundled/svg/material/folder-changesets-open.svg"),
-        "folder-ci" => ("bundled/svg/material/folder-ci.svg", "bundled/svg/material/folder-ci-open.svg"),
-        "folder-circleci" => ("bundled/svg/material/folder-circleci.svg", "bundled/svg/material/folder-circleci-open.svg"),
-        "folder-class" => ("bundled/svg/material/folder-class.svg", "bundled/svg/material/folder-class-open.svg"),
-        "folder-claude" => ("bundled/svg/material/folder-claude.svg", "bundled/svg/material/folder-claude-open.svg"),
-        "folder-client" => ("bundled/svg/material/folder-client.svg", "bundled/svg/material/folder-client-open.svg"),
-        "folder-cline" => ("bundled/svg/material/folder-cline.svg", "bundled/svg/material/folder-cline-open.svg"),
-        "folder-cloud-functions" => ("bundled/svg/material/folder-cloud-functions.svg", "bundled/svg/material/folder-cloud-functions-open.svg"),
-        "folder-cloudflare" => ("bundled/svg/material/folder-cloudflare.svg", "bundled/svg/material/folder-cloudflare-open.svg"),
-        "folder-cluster" => ("bundled/svg/material/folder-cluster.svg", "bundled/svg/material/folder-cluster-open.svg"),
-        "folder-cobol" => ("bundled/svg/material/folder-cobol.svg", "bundled/svg/material/folder-cobol-open.svg"),
-        "folder-command" => ("bundled/svg/material/folder-command.svg", "bundled/svg/material/folder-command-open.svg"),
-        "folder-components" => ("bundled/svg/material/folder-components.svg", "bundled/svg/material/folder-components-open.svg"),
-        "folder-config" => ("bundled/svg/material/folder-config.svg", "bundled/svg/material/folder-config-open.svg"),
-        "folder-connection" => ("bundled/svg/material/folder-connection.svg", "bundled/svg/material/folder-connection-open.svg"),
-        "folder-console" => ("bundled/svg/material/folder-console.svg", "bundled/svg/material/folder-console-open.svg"),
-        "folder-constant" => ("bundled/svg/material/folder-constant.svg", "bundled/svg/material/folder-constant-open.svg"),
-        "folder-container" => ("bundled/svg/material/folder-container.svg", "bundled/svg/material/folder-container-open.svg"),
-        "folder-content" => ("bundled/svg/material/folder-content.svg", "bundled/svg/material/folder-content-open.svg"),
-        "folder-context" => ("bundled/svg/material/folder-context.svg", "bundled/svg/material/folder-context-open.svg"),
-        "folder-contract" => ("bundled/svg/material/folder-contract.svg", "bundled/svg/material/folder-contract-open.svg"),
-        "folder-controller" => ("bundled/svg/material/folder-controller.svg", "bundled/svg/material/folder-controller-open.svg"),
-        "folder-core" => ("bundled/svg/material/folder-core.svg", "bundled/svg/material/folder-core-open.svg"),
-        "folder-coverage" => ("bundled/svg/material/folder-coverage.svg", "bundled/svg/material/folder-coverage-open.svg"),
-        "folder-css" => ("bundled/svg/material/folder-css.svg", "bundled/svg/material/folder-css-open.svg"),
-        "folder-cue" => ("bundled/svg/material/folder-cue.svg", "bundled/svg/material/folder-cue-open.svg"),
-        "folder-cursor" => ("bundled/svg/material/folder-cursor.svg", "bundled/svg/material/folder-cursor-open.svg"),
-        "folder-custom" => ("bundled/svg/material/folder-custom.svg", "bundled/svg/material/folder-custom-open.svg"),
-        "folder-cypress" => ("bundled/svg/material/folder-cypress.svg", "bundled/svg/material/folder-cypress-open.svg"),
-        "folder-dal" => ("bundled/svg/material/folder-dal.svg", "bundled/svg/material/folder-dal-open.svg"),
-        "folder-dart" => ("bundled/svg/material/folder-dart.svg", "bundled/svg/material/folder-dart-open.svg"),
-        "folder-database" => ("bundled/svg/material/folder-database.svg", "bundled/svg/material/folder-database-open.svg"),
-        "folder-debug" => ("bundled/svg/material/folder-debug.svg", "bundled/svg/material/folder-debug-open.svg"),
-        "folder-decorators" => ("bundled/svg/material/folder-decorators.svg", "bundled/svg/material/folder-decorators-open.svg"),
-        "folder-delta" => ("bundled/svg/material/folder-delta.svg", "bundled/svg/material/folder-delta-open.svg"),
-        "folder-desktop" => ("bundled/svg/material/folder-desktop.svg", "bundled/svg/material/folder-desktop-open.svg"),
-        "folder-directive" => ("bundled/svg/material/folder-directive.svg", "bundled/svg/material/folder-directive-open.svg"),
-        "folder-dist" => ("bundled/svg/material/folder-dist.svg", "bundled/svg/material/folder-dist-open.svg"),
-        "folder-docker" => ("bundled/svg/material/folder-docker.svg", "bundled/svg/material/folder-docker-open.svg"),
-        "folder-docs" => ("bundled/svg/material/folder-docs.svg", "bundled/svg/material/folder-docs-open.svg"),
-        "folder-download" => ("bundled/svg/material/folder-download.svg", "bundled/svg/material/folder-download-open.svg"),
-        "folder-drizzle" => ("bundled/svg/material/folder-drizzle.svg", "bundled/svg/material/folder-drizzle-open.svg"),
-        "folder-dump" => ("bundled/svg/material/folder-dump.svg", "bundled/svg/material/folder-dump-open.svg"),
-        "folder-element" => ("bundled/svg/material/folder-element.svg", "bundled/svg/material/folder-element-open.svg"),
-        "folder-enum" => ("bundled/svg/material/folder-enum.svg", "bundled/svg/material/folder-enum-open.svg"),
-        "folder-environment" => ("bundled/svg/material/folder-environment.svg", "bundled/svg/material/folder-environment-open.svg"),
-        "folder-error" => ("bundled/svg/material/folder-error.svg", "bundled/svg/material/folder-error-open.svg"),
-        "folder-eslint" => ("bundled/svg/material/folder-eslint.svg", "bundled/svg/material/folder-eslint-open.svg"),
-        "folder-event" => ("bundled/svg/material/folder-event.svg", "bundled/svg/material/folder-event-open.svg"),
-        "folder-examples" => ("bundled/svg/material/folder-examples.svg", "bundled/svg/material/folder-examples-open.svg"),
-        "folder-expo" => ("bundled/svg/material/folder-expo.svg", "bundled/svg/material/folder-expo-open.svg"),
-        "folder-export" => ("bundled/svg/material/folder-export.svg", "bundled/svg/material/folder-export-open.svg"),
-        "folder-fastlane" => ("bundled/svg/material/folder-fastlane.svg", "bundled/svg/material/folder-fastlane-open.svg"),
-        "folder-favicon" => ("bundled/svg/material/folder-favicon.svg", "bundled/svg/material/folder-favicon-open.svg"),
-        "folder-features" => ("bundled/svg/material/folder-features.svg", "bundled/svg/material/folder-features-open.svg"),
-        "folder-filter" => ("bundled/svg/material/folder-filter.svg", "bundled/svg/material/folder-filter-open.svg"),
-        "folder-firebase" => ("bundled/svg/material/folder-firebase.svg", "bundled/svg/material/folder-firebase-open.svg"),
-        "folder-firestore" => ("bundled/svg/material/folder-firestore.svg", "bundled/svg/material/folder-firestore-open.svg"),
-        "folder-flow" => ("bundled/svg/material/folder-flow.svg", "bundled/svg/material/folder-flow-open.svg"),
-        "folder-flutter" => ("bundled/svg/material/folder-flutter.svg", "bundled/svg/material/folder-flutter-open.svg"),
-        "folder-font" => ("bundled/svg/material/folder-font.svg", "bundled/svg/material/folder-font-open.svg"),
-        "folder-forgejo" => ("bundled/svg/material/folder-forgejo.svg", "bundled/svg/material/folder-forgejo-open.svg"),
-        "folder-form" => ("bundled/svg/material/folder-form.svg", "bundled/svg/material/folder-form-open.svg"),
-        "folder-functions" => ("bundled/svg/material/folder-functions.svg", "bundled/svg/material/folder-functions-open.svg"),
-        "folder-gamemaker" => ("bundled/svg/material/folder-gamemaker.svg", "bundled/svg/material/folder-gamemaker-open.svg"),
-        "folder-gemini-ai" => ("bundled/svg/material/folder-gemini-ai.svg", "bundled/svg/material/folder-gemini-ai-open.svg"),
-        "folder-generator" => ("bundled/svg/material/folder-generator.svg", "bundled/svg/material/folder-generator-open.svg"),
-        "folder-gh-workflows" => ("bundled/svg/material/folder-gh-workflows.svg", "bundled/svg/material/folder-gh-workflows-open.svg"),
-        "folder-git" => ("bundled/svg/material/folder-git.svg", "bundled/svg/material/folder-git-open.svg"),
-        "folder-gitea" => ("bundled/svg/material/folder-gitea.svg", "bundled/svg/material/folder-gitea-open.svg"),
-        "folder-github" => ("bundled/svg/material/folder-github.svg", "bundled/svg/material/folder-github-open.svg"),
-        "folder-gitlab" => ("bundled/svg/material/folder-gitlab.svg", "bundled/svg/material/folder-gitlab-open.svg"),
-        "folder-global" => ("bundled/svg/material/folder-global.svg", "bundled/svg/material/folder-global-open.svg"),
-        "folder-go" => ("bundled/svg/material/folder-go.svg", "bundled/svg/material/folder-go-open.svg"),
-        "folder-godot" => ("bundled/svg/material/folder-godot.svg", "bundled/svg/material/folder-godot-open.svg"),
-        "folder-gradle" => ("bundled/svg/material/folder-gradle.svg", "bundled/svg/material/folder-gradle-open.svg"),
-        "folder-graphql" => ("bundled/svg/material/folder-graphql.svg", "bundled/svg/material/folder-graphql-open.svg"),
-        "folder-guard" => ("bundled/svg/material/folder-guard.svg", "bundled/svg/material/folder-guard-open.svg"),
-        "folder-gulp" => ("bundled/svg/material/folder-gulp.svg", "bundled/svg/material/folder-gulp-open.svg"),
-        "folder-helm" => ("bundled/svg/material/folder-helm.svg", "bundled/svg/material/folder-helm-open.svg"),
-        "folder-helper" => ("bundled/svg/material/folder-helper.svg", "bundled/svg/material/folder-helper-open.svg"),
-        "folder-home" => ("bundled/svg/material/folder-home.svg", "bundled/svg/material/folder-home-open.svg"),
-        "folder-hook" => ("bundled/svg/material/folder-hook.svg", "bundled/svg/material/folder-hook-open.svg"),
-        "folder-husky" => ("bundled/svg/material/folder-husky.svg", "bundled/svg/material/folder-husky-open.svg"),
-        "folder-i18n" => ("bundled/svg/material/folder-i18n.svg", "bundled/svg/material/folder-i18n-open.svg"),
-        "folder-images" => ("bundled/svg/material/folder-images.svg", "bundled/svg/material/folder-images-open.svg"),
-        "folder-import" => ("bundled/svg/material/folder-import.svg", "bundled/svg/material/folder-import-open.svg"),
-        "folder-include" => ("bundled/svg/material/folder-include.svg", "bundled/svg/material/folder-include-open.svg"),
-        "folder-input" => ("bundled/svg/material/folder-input.svg", "bundled/svg/material/folder-input-open.svg"),
-        "folder-intellij" => ("bundled/svg/material/folder-intellij.svg", "bundled/svg/material/folder-intellij-open.svg"),
-        "folder-interceptor" => ("bundled/svg/material/folder-interceptor.svg", "bundled/svg/material/folder-interceptor-open.svg"),
-        "folder-interface" => ("bundled/svg/material/folder-interface.svg", "bundled/svg/material/folder-interface-open.svg"),
-        "folder-ios" => ("bundled/svg/material/folder-ios.svg", "bundled/svg/material/folder-ios-open.svg"),
-        "folder-java" => ("bundled/svg/material/folder-java.svg", "bundled/svg/material/folder-java-open.svg"),
-        "folder-javascript" => ("bundled/svg/material/folder-javascript.svg", "bundled/svg/material/folder-javascript-open.svg"),
-        "folder-jinja" => ("bundled/svg/material/folder-jinja.svg", "bundled/svg/material/folder-jinja-open.svg"),
-        "folder-job" => ("bundled/svg/material/folder-job.svg", "bundled/svg/material/folder-job-open.svg"),
-        "folder-json" => ("bundled/svg/material/folder-json.svg", "bundled/svg/material/folder-json-open.svg"),
-        "folder-jupyter" => ("bundled/svg/material/folder-jupyter.svg", "bundled/svg/material/folder-jupyter-open.svg"),
-        "folder-keys" => ("bundled/svg/material/folder-keys.svg", "bundled/svg/material/folder-keys-open.svg"),
-        "folder-kotlin" => ("bundled/svg/material/folder-kotlin.svg", "bundled/svg/material/folder-kotlin-open.svg"),
-        "folder-kubernetes" => ("bundled/svg/material/folder-kubernetes.svg", "bundled/svg/material/folder-kubernetes-open.svg"),
-        "folder-kusto" => ("bundled/svg/material/folder-kusto.svg", "bundled/svg/material/folder-kusto-open.svg"),
-        "folder-layout" => ("bundled/svg/material/folder-layout.svg", "bundled/svg/material/folder-layout-open.svg"),
-        "folder-lefthook" => ("bundled/svg/material/folder-lefthook.svg", "bundled/svg/material/folder-lefthook-open.svg"),
-        "folder-less" => ("bundled/svg/material/folder-less.svg", "bundled/svg/material/folder-less-open.svg"),
-        "folder-lib" => ("bundled/svg/material/folder-lib.svg", "bundled/svg/material/folder-lib-open.svg"),
-        "folder-license" => ("bundled/svg/material/folder-license.svg", "bundled/svg/material/folder-license-open.svg"),
-        "folder-link" => ("bundled/svg/material/folder-link.svg", "bundled/svg/material/folder-link-open.svg"),
-        "folder-linux" => ("bundled/svg/material/folder-linux.svg", "bundled/svg/material/folder-linux-open.svg"),
-        "folder-liquibase" => ("bundled/svg/material/folder-liquibase.svg", "bundled/svg/material/folder-liquibase-open.svg"),
-        "folder-log" => ("bundled/svg/material/folder-log.svg", "bundled/svg/material/folder-log-open.svg"),
-        "folder-lottie" => ("bundled/svg/material/folder-lottie.svg", "bundled/svg/material/folder-lottie-open.svg"),
-        "folder-lua" => ("bundled/svg/material/folder-lua.svg", "bundled/svg/material/folder-lua-open.svg"),
-        "folder-luau" => ("bundled/svg/material/folder-luau.svg", "bundled/svg/material/folder-luau-open.svg"),
-        "folder-macos" => ("bundled/svg/material/folder-macos.svg", "bundled/svg/material/folder-macos-open.svg"),
-        "folder-mail" => ("bundled/svg/material/folder-mail.svg", "bundled/svg/material/folder-mail-open.svg"),
-        "folder-mappings" => ("bundled/svg/material/folder-mappings.svg", "bundled/svg/material/folder-mappings-open.svg"),
-        "folder-markdown" => ("bundled/svg/material/folder-markdown.svg", "bundled/svg/material/folder-markdown-open.svg"),
-        "folder-mercurial" => ("bundled/svg/material/folder-mercurial.svg", "bundled/svg/material/folder-mercurial-open.svg"),
-        "folder-messages" => ("bundled/svg/material/folder-messages.svg", "bundled/svg/material/folder-messages-open.svg"),
-        "folder-meta" => ("bundled/svg/material/folder-meta.svg", "bundled/svg/material/folder-meta-open.svg"),
-        "folder-metro" => ("bundled/svg/material/folder-metro.svg", "bundled/svg/material/folder-metro-open.svg"),
-        "folder-middleware" => ("bundled/svg/material/folder-middleware.svg", "bundled/svg/material/folder-middleware-open.svg"),
-        "folder-migrations" => ("bundled/svg/material/folder-migrations.svg", "bundled/svg/material/folder-migrations-open.svg"),
-        "folder-mjml" => ("bundled/svg/material/folder-mjml.svg", "bundled/svg/material/folder-mjml-open.svg"),
-        "folder-mobile" => ("bundled/svg/material/folder-mobile.svg", "bundled/svg/material/folder-mobile-open.svg"),
-        "folder-mock" => ("bundled/svg/material/folder-mock.svg", "bundled/svg/material/folder-mock-open.svg"),
-        "folder-mojo" => ("bundled/svg/material/folder-mojo.svg", "bundled/svg/material/folder-mojo-open.svg"),
-        "folder-molecule" => ("bundled/svg/material/folder-molecule.svg", "bundled/svg/material/folder-molecule-open.svg"),
-        "folder-moon" => ("bundled/svg/material/folder-moon.svg", "bundled/svg/material/folder-moon-open.svg"),
-        "folder-netlify" => ("bundled/svg/material/folder-netlify.svg", "bundled/svg/material/folder-netlify-open.svg"),
-        "folder-next" => ("bundled/svg/material/folder-next.svg", "bundled/svg/material/folder-next-open.svg"),
-        "folder-nginx" => ("bundled/svg/material/folder-nginx.svg", "bundled/svg/material/folder-nginx-open.svg"),
-        "folder-ngrx-store" => ("bundled/svg/material/folder-ngrx-store.svg", "bundled/svg/material/folder-ngrx-store-open.svg"),
-        "folder-node" => ("bundled/svg/material/folder-node.svg", "bundled/svg/material/folder-node-open.svg"),
-        "folder-nuxt" => ("bundled/svg/material/folder-nuxt.svg", "bundled/svg/material/folder-nuxt-open.svg"),
-        "folder-obsidian" => ("bundled/svg/material/folder-obsidian.svg", "bundled/svg/material/folder-obsidian-open.svg"),
-        "folder-opencode" => ("bundled/svg/material/folder-opencode.svg", "bundled/svg/material/folder-opencode.svg"),
-        "folder-organism" => ("bundled/svg/material/folder-organism.svg", "bundled/svg/material/folder-organism-open.svg"),
-        "folder-other" => ("bundled/svg/material/folder-other.svg", "bundled/svg/material/folder-other-open.svg"),
-        "folder-packages" => ("bundled/svg/material/folder-packages.svg", "bundled/svg/material/folder-packages-open.svg"),
-        "folder-pdf" => ("bundled/svg/material/folder-pdf.svg", "bundled/svg/material/folder-pdf-open.svg"),
-        "folder-pdm" => ("bundled/svg/material/folder-pdm.svg", "bundled/svg/material/folder-pdm-open.svg"),
-        "folder-php" => ("bundled/svg/material/folder-php.svg", "bundled/svg/material/folder-php-open.svg"),
-        "folder-phpmailer" => ("bundled/svg/material/folder-phpmailer.svg", "bundled/svg/material/folder-phpmailer-open.svg"),
-        "folder-pipe" => ("bundled/svg/material/folder-pipe.svg", "bundled/svg/material/folder-pipe-open.svg"),
-        "folder-plastic" => ("bundled/svg/material/folder-plastic.svg", "bundled/svg/material/folder-plastic-open.svg"),
-        "folder-plugin" => ("bundled/svg/material/folder-plugin.svg", "bundled/svg/material/folder-plugin-open.svg"),
-        "folder-policy" => ("bundled/svg/material/folder-policy.svg", "bundled/svg/material/folder-policy-open.svg"),
-        "folder-postman" => ("bundled/svg/material/folder-postman.svg", "bundled/svg/material/folder-postman-open.svg"),
-        "folder-powershell" => ("bundled/svg/material/folder-powershell.svg", "bundled/svg/material/folder-powershell-open.svg"),
-        "folder-prisma" => ("bundled/svg/material/folder-prisma.svg", "bundled/svg/material/folder-prisma-open.svg"),
-        "folder-private" => ("bundled/svg/material/folder-private.svg", "bundled/svg/material/folder-private-open.svg"),
-        "folder-project" => ("bundled/svg/material/folder-project.svg", "bundled/svg/material/folder-project-open.svg"),
-        "folder-prompts" => ("bundled/svg/material/folder-prompts.svg", "bundled/svg/material/folder-prompts-open.svg"),
-        "folder-proto" => ("bundled/svg/material/folder-proto.svg", "bundled/svg/material/folder-proto-open.svg"),
-        "folder-public" => ("bundled/svg/material/folder-public.svg", "bundled/svg/material/folder-public-open.svg"),
-        "folder-python" => ("bundled/svg/material/folder-python.svg", "bundled/svg/material/folder-python-open.svg"),
-        "folder-pytorch" => ("bundled/svg/material/folder-pytorch.svg", "bundled/svg/material/folder-pytorch-open.svg"),
-        "folder-quasar" => ("bundled/svg/material/folder-quasar.svg", "bundled/svg/material/folder-quasar-open.svg"),
-        "folder-queue" => ("bundled/svg/material/folder-queue.svg", "bundled/svg/material/folder-queue-open.svg"),
-        "folder-r" => ("bundled/svg/material/folder-r.svg", "bundled/svg/material/folder-r-open.svg"),
-        "folder-react-components" => ("bundled/svg/material/folder-react-components.svg", "bundled/svg/material/folder-react-components-open.svg"),
-        "folder-redux-reducer" => ("bundled/svg/material/folder-redux-reducer.svg", "bundled/svg/material/folder-redux-reducer-open.svg"),
-        "folder-repository" => ("bundled/svg/material/folder-repository.svg", "bundled/svg/material/folder-repository-open.svg"),
-        "folder-resolver" => ("bundled/svg/material/folder-resolver.svg", "bundled/svg/material/folder-resolver-open.svg"),
-        "folder-resource" => ("bundled/svg/material/folder-resource.svg", "bundled/svg/material/folder-resource-open.svg"),
-        "folder-review" => ("bundled/svg/material/folder-review.svg", "bundled/svg/material/folder-review-open.svg"),
-        "folder-robot" => ("bundled/svg/material/folder-robot.svg", "bundled/svg/material/folder-robot-open.svg"),
-        "folder-routes" => ("bundled/svg/material/folder-routes.svg", "bundled/svg/material/folder-routes-open.svg"),
-        "folder-rules" => ("bundled/svg/material/folder-rules.svg", "bundled/svg/material/folder-rules-open.svg"),
-        "folder-rust" => ("bundled/svg/material/folder-rust.svg", "bundled/svg/material/folder-rust-open.svg"),
-        "folder-salt" => ("bundled/svg/material/folder-salt.svg", "bundled/svg/material/folder-salt-open.svg"),
-        "folder-sandbox" => ("bundled/svg/material/folder-sandbox.svg", "bundled/svg/material/folder-sandbox-open.svg"),
-        "folder-sass" => ("bundled/svg/material/folder-sass.svg", "bundled/svg/material/folder-sass-open.svg"),
-        "folder-scala" => ("bundled/svg/material/folder-scala.svg", "bundled/svg/material/folder-scala-open.svg"),
-        "folder-scons" => ("bundled/svg/material/folder-scons.svg", "bundled/svg/material/folder-scons-open.svg"),
-        "folder-scripts" => ("bundled/svg/material/folder-scripts.svg", "bundled/svg/material/folder-scripts-open.svg"),
-        "folder-secure" => ("bundled/svg/material/folder-secure.svg", "bundled/svg/material/folder-secure-open.svg"),
-        "folder-seeders" => ("bundled/svg/material/folder-seeders.svg", "bundled/svg/material/folder-seeders-open.svg"),
-        "folder-server" => ("bundled/svg/material/folder-server.svg", "bundled/svg/material/folder-server-open.svg"),
-        "folder-serverless" => ("bundled/svg/material/folder-serverless.svg", "bundled/svg/material/folder-serverless-open.svg"),
-        "folder-shader" => ("bundled/svg/material/folder-shader.svg", "bundled/svg/material/folder-shader-open.svg"),
-        "folder-shared" => ("bundled/svg/material/folder-shared.svg", "bundled/svg/material/folder-shared-open.svg"),
-        "folder-simulations" => ("bundled/svg/material/folder-simulations.svg", "bundled/svg/material/folder-simulations-open.svg"),
-        "folder-skills" => ("bundled/svg/material/folder-skills.svg", "bundled/svg/material/folder-skills-open.svg"),
-        "folder-snapcraft" => ("bundled/svg/material/folder-snapcraft.svg", "bundled/svg/material/folder-snapcraft-open.svg"),
-        "folder-snippet" => ("bundled/svg/material/folder-snippet.svg", "bundled/svg/material/folder-snippet-open.svg"),
-        "folder-src" => ("bundled/svg/material/folder-src.svg", "bundled/svg/material/folder-src-open.svg"),
-        "folder-src-tauri" => ("bundled/svg/material/folder-src-tauri.svg", "bundled/svg/material/folder-src-tauri-open.svg"),
-        "folder-stack" => ("bundled/svg/material/folder-stack.svg", "bundled/svg/material/folder-stack-open.svg"),
-        "folder-stencil" => ("bundled/svg/material/folder-stencil.svg", "bundled/svg/material/folder-stencil-open.svg"),
-        "folder-storybook" => ("bundled/svg/material/folder-storybook.svg", "bundled/svg/material/folder-storybook-open.svg"),
-        "folder-stylus" => ("bundled/svg/material/folder-stylus.svg", "bundled/svg/material/folder-stylus-open.svg"),
-        "folder-sublime" => ("bundled/svg/material/folder-sublime.svg", "bundled/svg/material/folder-sublime-open.svg"),
-        "folder-supabase" => ("bundled/svg/material/folder-supabase.svg", "bundled/svg/material/folder-supabase-open.svg"),
-        "folder-svelte" => ("bundled/svg/material/folder-svelte.svg", "bundled/svg/material/folder-svelte-open.svg"),
-        "folder-svg" => ("bundled/svg/material/folder-svg.svg", "bundled/svg/material/folder-svg-open.svg"),
-        "folder-swift" => ("bundled/svg/material/folder-swift.svg", "bundled/svg/material/folder-swift-open.svg"),
-        "folder-syntax" => ("bundled/svg/material/folder-syntax.svg", "bundled/svg/material/folder-syntax-open.svg"),
-        "folder-target" => ("bundled/svg/material/folder-target.svg", "bundled/svg/material/folder-target-open.svg"),
-        "folder-taskfile" => ("bundled/svg/material/folder-taskfile.svg", "bundled/svg/material/folder-taskfile-open.svg"),
-        "folder-tasks" => ("bundled/svg/material/folder-tasks.svg", "bundled/svg/material/folder-tasks-open.svg"),
-        "folder-television" => ("bundled/svg/material/folder-television.svg", "bundled/svg/material/folder-television-open.svg"),
-        "folder-temp" => ("bundled/svg/material/folder-temp.svg", "bundled/svg/material/folder-temp-open.svg"),
-        "folder-template" => ("bundled/svg/material/folder-template.svg", "bundled/svg/material/folder-template-open.svg"),
-        "folder-terraform" => ("bundled/svg/material/folder-terraform.svg", "bundled/svg/material/folder-terraform-open.svg"),
-        "folder-test" => ("bundled/svg/material/folder-test.svg", "bundled/svg/material/folder-test-open.svg"),
-        "folder-theme" => ("bundled/svg/material/folder-theme.svg", "bundled/svg/material/folder-theme-open.svg"),
-        "folder-toc" => ("bundled/svg/material/folder-toc.svg", "bundled/svg/material/folder-toc-open.svg"),
-        "folder-tools" => ("bundled/svg/material/folder-tools.svg", "bundled/svg/material/folder-tools-open.svg"),
-        "folder-trash" => ("bundled/svg/material/folder-trash.svg", "bundled/svg/material/folder-trash-open.svg"),
-        "folder-trigger" => ("bundled/svg/material/folder-trigger.svg", "bundled/svg/material/folder-trigger-open.svg"),
-        "folder-turborepo" => ("bundled/svg/material/folder-turborepo.svg", "bundled/svg/material/folder-turborepo-open.svg"),
-        "folder-typescript" => ("bundled/svg/material/folder-typescript.svg", "bundled/svg/material/folder-typescript-open.svg"),
-        "folder-ui" => ("bundled/svg/material/folder-ui.svg", "bundled/svg/material/folder-ui-open.svg"),
-        "folder-unity" => ("bundled/svg/material/folder-unity.svg", "bundled/svg/material/folder-unity-open.svg"),
-        "folder-update" => ("bundled/svg/material/folder-update.svg", "bundled/svg/material/folder-update-open.svg"),
-        "folder-upload" => ("bundled/svg/material/folder-upload.svg", "bundled/svg/material/folder-upload-open.svg"),
-        "folder-utils" => ("bundled/svg/material/folder-utils.svg", "bundled/svg/material/folder-utils-open.svg"),
-        "folder-vercel" => ("bundled/svg/material/folder-vercel.svg", "bundled/svg/material/folder-vercel-open.svg"),
-        "folder-verdaccio" => ("bundled/svg/material/folder-verdaccio.svg", "bundled/svg/material/folder-verdaccio-open.svg"),
-        "folder-video" => ("bundled/svg/material/folder-video.svg", "bundled/svg/material/folder-video-open.svg"),
-        "folder-views" => ("bundled/svg/material/folder-views.svg", "bundled/svg/material/folder-views-open.svg"),
-        "folder-vm" => ("bundled/svg/material/folder-vm.svg", "bundled/svg/material/folder-vm-open.svg"),
-        "folder-vscode" => ("bundled/svg/material/folder-vscode.svg", "bundled/svg/material/folder-vscode-open.svg"),
-        "folder-vue" => ("bundled/svg/material/folder-vue.svg", "bundled/svg/material/folder-vue-open.svg"),
-        "folder-vuepress" => ("bundled/svg/material/folder-vuepress.svg", "bundled/svg/material/folder-vuepress-open.svg"),
-        "folder-vuex-store" => ("bundled/svg/material/folder-vuex-store.svg", "bundled/svg/material/folder-vuex-store-open.svg"),
-        "folder-wakatime" => ("bundled/svg/material/folder-wakatime.svg", "bundled/svg/material/folder-wakatime-open.svg"),
-        "folder-webpack" => ("bundled/svg/material/folder-webpack.svg", "bundled/svg/material/folder-webpack-open.svg"),
-        "folder-windows" => ("bundled/svg/material/folder-windows.svg", "bundled/svg/material/folder-windows-open.svg"),
-        "folder-wordpress" => ("bundled/svg/material/folder-wordpress.svg", "bundled/svg/material/folder-wordpress-open.svg"),
-        "folder-yarn" => ("bundled/svg/material/folder-yarn.svg", "bundled/svg/material/folder-yarn-open.svg"),
-        "folder-zeabur" => ("bundled/svg/material/folder-zeabur.svg", "bundled/svg/material/folder-zeabur-open.svg"),
-        "folder-zed" => ("bundled/svg/material/folder-zed.svg", "bundled/svg/material/folder-zed-open.svg"),
+        "folder-admin" => (
+            "bundled/svg/material/folder-admin.svg",
+            "bundled/svg/material/folder-admin-open.svg",
+        ),
+        "folder-android" => (
+            "bundled/svg/material/folder-android.svg",
+            "bundled/svg/material/folder-android-open.svg",
+        ),
+        "folder-angular" => (
+            "bundled/svg/material/folder-angular.svg",
+            "bundled/svg/material/folder-angular-open.svg",
+        ),
+        "folder-animation" => (
+            "bundled/svg/material/folder-animation.svg",
+            "bundled/svg/material/folder-animation-open.svg",
+        ),
+        "folder-ansible" => (
+            "bundled/svg/material/folder-ansible.svg",
+            "bundled/svg/material/folder-ansible-open.svg",
+        ),
+        "folder-api" => (
+            "bundled/svg/material/folder-api.svg",
+            "bundled/svg/material/folder-api-open.svg",
+        ),
+        "folder-apollo" => (
+            "bundled/svg/material/folder-apollo.svg",
+            "bundled/svg/material/folder-apollo-open.svg",
+        ),
+        "folder-app" => (
+            "bundled/svg/material/folder-app.svg",
+            "bundled/svg/material/folder-app-open.svg",
+        ),
+        "folder-appwrite" => (
+            "bundled/svg/material/folder-appwrite.svg",
+            "bundled/svg/material/folder-appwrite-open.svg",
+        ),
+        "folder-archive" => (
+            "bundled/svg/material/folder-archive.svg",
+            "bundled/svg/material/folder-archive-open.svg",
+        ),
+        "folder-assembly" => (
+            "bundled/svg/material/folder-assembly.svg",
+            "bundled/svg/material/folder-assembly-open.svg",
+        ),
+        "folder-astro" => (
+            "bundled/svg/material/folder-astro.svg",
+            "bundled/svg/material/folder-astro-open.svg",
+        ),
+        "folder-atom" => (
+            "bundled/svg/material/folder-atom.svg",
+            "bundled/svg/material/folder-atom-open.svg",
+        ),
+        "folder-attachment" => (
+            "bundled/svg/material/folder-attachment.svg",
+            "bundled/svg/material/folder-attachment-open.svg",
+        ),
+        "folder-audio" => (
+            "bundled/svg/material/folder-audio.svg",
+            "bundled/svg/material/folder-audio-open.svg",
+        ),
+        "folder-aurelia" => (
+            "bundled/svg/material/folder-aurelia.svg",
+            "bundled/svg/material/folder-aurelia-open.svg",
+        ),
+        "folder-aws" => (
+            "bundled/svg/material/folder-aws.svg",
+            "bundled/svg/material/folder-aws-open.svg",
+        ),
+        "folder-azure-pipelines" => (
+            "bundled/svg/material/folder-azure-pipelines.svg",
+            "bundled/svg/material/folder-azure-pipelines-open.svg",
+        ),
+        "folder-backup" => (
+            "bundled/svg/material/folder-backup.svg",
+            "bundled/svg/material/folder-backup-open.svg",
+        ),
+        "folder-base" => (
+            "bundled/svg/material/folder-base.svg",
+            "bundled/svg/material/folder-base-open.svg",
+        ),
+        "folder-batch" => (
+            "bundled/svg/material/folder-batch.svg",
+            "bundled/svg/material/folder-batch-open.svg",
+        ),
+        "folder-benchmark" => (
+            "bundled/svg/material/folder-benchmark.svg",
+            "bundled/svg/material/folder-benchmark-open.svg",
+        ),
+        "folder-bibliography" => (
+            "bundled/svg/material/folder-bibliography.svg",
+            "bundled/svg/material/folder-bibliography-open.svg",
+        ),
+        "folder-bicep" => (
+            "bundled/svg/material/folder-bicep.svg",
+            "bundled/svg/material/folder-bicep-open.svg",
+        ),
+        "folder-blender" => (
+            "bundled/svg/material/folder-blender.svg",
+            "bundled/svg/material/folder-blender-open.svg",
+        ),
+        "folder-bloc" => (
+            "bundled/svg/material/folder-bloc.svg",
+            "bundled/svg/material/folder-bloc-open.svg",
+        ),
+        "folder-bluetooth" => (
+            "bundled/svg/material/folder-bluetooth.svg",
+            "bundled/svg/material/folder-bluetooth-open.svg",
+        ),
+        "folder-bower" => (
+            "bundled/svg/material/folder-bower.svg",
+            "bundled/svg/material/folder-bower-open.svg",
+        ),
+        "folder-bruno" => (
+            "bundled/svg/material/folder-bruno.svg",
+            "bundled/svg/material/folder-bruno-open.svg",
+        ),
+        "folder-buildkite" => (
+            "bundled/svg/material/folder-buildkite.svg",
+            "bundled/svg/material/folder-buildkite-open.svg",
+        ),
+        "folder-cart" => (
+            "bundled/svg/material/folder-cart.svg",
+            "bundled/svg/material/folder-cart-open.svg",
+        ),
+        "folder-changesets" => (
+            "bundled/svg/material/folder-changesets.svg",
+            "bundled/svg/material/folder-changesets-open.svg",
+        ),
+        "folder-ci" => (
+            "bundled/svg/material/folder-ci.svg",
+            "bundled/svg/material/folder-ci-open.svg",
+        ),
+        "folder-circleci" => (
+            "bundled/svg/material/folder-circleci.svg",
+            "bundled/svg/material/folder-circleci-open.svg",
+        ),
+        "folder-class" => (
+            "bundled/svg/material/folder-class.svg",
+            "bundled/svg/material/folder-class-open.svg",
+        ),
+        "folder-claude" => (
+            "bundled/svg/material/folder-claude.svg",
+            "bundled/svg/material/folder-claude-open.svg",
+        ),
+        "folder-client" => (
+            "bundled/svg/material/folder-client.svg",
+            "bundled/svg/material/folder-client-open.svg",
+        ),
+        "folder-cline" => (
+            "bundled/svg/material/folder-cline.svg",
+            "bundled/svg/material/folder-cline-open.svg",
+        ),
+        "folder-cloud-functions" => (
+            "bundled/svg/material/folder-cloud-functions.svg",
+            "bundled/svg/material/folder-cloud-functions-open.svg",
+        ),
+        "folder-cloudflare" => (
+            "bundled/svg/material/folder-cloudflare.svg",
+            "bundled/svg/material/folder-cloudflare-open.svg",
+        ),
+        "folder-cluster" => (
+            "bundled/svg/material/folder-cluster.svg",
+            "bundled/svg/material/folder-cluster-open.svg",
+        ),
+        "folder-cobol" => (
+            "bundled/svg/material/folder-cobol.svg",
+            "bundled/svg/material/folder-cobol-open.svg",
+        ),
+        "folder-command" => (
+            "bundled/svg/material/folder-command.svg",
+            "bundled/svg/material/folder-command-open.svg",
+        ),
+        "folder-components" => (
+            "bundled/svg/material/folder-components.svg",
+            "bundled/svg/material/folder-components-open.svg",
+        ),
+        "folder-config" => (
+            "bundled/svg/material/folder-config.svg",
+            "bundled/svg/material/folder-config-open.svg",
+        ),
+        "folder-connection" => (
+            "bundled/svg/material/folder-connection.svg",
+            "bundled/svg/material/folder-connection-open.svg",
+        ),
+        "folder-console" => (
+            "bundled/svg/material/folder-console.svg",
+            "bundled/svg/material/folder-console-open.svg",
+        ),
+        "folder-constant" => (
+            "bundled/svg/material/folder-constant.svg",
+            "bundled/svg/material/folder-constant-open.svg",
+        ),
+        "folder-container" => (
+            "bundled/svg/material/folder-container.svg",
+            "bundled/svg/material/folder-container-open.svg",
+        ),
+        "folder-content" => (
+            "bundled/svg/material/folder-content.svg",
+            "bundled/svg/material/folder-content-open.svg",
+        ),
+        "folder-context" => (
+            "bundled/svg/material/folder-context.svg",
+            "bundled/svg/material/folder-context-open.svg",
+        ),
+        "folder-contract" => (
+            "bundled/svg/material/folder-contract.svg",
+            "bundled/svg/material/folder-contract-open.svg",
+        ),
+        "folder-controller" => (
+            "bundled/svg/material/folder-controller.svg",
+            "bundled/svg/material/folder-controller-open.svg",
+        ),
+        "folder-core" => (
+            "bundled/svg/material/folder-core.svg",
+            "bundled/svg/material/folder-core-open.svg",
+        ),
+        "folder-coverage" => (
+            "bundled/svg/material/folder-coverage.svg",
+            "bundled/svg/material/folder-coverage-open.svg",
+        ),
+        "folder-css" => (
+            "bundled/svg/material/folder-css.svg",
+            "bundled/svg/material/folder-css-open.svg",
+        ),
+        "folder-cue" => (
+            "bundled/svg/material/folder-cue.svg",
+            "bundled/svg/material/folder-cue-open.svg",
+        ),
+        "folder-cursor" => (
+            "bundled/svg/material/folder-cursor.svg",
+            "bundled/svg/material/folder-cursor-open.svg",
+        ),
+        "folder-custom" => (
+            "bundled/svg/material/folder-custom.svg",
+            "bundled/svg/material/folder-custom-open.svg",
+        ),
+        "folder-cypress" => (
+            "bundled/svg/material/folder-cypress.svg",
+            "bundled/svg/material/folder-cypress-open.svg",
+        ),
+        "folder-dal" => (
+            "bundled/svg/material/folder-dal.svg",
+            "bundled/svg/material/folder-dal-open.svg",
+        ),
+        "folder-dart" => (
+            "bundled/svg/material/folder-dart.svg",
+            "bundled/svg/material/folder-dart-open.svg",
+        ),
+        "folder-database" => (
+            "bundled/svg/material/folder-database.svg",
+            "bundled/svg/material/folder-database-open.svg",
+        ),
+        "folder-debug" => (
+            "bundled/svg/material/folder-debug.svg",
+            "bundled/svg/material/folder-debug-open.svg",
+        ),
+        "folder-decorators" => (
+            "bundled/svg/material/folder-decorators.svg",
+            "bundled/svg/material/folder-decorators-open.svg",
+        ),
+        "folder-delta" => (
+            "bundled/svg/material/folder-delta.svg",
+            "bundled/svg/material/folder-delta-open.svg",
+        ),
+        "folder-desktop" => (
+            "bundled/svg/material/folder-desktop.svg",
+            "bundled/svg/material/folder-desktop-open.svg",
+        ),
+        "folder-directive" => (
+            "bundled/svg/material/folder-directive.svg",
+            "bundled/svg/material/folder-directive-open.svg",
+        ),
+        "folder-dist" => (
+            "bundled/svg/material/folder-dist.svg",
+            "bundled/svg/material/folder-dist-open.svg",
+        ),
+        "folder-docker" => (
+            "bundled/svg/material/folder-docker.svg",
+            "bundled/svg/material/folder-docker-open.svg",
+        ),
+        "folder-docs" => (
+            "bundled/svg/material/folder-docs.svg",
+            "bundled/svg/material/folder-docs-open.svg",
+        ),
+        "folder-download" => (
+            "bundled/svg/material/folder-download.svg",
+            "bundled/svg/material/folder-download-open.svg",
+        ),
+        "folder-drizzle" => (
+            "bundled/svg/material/folder-drizzle.svg",
+            "bundled/svg/material/folder-drizzle-open.svg",
+        ),
+        "folder-dump" => (
+            "bundled/svg/material/folder-dump.svg",
+            "bundled/svg/material/folder-dump-open.svg",
+        ),
+        "folder-element" => (
+            "bundled/svg/material/folder-element.svg",
+            "bundled/svg/material/folder-element-open.svg",
+        ),
+        "folder-enum" => (
+            "bundled/svg/material/folder-enum.svg",
+            "bundled/svg/material/folder-enum-open.svg",
+        ),
+        "folder-environment" => (
+            "bundled/svg/material/folder-environment.svg",
+            "bundled/svg/material/folder-environment-open.svg",
+        ),
+        "folder-error" => (
+            "bundled/svg/material/folder-error.svg",
+            "bundled/svg/material/folder-error-open.svg",
+        ),
+        "folder-eslint" => (
+            "bundled/svg/material/folder-eslint.svg",
+            "bundled/svg/material/folder-eslint-open.svg",
+        ),
+        "folder-event" => (
+            "bundled/svg/material/folder-event.svg",
+            "bundled/svg/material/folder-event-open.svg",
+        ),
+        "folder-examples" => (
+            "bundled/svg/material/folder-examples.svg",
+            "bundled/svg/material/folder-examples-open.svg",
+        ),
+        "folder-expo" => (
+            "bundled/svg/material/folder-expo.svg",
+            "bundled/svg/material/folder-expo-open.svg",
+        ),
+        "folder-export" => (
+            "bundled/svg/material/folder-export.svg",
+            "bundled/svg/material/folder-export-open.svg",
+        ),
+        "folder-fastlane" => (
+            "bundled/svg/material/folder-fastlane.svg",
+            "bundled/svg/material/folder-fastlane-open.svg",
+        ),
+        "folder-favicon" => (
+            "bundled/svg/material/folder-favicon.svg",
+            "bundled/svg/material/folder-favicon-open.svg",
+        ),
+        "folder-features" => (
+            "bundled/svg/material/folder-features.svg",
+            "bundled/svg/material/folder-features-open.svg",
+        ),
+        "folder-filter" => (
+            "bundled/svg/material/folder-filter.svg",
+            "bundled/svg/material/folder-filter-open.svg",
+        ),
+        "folder-firebase" => (
+            "bundled/svg/material/folder-firebase.svg",
+            "bundled/svg/material/folder-firebase-open.svg",
+        ),
+        "folder-firestore" => (
+            "bundled/svg/material/folder-firestore.svg",
+            "bundled/svg/material/folder-firestore-open.svg",
+        ),
+        "folder-flow" => (
+            "bundled/svg/material/folder-flow.svg",
+            "bundled/svg/material/folder-flow-open.svg",
+        ),
+        "folder-flutter" => (
+            "bundled/svg/material/folder-flutter.svg",
+            "bundled/svg/material/folder-flutter-open.svg",
+        ),
+        "folder-font" => (
+            "bundled/svg/material/folder-font.svg",
+            "bundled/svg/material/folder-font-open.svg",
+        ),
+        "folder-forgejo" => (
+            "bundled/svg/material/folder-forgejo.svg",
+            "bundled/svg/material/folder-forgejo-open.svg",
+        ),
+        "folder-form" => (
+            "bundled/svg/material/folder-form.svg",
+            "bundled/svg/material/folder-form-open.svg",
+        ),
+        "folder-functions" => (
+            "bundled/svg/material/folder-functions.svg",
+            "bundled/svg/material/folder-functions-open.svg",
+        ),
+        "folder-gamemaker" => (
+            "bundled/svg/material/folder-gamemaker.svg",
+            "bundled/svg/material/folder-gamemaker-open.svg",
+        ),
+        "folder-gemini-ai" => (
+            "bundled/svg/material/folder-gemini-ai.svg",
+            "bundled/svg/material/folder-gemini-ai-open.svg",
+        ),
+        "folder-generator" => (
+            "bundled/svg/material/folder-generator.svg",
+            "bundled/svg/material/folder-generator-open.svg",
+        ),
+        "folder-gh-workflows" => (
+            "bundled/svg/material/folder-gh-workflows.svg",
+            "bundled/svg/material/folder-gh-workflows-open.svg",
+        ),
+        "folder-git" => (
+            "bundled/svg/material/folder-git.svg",
+            "bundled/svg/material/folder-git-open.svg",
+        ),
+        "folder-gitea" => (
+            "bundled/svg/material/folder-gitea.svg",
+            "bundled/svg/material/folder-gitea-open.svg",
+        ),
+        "folder-github" => (
+            "bundled/svg/material/folder-github.svg",
+            "bundled/svg/material/folder-github-open.svg",
+        ),
+        "folder-gitlab" => (
+            "bundled/svg/material/folder-gitlab.svg",
+            "bundled/svg/material/folder-gitlab-open.svg",
+        ),
+        "folder-global" => (
+            "bundled/svg/material/folder-global.svg",
+            "bundled/svg/material/folder-global-open.svg",
+        ),
+        "folder-go" => (
+            "bundled/svg/material/folder-go.svg",
+            "bundled/svg/material/folder-go-open.svg",
+        ),
+        "folder-godot" => (
+            "bundled/svg/material/folder-godot.svg",
+            "bundled/svg/material/folder-godot-open.svg",
+        ),
+        "folder-gradle" => (
+            "bundled/svg/material/folder-gradle.svg",
+            "bundled/svg/material/folder-gradle-open.svg",
+        ),
+        "folder-graphql" => (
+            "bundled/svg/material/folder-graphql.svg",
+            "bundled/svg/material/folder-graphql-open.svg",
+        ),
+        "folder-guard" => (
+            "bundled/svg/material/folder-guard.svg",
+            "bundled/svg/material/folder-guard-open.svg",
+        ),
+        "folder-gulp" => (
+            "bundled/svg/material/folder-gulp.svg",
+            "bundled/svg/material/folder-gulp-open.svg",
+        ),
+        "folder-helm" => (
+            "bundled/svg/material/folder-helm.svg",
+            "bundled/svg/material/folder-helm-open.svg",
+        ),
+        "folder-helper" => (
+            "bundled/svg/material/folder-helper.svg",
+            "bundled/svg/material/folder-helper-open.svg",
+        ),
+        "folder-home" => (
+            "bundled/svg/material/folder-home.svg",
+            "bundled/svg/material/folder-home-open.svg",
+        ),
+        "folder-hook" => (
+            "bundled/svg/material/folder-hook.svg",
+            "bundled/svg/material/folder-hook-open.svg",
+        ),
+        "folder-husky" => (
+            "bundled/svg/material/folder-husky.svg",
+            "bundled/svg/material/folder-husky-open.svg",
+        ),
+        "folder-i18n" => (
+            "bundled/svg/material/folder-i18n.svg",
+            "bundled/svg/material/folder-i18n-open.svg",
+        ),
+        "folder-images" => (
+            "bundled/svg/material/folder-images.svg",
+            "bundled/svg/material/folder-images-open.svg",
+        ),
+        "folder-import" => (
+            "bundled/svg/material/folder-import.svg",
+            "bundled/svg/material/folder-import-open.svg",
+        ),
+        "folder-include" => (
+            "bundled/svg/material/folder-include.svg",
+            "bundled/svg/material/folder-include-open.svg",
+        ),
+        "folder-input" => (
+            "bundled/svg/material/folder-input.svg",
+            "bundled/svg/material/folder-input-open.svg",
+        ),
+        "folder-intellij" => (
+            "bundled/svg/material/folder-intellij.svg",
+            "bundled/svg/material/folder-intellij-open.svg",
+        ),
+        "folder-interceptor" => (
+            "bundled/svg/material/folder-interceptor.svg",
+            "bundled/svg/material/folder-interceptor-open.svg",
+        ),
+        "folder-interface" => (
+            "bundled/svg/material/folder-interface.svg",
+            "bundled/svg/material/folder-interface-open.svg",
+        ),
+        "folder-ios" => (
+            "bundled/svg/material/folder-ios.svg",
+            "bundled/svg/material/folder-ios-open.svg",
+        ),
+        "folder-java" => (
+            "bundled/svg/material/folder-java.svg",
+            "bundled/svg/material/folder-java-open.svg",
+        ),
+        "folder-javascript" => (
+            "bundled/svg/material/folder-javascript.svg",
+            "bundled/svg/material/folder-javascript-open.svg",
+        ),
+        "folder-jinja" => (
+            "bundled/svg/material/folder-jinja.svg",
+            "bundled/svg/material/folder-jinja-open.svg",
+        ),
+        "folder-job" => (
+            "bundled/svg/material/folder-job.svg",
+            "bundled/svg/material/folder-job-open.svg",
+        ),
+        "folder-json" => (
+            "bundled/svg/material/folder-json.svg",
+            "bundled/svg/material/folder-json-open.svg",
+        ),
+        "folder-jupyter" => (
+            "bundled/svg/material/folder-jupyter.svg",
+            "bundled/svg/material/folder-jupyter-open.svg",
+        ),
+        "folder-keys" => (
+            "bundled/svg/material/folder-keys.svg",
+            "bundled/svg/material/folder-keys-open.svg",
+        ),
+        "folder-kotlin" => (
+            "bundled/svg/material/folder-kotlin.svg",
+            "bundled/svg/material/folder-kotlin-open.svg",
+        ),
+        "folder-kubernetes" => (
+            "bundled/svg/material/folder-kubernetes.svg",
+            "bundled/svg/material/folder-kubernetes-open.svg",
+        ),
+        "folder-kusto" => (
+            "bundled/svg/material/folder-kusto.svg",
+            "bundled/svg/material/folder-kusto-open.svg",
+        ),
+        "folder-layout" => (
+            "bundled/svg/material/folder-layout.svg",
+            "bundled/svg/material/folder-layout-open.svg",
+        ),
+        "folder-lefthook" => (
+            "bundled/svg/material/folder-lefthook.svg",
+            "bundled/svg/material/folder-lefthook-open.svg",
+        ),
+        "folder-less" => (
+            "bundled/svg/material/folder-less.svg",
+            "bundled/svg/material/folder-less-open.svg",
+        ),
+        "folder-lib" => (
+            "bundled/svg/material/folder-lib.svg",
+            "bundled/svg/material/folder-lib-open.svg",
+        ),
+        "folder-license" => (
+            "bundled/svg/material/folder-license.svg",
+            "bundled/svg/material/folder-license-open.svg",
+        ),
+        "folder-link" => (
+            "bundled/svg/material/folder-link.svg",
+            "bundled/svg/material/folder-link-open.svg",
+        ),
+        "folder-linux" => (
+            "bundled/svg/material/folder-linux.svg",
+            "bundled/svg/material/folder-linux-open.svg",
+        ),
+        "folder-liquibase" => (
+            "bundled/svg/material/folder-liquibase.svg",
+            "bundled/svg/material/folder-liquibase-open.svg",
+        ),
+        "folder-log" => (
+            "bundled/svg/material/folder-log.svg",
+            "bundled/svg/material/folder-log-open.svg",
+        ),
+        "folder-lottie" => (
+            "bundled/svg/material/folder-lottie.svg",
+            "bundled/svg/material/folder-lottie-open.svg",
+        ),
+        "folder-lua" => (
+            "bundled/svg/material/folder-lua.svg",
+            "bundled/svg/material/folder-lua-open.svg",
+        ),
+        "folder-luau" => (
+            "bundled/svg/material/folder-luau.svg",
+            "bundled/svg/material/folder-luau-open.svg",
+        ),
+        "folder-macos" => (
+            "bundled/svg/material/folder-macos.svg",
+            "bundled/svg/material/folder-macos-open.svg",
+        ),
+        "folder-mail" => (
+            "bundled/svg/material/folder-mail.svg",
+            "bundled/svg/material/folder-mail-open.svg",
+        ),
+        "folder-mappings" => (
+            "bundled/svg/material/folder-mappings.svg",
+            "bundled/svg/material/folder-mappings-open.svg",
+        ),
+        "folder-markdown" => (
+            "bundled/svg/material/folder-markdown.svg",
+            "bundled/svg/material/folder-markdown-open.svg",
+        ),
+        "folder-mercurial" => (
+            "bundled/svg/material/folder-mercurial.svg",
+            "bundled/svg/material/folder-mercurial-open.svg",
+        ),
+        "folder-messages" => (
+            "bundled/svg/material/folder-messages.svg",
+            "bundled/svg/material/folder-messages-open.svg",
+        ),
+        "folder-meta" => (
+            "bundled/svg/material/folder-meta.svg",
+            "bundled/svg/material/folder-meta-open.svg",
+        ),
+        "folder-metro" => (
+            "bundled/svg/material/folder-metro.svg",
+            "bundled/svg/material/folder-metro-open.svg",
+        ),
+        "folder-middleware" => (
+            "bundled/svg/material/folder-middleware.svg",
+            "bundled/svg/material/folder-middleware-open.svg",
+        ),
+        "folder-migrations" => (
+            "bundled/svg/material/folder-migrations.svg",
+            "bundled/svg/material/folder-migrations-open.svg",
+        ),
+        "folder-mjml" => (
+            "bundled/svg/material/folder-mjml.svg",
+            "bundled/svg/material/folder-mjml-open.svg",
+        ),
+        "folder-mobile" => (
+            "bundled/svg/material/folder-mobile.svg",
+            "bundled/svg/material/folder-mobile-open.svg",
+        ),
+        "folder-mock" => (
+            "bundled/svg/material/folder-mock.svg",
+            "bundled/svg/material/folder-mock-open.svg",
+        ),
+        "folder-mojo" => (
+            "bundled/svg/material/folder-mojo.svg",
+            "bundled/svg/material/folder-mojo-open.svg",
+        ),
+        "folder-molecule" => (
+            "bundled/svg/material/folder-molecule.svg",
+            "bundled/svg/material/folder-molecule-open.svg",
+        ),
+        "folder-moon" => (
+            "bundled/svg/material/folder-moon.svg",
+            "bundled/svg/material/folder-moon-open.svg",
+        ),
+        "folder-netlify" => (
+            "bundled/svg/material/folder-netlify.svg",
+            "bundled/svg/material/folder-netlify-open.svg",
+        ),
+        "folder-next" => (
+            "bundled/svg/material/folder-next.svg",
+            "bundled/svg/material/folder-next-open.svg",
+        ),
+        "folder-nginx" => (
+            "bundled/svg/material/folder-nginx.svg",
+            "bundled/svg/material/folder-nginx-open.svg",
+        ),
+        "folder-ngrx-store" => (
+            "bundled/svg/material/folder-ngrx-store.svg",
+            "bundled/svg/material/folder-ngrx-store-open.svg",
+        ),
+        "folder-node" => (
+            "bundled/svg/material/folder-node.svg",
+            "bundled/svg/material/folder-node-open.svg",
+        ),
+        "folder-nuxt" => (
+            "bundled/svg/material/folder-nuxt.svg",
+            "bundled/svg/material/folder-nuxt-open.svg",
+        ),
+        "folder-obsidian" => (
+            "bundled/svg/material/folder-obsidian.svg",
+            "bundled/svg/material/folder-obsidian-open.svg",
+        ),
+        "folder-opencode" => (
+            "bundled/svg/material/folder-opencode.svg",
+            "bundled/svg/material/folder-opencode.svg",
+        ),
+        "folder-organism" => (
+            "bundled/svg/material/folder-organism.svg",
+            "bundled/svg/material/folder-organism-open.svg",
+        ),
+        "folder-other" => (
+            "bundled/svg/material/folder-other.svg",
+            "bundled/svg/material/folder-other-open.svg",
+        ),
+        "folder-packages" => (
+            "bundled/svg/material/folder-packages.svg",
+            "bundled/svg/material/folder-packages-open.svg",
+        ),
+        "folder-pdf" => (
+            "bundled/svg/material/folder-pdf.svg",
+            "bundled/svg/material/folder-pdf-open.svg",
+        ),
+        "folder-pdm" => (
+            "bundled/svg/material/folder-pdm.svg",
+            "bundled/svg/material/folder-pdm-open.svg",
+        ),
+        "folder-php" => (
+            "bundled/svg/material/folder-php.svg",
+            "bundled/svg/material/folder-php-open.svg",
+        ),
+        "folder-phpmailer" => (
+            "bundled/svg/material/folder-phpmailer.svg",
+            "bundled/svg/material/folder-phpmailer-open.svg",
+        ),
+        "folder-pipe" => (
+            "bundled/svg/material/folder-pipe.svg",
+            "bundled/svg/material/folder-pipe-open.svg",
+        ),
+        "folder-plastic" => (
+            "bundled/svg/material/folder-plastic.svg",
+            "bundled/svg/material/folder-plastic-open.svg",
+        ),
+        "folder-plugin" => (
+            "bundled/svg/material/folder-plugin.svg",
+            "bundled/svg/material/folder-plugin-open.svg",
+        ),
+        "folder-policy" => (
+            "bundled/svg/material/folder-policy.svg",
+            "bundled/svg/material/folder-policy-open.svg",
+        ),
+        "folder-postman" => (
+            "bundled/svg/material/folder-postman.svg",
+            "bundled/svg/material/folder-postman-open.svg",
+        ),
+        "folder-powershell" => (
+            "bundled/svg/material/folder-powershell.svg",
+            "bundled/svg/material/folder-powershell-open.svg",
+        ),
+        "folder-prisma" => (
+            "bundled/svg/material/folder-prisma.svg",
+            "bundled/svg/material/folder-prisma-open.svg",
+        ),
+        "folder-private" => (
+            "bundled/svg/material/folder-private.svg",
+            "bundled/svg/material/folder-private-open.svg",
+        ),
+        "folder-project" => (
+            "bundled/svg/material/folder-project.svg",
+            "bundled/svg/material/folder-project-open.svg",
+        ),
+        "folder-prompts" => (
+            "bundled/svg/material/folder-prompts.svg",
+            "bundled/svg/material/folder-prompts-open.svg",
+        ),
+        "folder-proto" => (
+            "bundled/svg/material/folder-proto.svg",
+            "bundled/svg/material/folder-proto-open.svg",
+        ),
+        "folder-public" => (
+            "bundled/svg/material/folder-public.svg",
+            "bundled/svg/material/folder-public-open.svg",
+        ),
+        "folder-python" => (
+            "bundled/svg/material/folder-python.svg",
+            "bundled/svg/material/folder-python-open.svg",
+        ),
+        "folder-pytorch" => (
+            "bundled/svg/material/folder-pytorch.svg",
+            "bundled/svg/material/folder-pytorch-open.svg",
+        ),
+        "folder-quasar" => (
+            "bundled/svg/material/folder-quasar.svg",
+            "bundled/svg/material/folder-quasar-open.svg",
+        ),
+        "folder-queue" => (
+            "bundled/svg/material/folder-queue.svg",
+            "bundled/svg/material/folder-queue-open.svg",
+        ),
+        "folder-r" => (
+            "bundled/svg/material/folder-r.svg",
+            "bundled/svg/material/folder-r-open.svg",
+        ),
+        "folder-react-components" => (
+            "bundled/svg/material/folder-react-components.svg",
+            "bundled/svg/material/folder-react-components-open.svg",
+        ),
+        "folder-redux-reducer" => (
+            "bundled/svg/material/folder-redux-reducer.svg",
+            "bundled/svg/material/folder-redux-reducer-open.svg",
+        ),
+        "folder-repository" => (
+            "bundled/svg/material/folder-repository.svg",
+            "bundled/svg/material/folder-repository-open.svg",
+        ),
+        "folder-resolver" => (
+            "bundled/svg/material/folder-resolver.svg",
+            "bundled/svg/material/folder-resolver-open.svg",
+        ),
+        "folder-resource" => (
+            "bundled/svg/material/folder-resource.svg",
+            "bundled/svg/material/folder-resource-open.svg",
+        ),
+        "folder-review" => (
+            "bundled/svg/material/folder-review.svg",
+            "bundled/svg/material/folder-review-open.svg",
+        ),
+        "folder-robot" => (
+            "bundled/svg/material/folder-robot.svg",
+            "bundled/svg/material/folder-robot-open.svg",
+        ),
+        "folder-routes" => (
+            "bundled/svg/material/folder-routes.svg",
+            "bundled/svg/material/folder-routes-open.svg",
+        ),
+        "folder-rules" => (
+            "bundled/svg/material/folder-rules.svg",
+            "bundled/svg/material/folder-rules-open.svg",
+        ),
+        "folder-rust" => (
+            "bundled/svg/material/folder-rust.svg",
+            "bundled/svg/material/folder-rust-open.svg",
+        ),
+        "folder-salt" => (
+            "bundled/svg/material/folder-salt.svg",
+            "bundled/svg/material/folder-salt-open.svg",
+        ),
+        "folder-sandbox" => (
+            "bundled/svg/material/folder-sandbox.svg",
+            "bundled/svg/material/folder-sandbox-open.svg",
+        ),
+        "folder-sass" => (
+            "bundled/svg/material/folder-sass.svg",
+            "bundled/svg/material/folder-sass-open.svg",
+        ),
+        "folder-scala" => (
+            "bundled/svg/material/folder-scala.svg",
+            "bundled/svg/material/folder-scala-open.svg",
+        ),
+        "folder-scons" => (
+            "bundled/svg/material/folder-scons.svg",
+            "bundled/svg/material/folder-scons-open.svg",
+        ),
+        "folder-scripts" => (
+            "bundled/svg/material/folder-scripts.svg",
+            "bundled/svg/material/folder-scripts-open.svg",
+        ),
+        "folder-secure" => (
+            "bundled/svg/material/folder-secure.svg",
+            "bundled/svg/material/folder-secure-open.svg",
+        ),
+        "folder-seeders" => (
+            "bundled/svg/material/folder-seeders.svg",
+            "bundled/svg/material/folder-seeders-open.svg",
+        ),
+        "folder-server" => (
+            "bundled/svg/material/folder-server.svg",
+            "bundled/svg/material/folder-server-open.svg",
+        ),
+        "folder-serverless" => (
+            "bundled/svg/material/folder-serverless.svg",
+            "bundled/svg/material/folder-serverless-open.svg",
+        ),
+        "folder-shader" => (
+            "bundled/svg/material/folder-shader.svg",
+            "bundled/svg/material/folder-shader-open.svg",
+        ),
+        "folder-shared" => (
+            "bundled/svg/material/folder-shared.svg",
+            "bundled/svg/material/folder-shared-open.svg",
+        ),
+        "folder-simulations" => (
+            "bundled/svg/material/folder-simulations.svg",
+            "bundled/svg/material/folder-simulations-open.svg",
+        ),
+        "folder-skills" => (
+            "bundled/svg/material/folder-skills.svg",
+            "bundled/svg/material/folder-skills-open.svg",
+        ),
+        "folder-snapcraft" => (
+            "bundled/svg/material/folder-snapcraft.svg",
+            "bundled/svg/material/folder-snapcraft-open.svg",
+        ),
+        "folder-snippet" => (
+            "bundled/svg/material/folder-snippet.svg",
+            "bundled/svg/material/folder-snippet-open.svg",
+        ),
+        "folder-src" => (
+            "bundled/svg/material/folder-src.svg",
+            "bundled/svg/material/folder-src-open.svg",
+        ),
+        "folder-src-tauri" => (
+            "bundled/svg/material/folder-src-tauri.svg",
+            "bundled/svg/material/folder-src-tauri-open.svg",
+        ),
+        "folder-stack" => (
+            "bundled/svg/material/folder-stack.svg",
+            "bundled/svg/material/folder-stack-open.svg",
+        ),
+        "folder-stencil" => (
+            "bundled/svg/material/folder-stencil.svg",
+            "bundled/svg/material/folder-stencil-open.svg",
+        ),
+        "folder-storybook" => (
+            "bundled/svg/material/folder-storybook.svg",
+            "bundled/svg/material/folder-storybook-open.svg",
+        ),
+        "folder-stylus" => (
+            "bundled/svg/material/folder-stylus.svg",
+            "bundled/svg/material/folder-stylus-open.svg",
+        ),
+        "folder-sublime" => (
+            "bundled/svg/material/folder-sublime.svg",
+            "bundled/svg/material/folder-sublime-open.svg",
+        ),
+        "folder-supabase" => (
+            "bundled/svg/material/folder-supabase.svg",
+            "bundled/svg/material/folder-supabase-open.svg",
+        ),
+        "folder-svelte" => (
+            "bundled/svg/material/folder-svelte.svg",
+            "bundled/svg/material/folder-svelte-open.svg",
+        ),
+        "folder-svg" => (
+            "bundled/svg/material/folder-svg.svg",
+            "bundled/svg/material/folder-svg-open.svg",
+        ),
+        "folder-swift" => (
+            "bundled/svg/material/folder-swift.svg",
+            "bundled/svg/material/folder-swift-open.svg",
+        ),
+        "folder-syntax" => (
+            "bundled/svg/material/folder-syntax.svg",
+            "bundled/svg/material/folder-syntax-open.svg",
+        ),
+        "folder-target" => (
+            "bundled/svg/material/folder-target.svg",
+            "bundled/svg/material/folder-target-open.svg",
+        ),
+        "folder-taskfile" => (
+            "bundled/svg/material/folder-taskfile.svg",
+            "bundled/svg/material/folder-taskfile-open.svg",
+        ),
+        "folder-tasks" => (
+            "bundled/svg/material/folder-tasks.svg",
+            "bundled/svg/material/folder-tasks-open.svg",
+        ),
+        "folder-television" => (
+            "bundled/svg/material/folder-television.svg",
+            "bundled/svg/material/folder-television-open.svg",
+        ),
+        "folder-temp" => (
+            "bundled/svg/material/folder-temp.svg",
+            "bundled/svg/material/folder-temp-open.svg",
+        ),
+        "folder-template" => (
+            "bundled/svg/material/folder-template.svg",
+            "bundled/svg/material/folder-template-open.svg",
+        ),
+        "folder-terraform" => (
+            "bundled/svg/material/folder-terraform.svg",
+            "bundled/svg/material/folder-terraform-open.svg",
+        ),
+        "folder-test" => (
+            "bundled/svg/material/folder-test.svg",
+            "bundled/svg/material/folder-test-open.svg",
+        ),
+        "folder-theme" => (
+            "bundled/svg/material/folder-theme.svg",
+            "bundled/svg/material/folder-theme-open.svg",
+        ),
+        "folder-toc" => (
+            "bundled/svg/material/folder-toc.svg",
+            "bundled/svg/material/folder-toc-open.svg",
+        ),
+        "folder-tools" => (
+            "bundled/svg/material/folder-tools.svg",
+            "bundled/svg/material/folder-tools-open.svg",
+        ),
+        "folder-trash" => (
+            "bundled/svg/material/folder-trash.svg",
+            "bundled/svg/material/folder-trash-open.svg",
+        ),
+        "folder-trigger" => (
+            "bundled/svg/material/folder-trigger.svg",
+            "bundled/svg/material/folder-trigger-open.svg",
+        ),
+        "folder-turborepo" => (
+            "bundled/svg/material/folder-turborepo.svg",
+            "bundled/svg/material/folder-turborepo-open.svg",
+        ),
+        "folder-typescript" => (
+            "bundled/svg/material/folder-typescript.svg",
+            "bundled/svg/material/folder-typescript-open.svg",
+        ),
+        "folder-ui" => (
+            "bundled/svg/material/folder-ui.svg",
+            "bundled/svg/material/folder-ui-open.svg",
+        ),
+        "folder-unity" => (
+            "bundled/svg/material/folder-unity.svg",
+            "bundled/svg/material/folder-unity-open.svg",
+        ),
+        "folder-update" => (
+            "bundled/svg/material/folder-update.svg",
+            "bundled/svg/material/folder-update-open.svg",
+        ),
+        "folder-upload" => (
+            "bundled/svg/material/folder-upload.svg",
+            "bundled/svg/material/folder-upload-open.svg",
+        ),
+        "folder-utils" => (
+            "bundled/svg/material/folder-utils.svg",
+            "bundled/svg/material/folder-utils-open.svg",
+        ),
+        "folder-vercel" => (
+            "bundled/svg/material/folder-vercel.svg",
+            "bundled/svg/material/folder-vercel-open.svg",
+        ),
+        "folder-verdaccio" => (
+            "bundled/svg/material/folder-verdaccio.svg",
+            "bundled/svg/material/folder-verdaccio-open.svg",
+        ),
+        "folder-video" => (
+            "bundled/svg/material/folder-video.svg",
+            "bundled/svg/material/folder-video-open.svg",
+        ),
+        "folder-views" => (
+            "bundled/svg/material/folder-views.svg",
+            "bundled/svg/material/folder-views-open.svg",
+        ),
+        "folder-vm" => (
+            "bundled/svg/material/folder-vm.svg",
+            "bundled/svg/material/folder-vm-open.svg",
+        ),
+        "folder-vscode" => (
+            "bundled/svg/material/folder-vscode.svg",
+            "bundled/svg/material/folder-vscode-open.svg",
+        ),
+        "folder-vue" => (
+            "bundled/svg/material/folder-vue.svg",
+            "bundled/svg/material/folder-vue-open.svg",
+        ),
+        "folder-vuepress" => (
+            "bundled/svg/material/folder-vuepress.svg",
+            "bundled/svg/material/folder-vuepress-open.svg",
+        ),
+        "folder-vuex-store" => (
+            "bundled/svg/material/folder-vuex-store.svg",
+            "bundled/svg/material/folder-vuex-store-open.svg",
+        ),
+        "folder-wakatime" => (
+            "bundled/svg/material/folder-wakatime.svg",
+            "bundled/svg/material/folder-wakatime-open.svg",
+        ),
+        "folder-webpack" => (
+            "bundled/svg/material/folder-webpack.svg",
+            "bundled/svg/material/folder-webpack-open.svg",
+        ),
+        "folder-windows" => (
+            "bundled/svg/material/folder-windows.svg",
+            "bundled/svg/material/folder-windows-open.svg",
+        ),
+        "folder-wordpress" => (
+            "bundled/svg/material/folder-wordpress.svg",
+            "bundled/svg/material/folder-wordpress-open.svg",
+        ),
+        "folder-yarn" => (
+            "bundled/svg/material/folder-yarn.svg",
+            "bundled/svg/material/folder-yarn-open.svg",
+        ),
+        "folder-zeabur" => (
+            "bundled/svg/material/folder-zeabur.svg",
+            "bundled/svg/material/folder-zeabur-open.svg",
+        ),
+        "folder-zed" => (
+            "bundled/svg/material/folder-zed.svg",
+            "bundled/svg/material/folder-zed-open.svg",
+        ),
         _ => return None,
     })
 }
