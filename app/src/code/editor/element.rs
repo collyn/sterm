@@ -1483,9 +1483,7 @@ impl<V: EditorView> Element for EditorWrapper<V> {
                     RectF::new(
                         origin
                             + vec2f(
-                                GUTTER_WIDTH
-                                    - VERTICAL_DIFF_HUNK_INDICATOR_RIGHT_GAP
-                                    - g.width,
+                                GUTTER_WIDTH - VERTICAL_DIFF_HUNK_INDICATOR_RIGHT_GAP - g.width,
                                 g.start_y,
                             ),
                         vec2f(g.width, g.end_y - g.start_y),

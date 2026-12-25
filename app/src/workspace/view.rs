@@ -239,9 +239,8 @@ use warpui::clipboard::ClipboardContent;
 #[cfg(target_family = "wasm")]
 use warpui::elements::Percentage;
 use warpui::elements::{
-    resizable_state_handle, CacheOption, DragBarSide, DispatchEventResult, Resizable,
-    ResizableStateHandle, DraggableState, DropTarget, EventHandler, Image,
-    MouseInBehavior, Rect,
+    resizable_state_handle, CacheOption, DispatchEventResult, DragBarSide, DraggableState,
+    DropTarget, EventHandler, Image, MouseInBehavior, Rect, Resizable, ResizableStateHandle,
 };
 use warpui::ui_components::button::Button;
 use warpui::windowing::{StateEvent, WindowManager};
@@ -5593,15 +5592,6 @@ impl Workspace {
         removed_tab_had_terminal_panes
     }
 
-    fn should_confirm_close_session(&self) -> bool {
-        // If we're closing the only remaining tab, we're actually going to close the window.
-        // We don't need a user confirmation here because there's already another one on window close.
-        if self.tab_count() == 1 {
-            return false;
-        }
-        false
-    }
-
     /// Checks if the provided tab indices need to be confirmed before closing, unless skip_confirmation is true.
     /// If none of them need confirmation (or the confirm setting is turned off), we close all the provided tabs.
     /// Returns true iff all of the tabs were closed.
@@ -5614,9 +5604,6 @@ impl Workspace {
         ctx: &mut ViewContext<Self>,
     ) -> bool {
         let tab_indices_vec = tab_indices.collect_vec();
-        // Check if there are any tabs that can't be closed without confirmation
-        if !skip_confirmation && self.should_confirm_close_session() {}
-
         if !skip_confirmation {
             let tabs = tab_indices_vec
                 .iter()
@@ -9729,7 +9716,7 @@ impl Workspace {
                 .theme()
                 .surfaces()
                 .border
-                .map_or_else(|| appearance.theme().outline().into(), Fill::Solid),
+                .map_or_else(|| appearance.theme().outline(), Fill::Solid),
         );
 
         let mut tab_bar_container = Container::new(
@@ -10243,7 +10230,11 @@ impl Workspace {
         app: &AppContext,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
-        let is_file_tab = !self.active_tab_pane_group().as_ref(app).focused_pane_id(app).is_terminal_pane();
+        let is_file_tab = !self
+            .active_tab_pane_group()
+            .as_ref(app)
+            .focused_pane_id(app)
+            .is_terminal_pane();
         if !is_file_tab {
             return content;
         }
@@ -10263,15 +10254,15 @@ impl Workspace {
             .with_border(Border::top(1.).with_border_fill(appearance.theme().outline()))
             .finish();
         let terminal = Resizable::new(self.bottom_terminal_height.clone(), terminal)
-        .with_dragbar_side(DragBarSide::Top)
-        .on_resize(|ctx, _| ctx.notify())
-        .with_bounds_callback(Box::new(|window_size| {
-            (
-                BOTTOM_TERMINAL_MIN_HEIGHT,
-                (window_size.y() * 0.8).max(BOTTOM_TERMINAL_MIN_HEIGHT),
-            )
-        }))
-        .finish();
+            .with_dragbar_side(DragBarSide::Top)
+            .on_resize(|ctx, _| ctx.notify())
+            .with_bounds_callback(Box::new(|window_size| {
+                (
+                    BOTTOM_TERMINAL_MIN_HEIGHT,
+                    (window_size.y() * 0.8).max(BOTTOM_TERMINAL_MIN_HEIGHT),
+                )
+            }))
+            .finish();
         Flex::column()
             .with_child(Shrinkable::new(1., content).finish())
             .with_child(terminal)

@@ -1,9 +1,7 @@
 use pathfinder_color::ColorU;
 use warp_core::ui::{
     color::OPAQUE,
-    theme::{
-        AnsiColor, AnsiColors, Details, Fill, SurfaceColors, TerminalColors, WarpTheme,
-    },
+    theme::{AnsiColor, AnsiColors, Details, Fill, SurfaceColors, TerminalColors, WarpTheme},
 };
 
 const DARK_MODE_NORMAL_COLORS: AnsiColors = AnsiColors::new(

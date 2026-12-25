@@ -696,7 +696,9 @@ pub(crate) fn collect_parameter_ranges(
         while let Some(current) = inner.pop() {
             if matches!(
                 current.kind(),
-                "identifier" | "shorthand_property_identifier_pattern" | "shorthand_property_identifier"
+                "identifier"
+                    | "shorthand_property_identifier_pattern"
+                    | "shorthand_property_identifier"
             ) && names.contains(&text(current))
             {
                 out.push(current.byte_range());

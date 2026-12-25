@@ -218,6 +218,12 @@ fn parameter_uses_in_nested_arrow_functions_are_italic_in_javascript() {
     let source = "export default function Referral({ onClose, initialSheet }) {\n  useEffect(() => {\n    if (!initialSheet) return;\n    const id = window.setTimeout(onClose, 10);\n  }, [initialSheet]);\n}\n";
     assert_eq!(
         parameter_texts("b.js", source),
-        ["onClose", "initialSheet", "initialSheet", "onClose", "initialSheet"]
+        [
+            "onClose",
+            "initialSheet",
+            "initialSheet",
+            "onClose",
+            "initialSheet"
+        ]
     );
 }

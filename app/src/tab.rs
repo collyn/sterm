@@ -898,14 +898,12 @@ impl<'a> TabComponent<'a> {
 
     /// Icon in front of the title: the explorer icon for a file tab, a terminal glyph otherwise.
     fn render_kind_icon(&self) -> Box<dyn Element> {
-        let color = self
-            .styles
-            .default
-            .font_color
-            .unwrap_or(ColorU::white());
+        let color = self.styles.default.font_color.unwrap_or(ColorU::white());
         let icon = match &self.file_path {
-            Some(path) => crate::code::icon_from_file_path(&path.to_string_lossy(), self.appearance)
-                .unwrap_or_else(|| Icon::File.to_warpui_icon(color.into()).finish()),
+            Some(path) => {
+                crate::code::icon_from_file_path(&path.to_string_lossy(), self.appearance)
+                    .unwrap_or_else(|| Icon::File.to_warpui_icon(color.into()).finish())
+            }
             None if self.is_file_tab => Icon::File.to_warpui_icon(color.into()).finish(),
             None => Icon::Terminal.to_warpui_icon(color.into()).finish(),
         };
