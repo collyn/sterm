@@ -4448,7 +4448,6 @@ impl EditorView {
         if self.single_cursor_at_autosuggestion_beginning(ctx) {
             self.insert_autosuggestion(move_single_word, ctx);
         } else {
-            if select {}
             self.change_selections(ctx, |editor_model, ctx| {
                 let buffer = editor_model.buffer(ctx);
                 let map = editor_model.display_map(ctx);
@@ -4485,7 +4484,6 @@ impl EditorView {
     }
 
     fn cursor_backward_one_word(&mut self, select: bool, ctx: &mut ViewContext<Self>) {
-        if select {}
         self.change_selections(ctx, |editor_model, ctx| {
             let buffer = editor_model.buffer(ctx);
             let map = editor_model.display_map(ctx);
@@ -4521,7 +4519,6 @@ impl EditorView {
     }
 
     fn cursor_forward_one_subword(&mut self, select: bool, ctx: &mut ViewContext<Self>) {
-        if select {}
         if self.single_cursor_at_autosuggestion_beginning(ctx) {
             self.insert_autosuggestion(
                 |text| {
@@ -4584,7 +4581,6 @@ impl EditorView {
     }
 
     fn cursor_backward_one_subword(&mut self, select: bool, ctx: &mut ViewContext<Self>) {
-        if select {}
         self.change_selections(ctx, |editor_model, ctx| {
             let buffer = editor_model.buffer(ctx);
             let map = editor_model.display_map(ctx);
@@ -6330,11 +6326,9 @@ impl View for EditorView {
             ctx,
         );
 
-        let hoverable = Hoverable::new(self.hover_handle.clone(), |_state| editor_element.finish())
+        Hoverable::new(self.hover_handle.clone(), |_state| editor_element.finish())
             .with_cursor(Cursor::IBeam)
-            .finish();
-
-        hoverable
+            .finish()
     }
 
     fn keymap_context(&self, ctx: &AppContext) -> warpui::keymap::Context {
